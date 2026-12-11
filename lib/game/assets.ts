@@ -1,0 +1,783 @@
+import {
+  type CharacterId,
+  type ChibiCharacterId,
+  STAFF_CHARACTER_IDS,
+  type StaffCharacterId,
+} from "./balance";
+
+export function isStaffCharacter(id: string): id is StaffCharacterId {
+  return (STAFF_CHARACTER_IDS as readonly string[]).includes(id);
+}
+
+export type AssetCategory =
+  | "characters"
+  | "npc"
+  | "tiles"
+  | "items"
+  | "ui";
+
+export interface AssetDefinition {
+  id: string;
+  src: string;
+  category: AssetCategory;
+  width: number;
+  height: number;
+  frameWidth: number;
+  frameHeight: number;
+  columns: number;
+  rows: number;
+  generated: boolean;
+}
+
+const NEW_CHIBI_PATIENTS = ["kaf", "koko", "sekai", "haru", "miko"] as const;
+const CHIBI_SHEET_KINDS = [
+  ["idle", "idle"],
+  ["down", "walk-down"],
+  ["up", "walk-up"],
+  ["left", "walk-left"],
+  ["right", "walk-right"],
+] as const;
+
+/** Strip 8 frame 176×176 (disalin dari sheet 704px pemilik, diperkecil ×4 nearest-neighbor). */
+function chibiStrip(
+  id: string,
+  src: string,
+  category: AssetCategory,
+): AssetDefinition {
+  return {
+    id,
+    src,
+    category,
+    width: 1408,
+    height: 176,
+    frameWidth: 176,
+    frameHeight: 176,
+    columns: 8,
+    rows: 1,
+    generated: false,
+  };
+}
+
+export const ASSET_MANIFEST: readonly AssetDefinition[] = [
+  // 1. Playable Pharmacist: Doc Susi (8 frames @ 176x176)
+  {
+    id: "char-susi-idle",
+    src: "/assets/characters/susi-idle.png",
+    category: "characters",
+    width: 1408,
+    height: 176,
+    frameWidth: 176,
+    frameHeight: 176,
+    columns: 8,
+    rows: 1,
+    generated: false,
+  },
+  {
+    id: "char-susi-down",
+    src: "/assets/characters/susi-walk-down.png",
+    category: "characters",
+    width: 1408,
+    height: 176,
+    frameWidth: 176,
+    frameHeight: 176,
+    columns: 8,
+    rows: 1,
+    generated: false,
+  },
+  {
+    id: "char-susi-up",
+    src: "/assets/characters/susi-walk-up.png",
+    category: "characters",
+    width: 1408,
+    height: 176,
+    frameWidth: 176,
+    frameHeight: 176,
+    columns: 8,
+    rows: 1,
+    generated: false,
+  },
+  {
+    id: "char-susi-left",
+    src: "/assets/characters/susi-walk-left.png",
+    category: "characters",
+    width: 1408,
+    height: 176,
+    frameWidth: 176,
+    frameHeight: 176,
+    columns: 8,
+    rows: 1,
+    generated: false,
+  },
+  {
+    id: "char-susi-right",
+    src: "/assets/characters/susi-walk-right.png",
+    category: "characters",
+    width: 1408,
+    height: 176,
+    frameWidth: 176,
+    frameHeight: 176,
+    columns: 8,
+    rows: 1,
+    generated: false,
+  },
+
+  // 2. Owner Chibi Patients: Kahoca & Rime (semua animasi idle + 4 arah jalan, 8 frame @ 176x176)
+  {
+    id: "patient-kahoca-idle",
+    src: "/assets/characters/kahoca-idle.png",
+    category: "npc",
+    width: 1408,
+    height: 176,
+    frameWidth: 176,
+    frameHeight: 176,
+    columns: 8,
+    rows: 1,
+    generated: false,
+  },
+  {
+    id: "patient-kahoca-down",
+    src: "/assets/characters/kahoca-walk-down.png",
+    category: "npc",
+    width: 1408,
+    height: 176,
+    frameWidth: 176,
+    frameHeight: 176,
+    columns: 8,
+    rows: 1,
+    generated: false,
+  },
+  {
+    id: "patient-kahoca-up",
+    src: "/assets/characters/kahoca-walk-up.png",
+    category: "npc",
+    width: 1408,
+    height: 176,
+    frameWidth: 176,
+    frameHeight: 176,
+    columns: 8,
+    rows: 1,
+    generated: false,
+  },
+  {
+    id: "patient-kahoca-left",
+    src: "/assets/characters/kahoca-walk-left.png",
+    category: "npc",
+    width: 1408,
+    height: 176,
+    frameWidth: 176,
+    frameHeight: 176,
+    columns: 8,
+    rows: 1,
+    generated: false,
+  },
+  {
+    id: "patient-kahoca-right",
+    src: "/assets/characters/kahoca-walk-right.png",
+    category: "npc",
+    width: 1408,
+    height: 176,
+    frameWidth: 176,
+    frameHeight: 176,
+    columns: 8,
+    rows: 1,
+    generated: false,
+  },
+  {
+    id: "patient-rime-idle",
+    src: "/assets/characters/rime-idle.png",
+    category: "npc",
+    width: 1408,
+    height: 176,
+    frameWidth: 176,
+    frameHeight: 176,
+    columns: 8,
+    rows: 1,
+    generated: false,
+  },
+  {
+    id: "patient-rime-down",
+    src: "/assets/characters/rime-walk-down.png",
+    category: "npc",
+    width: 1408,
+    height: 176,
+    frameWidth: 176,
+    frameHeight: 176,
+    columns: 8,
+    rows: 1,
+    generated: false,
+  },
+  {
+    id: "patient-rime-up",
+    src: "/assets/characters/rime-walk-up.png",
+    category: "npc",
+    width: 1408,
+    height: 176,
+    frameWidth: 176,
+    frameHeight: 176,
+    columns: 8,
+    rows: 1,
+    generated: false,
+  },
+  {
+    id: "patient-rime-left",
+    src: "/assets/characters/rime-walk-left.png",
+    category: "npc",
+    width: 1408,
+    height: 176,
+    frameWidth: 176,
+    frameHeight: 176,
+    columns: 8,
+    rows: 1,
+    generated: false,
+  },
+  {
+    id: "patient-rime-right",
+    src: "/assets/characters/rime-walk-right.png",
+    category: "npc",
+    width: 1408,
+    height: 176,
+    frameWidth: 176,
+    frameHeight: 176,
+    columns: 8,
+    rows: 1,
+    generated: false,
+  },
+  {
+    id: "patient-kahoca-sit",
+    src: "/assets/characters/kahoca-sit.png",
+    category: "npc",
+    width: 1584,
+    height: 704,
+    frameWidth: 176,
+    frameHeight: 176,
+    columns: 9,
+    rows: 4,
+    generated: true,
+  },
+  {
+    id: "patient-rime-sit",
+    src: "/assets/characters/rime-sit.png",
+    category: "npc",
+    width: 1584,
+    height: 704,
+    frameWidth: 176,
+    frameHeight: 176,
+    columns: 9,
+    rows: 4,
+    generated: true,
+  },
+
+  // 3. Pasien chibi baru milik pemilik: Kaf, Koko, Sekai, Haru, Miko (idle + 4 arah jalan asli; sheet duduk 9×4 generated)
+  ...NEW_CHIBI_PATIENTS.flatMap((name): AssetDefinition[] => [
+    ...CHIBI_SHEET_KINDS.map(([key, file]) =>
+      chibiStrip(
+        `patient-${name}-${key}`,
+        `/assets/characters/${name}-${file}.png`,
+        "npc",
+      ),
+    ),
+    {
+      id: `patient-${name}-sit`,
+      src: `/assets/characters/${name}-sit.png`,
+      category: "npc",
+      width: 1584,
+      height: 704,
+      frameWidth: 176,
+      frameHeight: 176,
+      columns: 9,
+      rows: 4,
+      generated: true,
+    },
+  ]),
+
+  // 3b. Doc Don — dokter/apoteker senior (pemandu tutorial & dokter bangsal Rawat Inap)
+  // 3c. Staf bernama lain: Doc Towa (rekan kerja), Suster Ciel & Suster Sooda (perawat), Kurir Ezra
+  ...(["don", "towa", "ciel", "sooda", "ezra"] as const).flatMap((name) =>
+    CHIBI_SHEET_KINDS.map(([key, file]) =>
+      chibiStrip(
+        `npc-${name}-${key}`,
+        `/assets/characters/${name}-${file}.png`,
+        "npc",
+      ),
+    ),
+  ),
+
+  // 3d. Potret bicara setengah badan asli pemilik untuk seluruh 13 karakter (8 frame @ 176×176, generated: false)
+  ...([
+    "susi",
+    "don",
+    "towa",
+    "ciel",
+    "sooda",
+    "ezra",
+    "kahoca",
+    "rime",
+    "kaf",
+    "koko",
+    "sekai",
+    "haru",
+    "miko",
+  ] as const).map((name): AssetDefinition =>
+    chibiStrip(
+      `portrait-${name}-talk`,
+      `/assets/portraits/${name}-talk.png`,
+      "ui",
+    ),
+  ),
+
+  // 4. Non-patient Staff / Vehicle Supplemental Assets (generated: true)
+  {
+    id: "npc-drive-thru-car",
+    src: "/assets/npc/drive-thru-car.png",
+    category: "npc",
+    width: 192,
+    height: 48,
+    frameWidth: 64,
+    frameHeight: 48,
+    columns: 3,
+    rows: 1,
+    generated: true,
+  },
+
+  // 5. Owner Tilesets (Hospital + Modern Interiors 32x32 & 48x48 + Old Tilesets)
+  {
+    id: "tiles-hospital",
+    src: "/assets/tiles/hospital-tileset.png",
+    category: "tiles",
+    width: 512,
+    height: 512,
+    frameWidth: 16,
+    frameHeight: 16,
+    columns: 32,
+    rows: 32,
+    generated: false,
+  },
+  {
+    id: "tiles-pharmacy-extras",
+    src: "/assets/tiles/pharmacy-extras.png",
+    category: "tiles",
+    width: 512,
+    height: 288,
+    frameWidth: 32,
+    frameHeight: 32,
+    columns: 16,
+    rows: 9,
+    generated: true,
+  },
+
+  // 6. Supplemental Items & UI
+  {
+    id: "item-trolley",
+    src: "/assets/items/pharmacy-trolley.png",
+    category: "items",
+    width: 96,
+    height: 48,
+    frameWidth: 48,
+    frameHeight: 48,
+    columns: 2,
+    rows: 1,
+    generated: true,
+  },
+  {
+    id: "item-drug-boxes",
+    src: "/assets/items/drug-boxes.png",
+    category: "items",
+    width: 192,
+    height: 32,
+    frameWidth: 32,
+    frameHeight: 32,
+    columns: 6,
+    rows: 1,
+    generated: true,
+  },
+  {
+    id: "item-parcel-box",
+    src: "/assets/items/parcel-box.png",
+    category: "items",
+    width: 64,
+    height: 32,
+    frameWidth: 32,
+    frameHeight: 32,
+    columns: 2,
+    rows: 1,
+    generated: true,
+  },
+  {
+    id: "item-rx-slip",
+    src: "/assets/items/prescription-slip.png",
+    category: "items",
+    width: 32,
+    height: 32,
+    frameWidth: 32,
+    frameHeight: 32,
+    columns: 1,
+    rows: 1,
+    generated: true,
+  },
+  {
+    id: "item-ppe-kit",
+    src: "/assets/items/ppe-kit.png",
+    category: "items",
+    width: 128,
+    height: 32,
+    frameWidth: 32,
+    frameHeight: 32,
+    columns: 4,
+    rows: 1,
+    generated: true,
+  },
+  {
+    id: "item-benches-up",
+    src: "/assets/items/hospital-benches-up.png",
+    category: "items",
+    width: 128,
+    height: 64,
+    frameWidth: 64,
+    frameHeight: 32,
+    columns: 2,
+    rows: 2,
+    generated: true,
+  },
+  {
+    id: "ui-stat-icons",
+    src: "/assets/ui/stat-icons.png",
+    category: "ui",
+    width: 160,
+    height: 32,
+    frameWidth: 32,
+    frameHeight: 32,
+    columns: 5,
+    rows: 1,
+    generated: true,
+  },
+  {
+    id: "ui-icons-sheet",
+    src: "/assets/ui/ui-icons.png",
+    category: "ui",
+    width: 256,
+    height: 128,
+    frameWidth: 32,
+    frameHeight: 32,
+    columns: 8,
+    rows: 4,
+    generated: true,
+  },
+  {
+    id: "ui-hint-sparkle",
+    src: "/assets/ui/hint-sparkle.png",
+    category: "ui",
+    width: 64,
+    height: 16,
+    frameWidth: 16,
+    frameHeight: 16,
+    columns: 4,
+    rows: 1,
+    generated: true,
+  },
+  {
+    id: "ui-game-icon-strip",
+    src: "/assets/ui/game-icon-strip.png",
+    category: "ui",
+    width: 512,
+    height: 64,
+    frameWidth: 64,
+    frameHeight: 64,
+    columns: 8,
+    rows: 1,
+    generated: false,
+  },
+  {
+    id: "ui-phone-ring-waves",
+    src: "/assets/ui/phone-ring-waves.png",
+    category: "ui",
+    width: 40,
+    height: 24,
+    frameWidth: 20,
+    frameHeight: 24,
+    columns: 2,
+    rows: 1,
+    generated: true,
+  },
+  {
+    id: "item-phone-handset",
+    src: "/assets/items/phone-handset.png",
+    category: "items",
+    width: 72,
+    height: 24,
+    frameWidth: 24,
+    frameHeight: 24,
+    columns: 3,
+    rows: 1,
+    generated: true,
+  },
+  ...([
+    "panel-clinical",
+    "panel-slate",
+    "panel-rx-clipboard",
+    "panel-alert",
+  ] as const).map((name) => ({
+    id: `ui-${name}`,
+    src: `/assets/ui/${name}.png`,
+    category: "ui" as const,
+    width: 48,
+    height: 48,
+    frameWidth: 48,
+    frameHeight: 48,
+    columns: 1,
+    rows: 1,
+    generated: true,
+  })),
+  ...([
+    "panel-inset",
+    "panel-inset-dark",
+    "btn-primary-normal",
+    "btn-primary-hover",
+    "btn-primary-pressed",
+    "btn-secondary-normal",
+    "btn-secondary-hover",
+    "btn-secondary-pressed",
+    "btn-slate-normal",
+    "btn-slate-hover",
+    "btn-slate-pressed",
+    "btn-warn-normal",
+    "btn-warn-hover",
+    "btn-warn-pressed",
+    "btn-danger-normal",
+    "btn-danger-hover",
+    "btn-danger-pressed",
+    "btn-disabled",
+    "btn-selected",
+    "btn-selected-dark",
+  ] as const).map((name) => ({
+    id: `ui-${name}`,
+    src: `/assets/ui/${name}.png`,
+    category: "ui" as const,
+    width: 36,
+    height: 36,
+    frameWidth: 36,
+    frameHeight: 36,
+    columns: 1,
+    rows: 1,
+    generated: true,
+  })),
+  {
+    id: "ui-bar-frame",
+    src: "/assets/ui/bar-frame.png",
+    category: "ui",
+    width: 24,
+    height: 24,
+    frameWidth: 24,
+    frameHeight: 24,
+    columns: 1,
+    rows: 1,
+    generated: true,
+  },
+  {
+    id: "ui-panel-strip-thin",
+    src: "/assets/ui/panel-strip-thin.png",
+    category: "ui",
+    width: 24,
+    height: 24,
+    frameWidth: 24,
+    frameHeight: 24,
+    columns: 1,
+    rows: 1,
+    generated: true,
+  },
+  {
+    id: "ui-panel-ticket-thin",
+    src: "/assets/ui/panel-ticket-thin.png",
+    category: "ui",
+    width: 24,
+    height: 24,
+    frameWidth: 24,
+    frameHeight: 24,
+    columns: 1,
+    rows: 1,
+    generated: true,
+  },
+];
+
+export interface LoadedAssetEntry {
+  def: AssetDefinition;
+  image: HTMLImageElement | null;
+  status: "loaded" | "error";
+}
+
+export type AssetRegistry = Map<string, LoadedAssetEntry>;
+
+export type FacingDirection = "down" | "up" | "left" | "right";
+
+export function getCharacterAssetId(
+  characterId: CharacterId,
+  facing: FacingDirection,
+  moving: boolean,
+): string {
+  if (!moving) {
+    return `char-${characterId}-idle`;
+  }
+  return `char-${characterId}-${facing}`;
+}
+
+export function getChibiPatientAssetId(
+  patientId: ChibiCharacterId,
+  facing: FacingDirection,
+  moving: boolean,
+): string {
+  // Staf memakai id aset "npc-*", pasien "patient-*"
+  const prefix = isStaffCharacter(patientId) ? "npc" : "patient";
+  // Animasi idle hanya menghadap depan; saat diam menghadap arah lain pakai frame berdiri sheet jalan
+  if (!moving && facing === "down") {
+    return `${prefix}-${patientId}-idle`;
+  }
+  return `${prefix}-${patientId}-${facing}`;
+}
+
+export async function preloadAllAssets(
+  onProgress?: (percent: number, loadedCount: number, totalCount: number) => void,
+): Promise<AssetRegistry> {
+  const registry: AssetRegistry = new Map();
+  const total = ASSET_MANIFEST.length;
+
+  if (total === 0 || typeof window === "undefined") {
+    onProgress?.(100, total, total);
+    return registry;
+  }
+
+  let completed = 0;
+  onProgress?.(0, 0, total);
+
+  await Promise.all(
+    ASSET_MANIFEST.map(
+      (def) =>
+        new Promise<void>((resolve) => {
+          const img = new window.Image();
+          img.decoding = "async";
+
+          const finish = (
+            status: "loaded" | "error",
+            loadedImg: HTMLImageElement | null,
+          ) => {
+            registry.set(def.id, {
+              def,
+              image: loadedImg,
+              status,
+            });
+            completed += 1;
+            const pct = Math.min(100, Math.round((completed / total) * 100));
+            onProgress?.(pct, completed, total);
+            resolve();
+          };
+
+          img.onload = () => finish("loaded", img);
+          img.onerror = () => finish("error", null);
+          img.src = def.src;
+        }),
+    ),
+  );
+
+  return registry;
+}
+
+function drawLabeledPlaceholder(
+  ctx: CanvasRenderingContext2D,
+  destX: number,
+  destY: number,
+  destW: number,
+  destH: number,
+  placeholderText: string,
+): void {
+  const x = Math.round(destX);
+  const y = Math.round(destY);
+  const w = Math.round(destW);
+  const h = Math.round(destH);
+
+  ctx.save();
+  ctx.fillStyle = "#325D79";
+  ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = "#121526";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x + 1, y + 1, Math.max(2, w - 2), Math.max(2, h - 2));
+  ctx.fillStyle = "#F7F9FC";
+  ctx.font = "bold 9px monospace";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(
+    placeholderText.slice(0, 12),
+    x + w / 2,
+    y + h / 2,
+    Math.max(8, w - 4),
+  );
+  ctx.restore();
+}
+
+export function drawSpriteFrameOrPlaceholder(
+  ctx: CanvasRenderingContext2D,
+  registry: AssetRegistry,
+  assetId: string,
+  frameCol: number,
+  frameRow: number,
+  destX: number,
+  destY: number,
+  destW: number,
+  destH: number,
+  placeholderText: string,
+): void {
+  const entry = registry.get(assetId);
+  if (entry && entry.status === "loaded" && entry.image) {
+    const { frameWidth, frameHeight, columns, rows } = entry.def;
+    const safeCol = ((frameCol % columns) + columns) % columns;
+    const safeRow = ((frameRow % rows) + rows) % rows;
+    ctx.drawImage(
+      entry.image,
+      safeCol * frameWidth,
+      safeRow * frameHeight,
+      frameWidth,
+      frameHeight,
+      Math.round(destX),
+      Math.round(destY),
+      Math.round(destW),
+      Math.round(destH),
+    );
+    return;
+  }
+
+  drawLabeledPlaceholder(ctx, destX, destY, destW, destH, placeholderText);
+}
+
+/**
+ * Menggambar potongan piksel presisi `(sx, sy, sw, sh)` dari tileset pemilik,
+ * dengan fallback placeholder anti-crash bila gagal dimuat.
+ */
+export function drawAtlasRegionOrPlaceholder(
+  ctx: CanvasRenderingContext2D,
+  registry: AssetRegistry,
+  assetId: string,
+  sx: number,
+  sy: number,
+  sw: number,
+  sh: number,
+  destX: number,
+  destY: number,
+  destW: number,
+  destH: number,
+  placeholderText: string,
+): void {
+  const entry = registry.get(assetId);
+  if (entry && entry.status === "loaded" && entry.image) {
+    ctx.drawImage(
+      entry.image,
+      sx,
+      sy,
+      sw,
+      sh,
+      Math.round(destX),
+      Math.round(destY),
+      Math.round(destW),
+      Math.round(destH),
+    );
+    return;
+  }
+
+  drawLabeledPlaceholder(ctx, destX, destY, destW, destH, placeholderText);
+}

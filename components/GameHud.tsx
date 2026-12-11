@@ -1,0 +1,473 @@
+"use client";
+
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  SHIFT_CLOCK_BALANCE,
+  STAT_BALANCE,
+  TUTORIAL_BALANCE,
+} from "@/lib/game/balance";
+import type { GameplayModalAction } from "@/lib/game/gameplay-types";
+import { useSyncExternalStore } from "react";
+import {
+  isGameFullscreen,
+  subscribeFullscreen,
+  toggleGameFullscreen,
+} from "@/lib/game/fullscreen";
+import { useGameStore } from "@/lib/store/game-store";
+import { ambilTeks } from "@/lib/teks";
+import { GameplayModals } from "./GameplayModals";
+import type { ModalKeyCodeHandler } from "./GameStage";
+import { ShiftRecapModal } from "./ShiftRecapModal";
+import { TutorialPanel, tutorialSorotClass } from "./TutorialPanel";
+import {
+  PIXEL_STEP_TRANSITION,
+  PixelButton,
+  PixelIcon,
+  type PixelIconName,
+  PixelSegmentedBar,
+} from "./ui/PixelUI";
+
+interface GameHudProps {
+  onTogglePause: () => void;
+  onRestartShift: () => void;
+  onChangeSetup: () => void;
+  onExitToMenu: () => void;
+  onModalAction: (action: GameplayModalAction) => void;
+  onRegisterModalKeyHandler: (handler: ModalKeyCodeHandler | null) => void;
+  onTutorialLanjut?: () => void;
+  onTutorialUlangi?: () => void;
+  onTutorialLewati?: () => void;
+}
+
+function formatClock(totalMinutes: number): string {
+  const clamped = Math.max(0, Math.floor(totalMinutes));
+  const hours = Math.floor(clamped / 60);
+  const mins = clamped % 60;
+  return `${String(hours).padStart(2, "0")}:${String(mins).padStart(2, "0")}`;
+}
+
+export function GameHud({
+  onTogglePause,
+  onRestartShift,
+  onChangeSetup,
+  onExitToMenu,
+  onModalAction,
+  onRegisterModalKeyHandler,
+  onTutorialLanjut,
+  onTutorialUlangi,
+  onTutorialLewati,
+}: GameHudProps) {
+  const locale = useGameStore((s) => s.locale);
+  const selectedRole = useGameStore((s) => s.selectedRole);
+  const selectedDifficulty = useGameStore((s) => s.selectedDifficulty);
+  const setActiveModal = useGameStore((s) => s.setActiveModal);
+  const hud = useGameStore((s) => s.hud);
+  const fullscreen = useSyncExternalStore(
+    subscribeFullscreen,
+    isGameFullscreen,
+    () => false,
+  );
+  const visualHintsEnabled = useGameStore((s) => s.visualHintsEnabled);
+  const tutorialView = hud.tutorial;
+  const sorot = (id: string) => {
+    const cls = tutorialSorotClass(tutorialView, id);
+    return cls && !visualHintsEnabled ? "px-tutorial-sorot px-tutorial-sorot-static" : cls;
+  };
+
+  const dict = ambilTeks(locale);
+
+  const sessionLabel =
+    hud.clockMinutes < SHIFT_CLOCK_BALANCE.morningEndMinutes
+      ? dict.hud.sessionMorning
+      : hud.clockMinutes < SHIFT_CLOCK_BALANCE.afternoonEndMinutes
+        ? dict.hud.sessionAfternoon
+        : hud.clockMinutes < SHIFT_CLOCK_BALANCE.closingSoonMinutes
+          ? dict.hud.sessionLate
+          : dict.hud.sessionClosing;
+
+  const vitalBars: readonly {
+    id: PixelIconName;
+    label: string;
+    value: number;
+    fillHex: string;
+    hiHex: string;
+    critical: boolean;
+  }[] = [
+    {
+      id: "tenaga",
+      label: dict.hud.tenaga,
+      value: hud.tenaga,
+      fillHex: "#E4B03E",
+      hiHex: "#F4C76B",
+      critical: hud.tenaga <= STAT_BALANCE.warningThresholdLow,
+    },
+    {
+      id: "stamina",
+      label: dict.hud.stamina,
+      value: hud.stamina,
+      fillHex: "#31A2F2",
+      hiHex: "#FFFFFF",
+      critical: hud.stamina <= STAT_BALANCE.warningThresholdLow,
+    },
+    {
+      id: "moral",
+      label: dict.hud.moral,
+      value: hud.moral,
+      fillHex: "#5BB393",
+      hiHex: "#78C9AC",
+      critical: hud.moral <= STAT_BALANCE.warningThresholdLow,
+    },
+    {
+      id: "kacau",
+      label: dict.hud.kacau,
+      value: hud.kacau,
+      fillHex: "#C83E37",
+      hiHex: "#DF5952",
+      critical: hud.kacau >= STAT_BALANCE.warningThresholdChaos,
+    },
+  ];
+
+  return (
+    <>
+      {/* DEK HUD ATAS ASIMETRIS: Jam RS (kiri) · 4 Vitalitas + Register Uang (tengah) · Ledger & Jeda 48px (kanan) */}
+      {/* HUD melayang di atas kanvas layar penuh: ukuran kanvas tidak lagi berubah saat teks tugas membungkus */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col">
+      <header className="pointer-events-auto flex w-full flex-wrap items-center justify-between gap-2 border-b-2 border-[#121526] bg-[#214056] px-2.5 py-1.5 text-left text-[#F2F4F7]">
+        {/* Klaster Kiri: Jam Dinding & Unit */}
+        <div className="flex items-center gap-2">
+          <div className="px-inset-dark flex items-center gap-1.5 px-2 py-0.5">
+            <PixelIcon name="clock" size={20} />
+            <span className="font-pixel-num text-sm font-bold text-[#F2F4F7] sm:text-base">
+              {formatClock(hud.clockMinutes)}
+            </span>
+          </div>
+          <div className="hidden leading-tight sm:block">
+            <div className="text-xs font-bold text-[#78C9AC]">
+              {tutorialView
+                ? `${dict.tutorial.hudLabel} · ${dict.roles.kasir.name}`
+                : `${dict.roles[selectedRole].name} · ${sessionLabel}`}
+            </div>
+            <div className="text-[11px] text-[#DDE3EA]">
+              {tutorialView
+                ? dict.difficulties[TUTORIAL_BALANCE.difficulty].name
+                : dict.difficulties[selectedDifficulty].name}{" "}
+              ·{" "}
+              {dict.hud.shiftEndsAt}
+            </div>
+          </div>
+        </div>
+
+        {/* Klaster Tengah: 4 Bar Vitalitas Segmented + Kas Uang */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {vitalBars.map((m) => (
+            <div
+              key={m.id}
+              className={`flex min-w-[74px] flex-col border-2 bg-[#1D2236] px-1.5 py-1 ${sorot(`hud:${m.id}`)} ${
+                m.critical
+                  ? "px-blink-critical border-[#C83E37]"
+                  : "border-[#121526]"
+              }`}
+            >
+              <div className="mb-0.5 flex items-center justify-between gap-1 text-[10px] font-bold">
+                <span className="flex items-center gap-1 text-[#DDE3EA]">
+                  <PixelIcon name={m.id} size={16} />
+                  <span className="hidden lg:inline">{m.label}</span>
+                </span>
+                <span className="font-pixel-num text-[11px] text-[#F2F4F7]">
+                  {m.value}
+                </span>
+              </div>
+              <PixelSegmentedBar
+                value={m.value}
+                max={100}
+                segments={5}
+                fillHex={m.fillHex}
+                hiHex={m.hiHex}
+                heightPx={4}
+              />
+            </div>
+          ))}
+
+          {/* Register Uang (Asimetris tanpa bar persentase) */}
+          <div
+            className={`flex items-center gap-1.5 border-2 border-[#121526] bg-[#1D2236] px-2 py-1.5 ${sorot("hud:uang")}`}
+          >
+            <PixelIcon name="uang" size={20} />
+            <div className="leading-none">
+              <div className="text-[9px] font-bold text-[#C3CCD6]">
+                {dict.hud.uang}
+              </div>
+              <div className="font-pixel-num text-xs font-bold text-[#E4B03E]">
+                {hud.uang}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Klaster Kanan: Catatan Loket & Tombol Jeda (>= 48px) */}
+        <div className="flex items-center gap-2">
+          <div className="hidden items-center gap-2 border-2 border-[#121526] bg-[#1D2236] px-2 py-1 text-[11px] font-bold xl:flex">
+            <span className="text-[#DDE3EA]">
+              {dict.hud.servedShort}:{" "}
+              <strong className="font-pixel-num text-[#5BB393]">
+                {hud.served}
+              </strong>
+            </span>
+            <span className="text-[#6B7888]">|</span>
+            <span className="text-[#DDE3EA]">
+              {dict.hud.queueShort}:{" "}
+              <strong className="font-pixel-num text-[#E4B03E]">
+                {hud.queuedCount}
+              </strong>
+            </span>
+            <span className="text-[#6B7888]">|</span>
+            <span className="text-[#DDE3EA]">
+              {dict.hud.mistakesShort}:{" "}
+              <strong className="font-pixel-num text-[#C83E37]">
+                {hud.mistakes}
+              </strong>
+            </span>
+          </div>
+
+          <PixelButton
+            variant="primary"
+            sfxCue={hud.paused ? "confirm" : "panel_open"}
+            onClick={onTogglePause}
+            className="text-xs"
+          >
+            <PixelIcon name={hud.paused ? "play" : "pause"} size={16} />
+            <span>{hud.paused ? dict.hud.resume : dict.hud.pause}</span>
+          </PixelButton>
+
+          <PixelButton
+            variant="slate"
+            sfxCue="click"
+            onClick={(e) => {
+              e.currentTarget.blur();
+              toggleGameFullscreen();
+            }}
+            aria-label={fullscreen ? dict.hud.fullscreenOff : dict.hud.fullscreenOn}
+            title={fullscreen ? dict.hud.fullscreenOff : dict.hud.fullscreenOn}
+            className="text-xs"
+          >
+            <PixelIcon name="rotate" size={16} />
+            <span className="hidden md:inline">
+              {fullscreen ? dict.hud.fullscreenOff : dict.hud.fullscreenOn}
+            </span>
+          </PixelButton>
+        </div>
+      </header>
+      </div>
+
+      {/* BARIS PAPAN KLIP TUGAS & TIKET AKTIF — di bawah layar (di atas dinding bawah ruangan) agar tidak menutupi plakat stasiun.
+          Disembunyikan saat tutorial karena dialog/pita tujuan Doc Don sudah memandu. */}
+      {tutorialView ? null : (
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-wrap items-end justify-between gap-2 px-2.5 pb-1.5 text-left">
+        <div
+          className="px-strip-thin flex max-w-[min(56rem,68vw)] min-w-0 items-center gap-2 px-1.5 py-0.5 text-[#121526]"
+          title={hud.currentTaskText}
+        >
+          <PixelIcon name="rx" size={20} />
+          <div className="min-w-0 truncate leading-snug">
+            <span className="mr-2 border border-[#121526] bg-[#B68952] px-1.5 py-0.5 text-[10px] font-bold text-[#121526] uppercase">
+              {dict.hud.currentTask}
+            </span>
+            <span className="text-xs font-bold text-[#121526]">
+              {hud.currentTaskText}
+            </span>
+          </div>
+        </div>
+
+        {hud.activeOrderChip ? (
+          <div className="px-ticket-thin flex items-center gap-2 px-2 py-0.5 text-left text-[#F2F4F7]">
+            <span
+              aria-hidden="true"
+              className="h-6 w-1.5 shrink-0 border border-[#121526]"
+              style={{ backgroundColor: hud.activeOrderChip.accentHex }}
+            />
+            <div>
+              <div className="font-pixel-num text-[11px] font-bold text-[#E4B03E]">
+                {hud.activeOrderChip.code} · {hud.activeOrderChip.title}
+              </div>
+              <div className="text-[11px] font-bold text-[#DDE3EA]">
+                {hud.activeOrderChip.subtitle}
+              </div>
+            </div>
+          </div>
+        ) : null}
+      </div>
+      )}
+
+      {/* TOAST UMPAN BALIK BAWAH KIRI (9-slice tipis panel-ticket-thin) */}
+      <div className="pointer-events-none absolute bottom-14 left-3 z-20 flex max-w-md flex-col items-start gap-1">
+        <AnimatePresence>
+          {hud.toastText ? (
+            <motion.div
+              key={hud.toastText}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 6 }}
+              transition={PIXEL_STEP_TRANSITION}
+              className="px-ticket-thin px-2.5 py-1 text-left text-xs font-bold text-[#F4C76B]"
+            >
+              {hud.toastText}
+            </motion.div>
+          ) : null}
+        </AnimatePresence>
+      </div>
+
+      {/* Modal Interaksi Gameplay */}
+      {!hud.paused && hud.recap === null ? (
+        <GameplayModals
+          modal={hud.activeModal}
+          tutorial={tutorialView}
+          onAction={onModalAction}
+          onRegisterKeyHandler={onRegisterModalKeyHandler}
+        />
+      ) : null}
+
+      {/* Panel pemandu tutorial (langkah aktif dari mesin langkah di engine) */}
+      {tutorialView && !hud.paused && onTutorialLanjut && onTutorialUlangi && onTutorialLewati ? (
+        <TutorialPanel
+          view={tutorialView}
+          modalOpen={hud.activeModal.kind !== "none"}
+          onLanjut={onTutorialLanjut}
+          onUlangi={onTutorialUlangi}
+          onLewati={onTutorialLewati}
+        />
+      ) : null}
+
+      {/* Modal Jeda 9-Slice + Ringkasan Kontrol */}
+      <AnimatePresence>
+        {hud.paused && hud.recap === null ? (
+          <motion.div
+            key="pause-modal"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={PIXEL_STEP_TRANSITION}
+            className="px-safe-pad fixed inset-0 z-30 flex items-center justify-center bg-[#121526]/85 p-3 sm:p-4"
+          >
+            <div className="px-panel-slate max-h-[92vh] w-full max-w-2xl overflow-y-auto p-3 text-left text-[#F2F4F7] sm:p-4">
+              <div className="mb-2.5 flex items-center gap-2 border-b-2 border-[#121526] pb-2">
+                <PixelIcon name="pause" size={24} />
+                <h2 className="text-lg font-bold text-[#F2F4F7]">
+                  {dict.hud.pausedTitle}
+                </h2>
+              </div>
+              <p className="mb-3 text-xs leading-relaxed text-[#DDE3EA]">
+                {dict.hud.pausedAutoHint}
+              </p>
+
+              <div className="grid gap-3 sm:grid-cols-12">
+                {/* Kolom Kiri (6): Aksi Jeda */}
+                <div className="space-y-2 sm:col-span-6">
+                  {/* Satu Aksi Utama: Lanjutkan */}
+                  <PixelButton
+                    variant="primary"
+                    sfxCue="confirm"
+                    align="left"
+                    onClick={onTogglePause}
+                    className="w-full text-sm"
+                  >
+                    <PixelIcon name="play" size={20} />
+                    <span>{dict.hud.resume}</span>
+                  </PixelButton>
+
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <PixelButton
+                      variant="slate"
+                      sfxCue="panel_open"
+                      align="left"
+                      onClick={() => setActiveModal("how_to_play")}
+                      className="w-full text-[11px]"
+                    >
+                      <PixelIcon name="book" size={16} />
+                      <span>{dict.hud.openHowToPlayButton}</span>
+                    </PixelButton>
+
+                    <PixelButton
+                      variant="slate"
+                      sfxCue="panel_open"
+                      align="left"
+                      onClick={() => setActiveModal("settings")}
+                      className="w-full text-[11px]"
+                    >
+                      <PixelIcon name="gear" size={16} />
+                      <span>{dict.settings.title}</span>
+                    </PixelButton>
+                  </div>
+
+                  <PixelButton
+                    variant="slate"
+                    sfxCue="click"
+                    align="left"
+                    onClick={onRestartShift}
+                    className="w-full text-xs"
+                  >
+                    <PixelIcon name="clock" size={16} />
+                    <span>{dict.hud.restartShift}</span>
+                  </PixelButton>
+
+                  <PixelButton
+                    variant="slate"
+                    sfxCue="click"
+                    align="left"
+                    onClick={onChangeSetup}
+                    className="w-full text-xs"
+                  >
+                    <PixelIcon name="gear" size={16} />
+                    <span>{dict.hud.changeRoleButton}</span>
+                  </PixelButton>
+
+                  <PixelButton
+                    variant="danger"
+                    sfxCue="cancel"
+                    align="left"
+                    onClick={onExitToMenu}
+                    className="w-full text-xs"
+                  >
+                    <PixelIcon name="arrow-left" size={16} />
+                    <span>{dict.hud.returnToMenu}</span>
+                  </PixelButton>
+                </div>
+
+                {/* Kolom Kanan (6): Ringkasan Kontrol Keyboard & Mouse */}
+                <div className="px-inset-dark space-y-1.5 p-2.5 sm:col-span-6">
+                  <div className="border-b border-[#325D79] pb-1 text-xs font-bold text-[#F4C76B]">
+                    {dict.controlsSummary.title}
+                  </div>
+                  <div className="space-y-1.5 text-[11px]">
+                    {dict.controlsSummary.rows.map((row) => (
+                      <div
+                        key={row.keys}
+                        className="flex flex-wrap items-baseline justify-between gap-1 border-b border-[#325D79]/40 pb-1 last:border-b-0 last:pb-0"
+                      >
+                        <span className="font-pixel-num border border-[#121526] bg-[#325D79] px-1.5 py-0.5 text-[10px] font-bold text-[#F2F4F7]">
+                          {row.keys}
+                        </span>
+                        <span className="text-right text-[#DDE3EA]">
+                          {row.action}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
+
+      {/* Layar Rekap Shift / Game Over Dini */}
+      {hud.recap !== null ? (
+        <ShiftRecapModal
+          recap={hud.recap}
+          onPlayAgain={onRestartShift}
+          onChangeSetup={onChangeSetup}
+          onBackToMenu={onExitToMenu}
+        />
+      ) : null}
+    </>
+  );
+}

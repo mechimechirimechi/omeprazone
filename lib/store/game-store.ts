@@ -1,0 +1,483 @@
+"use client";
+
+import { create } from "zustand";
+import type { BadgeId } from "@/lib/game/badges";
+import {
+  type CharacterId,
+  type DifficultyId,
+  type RoleId,
+  SHIFT_CLOCK_BALANCE,
+  type ShiftLengthId,
+  STAT_BALANCE,
+} from "@/lib/game/balance";
+import type {
+  ActiveGameplayModal,
+  ActiveOrderHudChip,
+  ShiftRecapData,
+} from "@/lib/game/gameplay-types";
+import { enterGameFullscreen } from "@/lib/game/fullscreen";
+import { clearLocalLeaderboardStorage } from "@/lib/game/leaderboard-client";
+import type { EarlyGameOverReason } from "@/lib/game/stats";
+import type { TutorialHudView } from "@/lib/game/tutorial";
+import { getDictionary, type Locale } from "@/lib/i18n";
+
+export type AppScreen = "loading" | "menu" | "setup" | "playing";
+export type LobbySpotlightId =
+  | "susi"
+  | "don"
+  | "towa"
+  | "ciel"
+  | "sooda"
+  | "ezra";
+export type MenuModalId =
+  | "none"
+  | "how_to_play"
+  | "leaderboard"
+  | "badges"
+  | "settings"
+  | "tutorial_offer";
+
+/** Status tutorial tersimpan: belum pernah, selesai dimainkan, atau sengaja dilewati. */
+export type TutorialStatus = "belum" | "selesai" | "dilewati";
+
+export interface HudSnapshot {
+  clockMinutes: number;
+  tenaga: number;
+  stamina: number;
+  moral: number;
+  uang: number;
+  kacau: number;
+  served: number;
+  mistakes: number;
+  queuedCount: number;
+  currentTaskText: string;
+  activeOrderChip: ActiveOrderHudChip | null;
+  carriedItemLabel: string | null;
+  activeModal: ActiveGameplayModal;
+  toastText: string | null;
+  paused: boolean;
+  recap: ShiftRecapData | null;
+  /** Langkah tutorial aktif (null di permainan biasa). */
+  tutorial: TutorialHudView | null;
+}
+
+const STORAGE_KEYS = {
+  musicVolume: "fc_music_vol_v1",
+  sfxVolume: "fc_sfx_vol_v1",
+  muted: "fc_muted_v1",
+  visualHints: "fc_visual_hints_v1",
+  bestScores: "fc_best_scores_v1",
+  badges: "fc_badges_v1",
+  completedRoles: "fc_completed_roles_v1",
+  tutorialStatus: "fc_tutorial_status_v1",
+} as const;
+
+export interface GameUiState {
+  screen: AppScreen;
+  activeModal: MenuModalId;
+  loadProgress: number;
+  assetsReady: boolean;
+  portraitDismissed: boolean;
+
+  locale: Locale;
+  musicVolume: number;
+  sfxVolume: number;
+  isMuted: boolean;
+  visualHintsEnabled: boolean;
+  tutorialStatus: TutorialStatus;
+  /** true saat sesi bermain yang sedang berjalan adalah tutorial Kasir. */
+  tutorialMode: boolean;
+
+  selectedCharacter: CharacterId;
+  lobbySpotlightId: LobbySpotlightId;
+  selectedRole: RoleId;
+  selectedDifficulty: DifficultyId;
+  selectedShiftLength: ShiftLengthId;
+  sessionRunId: number;
+
+  localBestScores: Partial<Record<RoleId, number>>;
+  unlockedBadges: string[];
+  completedRolesHistory: RoleId[];
+  leaderboardFilterPreset: {
+    role: RoleId;
+    difficulty: DifficultyId;
+    shiftLength: ShiftLengthId;
+  };
+
+  hud: HudSnapshot;
+
+  hydrateFromStorage: () => void;
+  setLoadProgress: (percent: number, ready?: boolean) => void;
+  dismissPortraitWarning: () => void;
+  setScreen: (screen: AppScreen) => void;
+  setActiveModal: (modal: MenuModalId) => void;
+  setLeaderboardFilterPreset: (filter: {
+    role: RoleId;
+    difficulty: DifficultyId;
+    shiftLength: ShiftLengthId;
+  }) => void;
+  openLeaderboardFromRecap: (
+    role: RoleId,
+    difficulty: DifficultyId,
+    shiftLength: ShiftLengthId,
+  ) => void;
+  setMusicVolume: (volume: number) => void;
+  setSfxVolume: (volume: number) => void;
+  toggleMute: () => boolean;
+  setVisualHintsEnabled: (enabled: boolean) => void;
+  resetLocalData: () => void;
+
+  setSelectedCharacter: (character: CharacterId) => void;
+  setLobbySpotlightId: (id: LobbySpotlightId) => void;
+  setSelectedRole: (role: RoleId) => void;
+  setSelectedDifficulty: (difficulty: DifficultyId) => void;
+  setSelectedShiftLength: (shiftLength: ShiftLengthId) => void;
+  startShiftSession: () => void;
+  /** Tombol MULAI MAIN: tawarkan tutorial bila belum pernah dimainkan/dilewati. */
+  requestStartPlay: () => void;
+  startTutorial: () => void;
+  /** Tutorial selesai (true) atau dilewati (false) → simpan penanda & menuju pemilihan shift. */
+  finishTutorial: (completed: boolean) => void;
+  /** Tombol "Lewati" pada tawaran tutorial. */
+  skipTutorialOffer: () => void;
+  setHudSnapshot: (snapshot: HudSnapshot) => void;
+  persistShiftOutcome: (
+    role: RoleId,
+    finalScore: number,
+    earlyGameOverReason: EarlyGameOverReason | null,
+    newBadges: readonly BadgeId[],
+  ) => boolean;
+}
+
+function createDefaultHud(role: RoleId = "kasir"): HudSnapshot {
+  return {
+    clockMinutes: SHIFT_CLOCK_BALANCE.startMinutes,
+    tenaga: STAT_BALANCE.initial.tenaga,
+    stamina: STAT_BALANCE.initial.stamina,
+    moral: STAT_BALANCE.initial.moral,
+    uang: STAT_BALANCE.initial.uang,
+    kacau: STAT_BALANCE.initial.kacau,
+    served: 0,
+    mistakes: 0,
+    queuedCount: 0,
+    currentTaskText: getDictionary().roles[role].defaultTask,
+    activeOrderChip: null,
+    carriedItemLabel: null,
+    activeModal: { kind: "none" },
+    toastText: null,
+    paused: false,
+    recap: null,
+    tutorial: null,
+  };
+}
+
+function saveTutorialStatus(status: TutorialStatus): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(STORAGE_KEYS.tutorialStatus, status);
+  } catch {
+    // noop
+  }
+}
+
+export const useGameStore = create<GameUiState>((set, get) => ({
+  screen: "loading",
+  activeModal: "none",
+  loadProgress: 0,
+  assetsReady: false,
+  portraitDismissed: false,
+
+  locale: "id",
+  musicVolume: 70,
+  sfxVolume: 85,
+  isMuted: false,
+  visualHintsEnabled: true,
+  tutorialStatus: "belum",
+  tutorialMode: false,
+
+  selectedCharacter: "susi",
+  lobbySpotlightId: "susi",
+  selectedRole: "kasir",
+  selectedDifficulty: "sedang",
+  selectedShiftLength: "pendek",
+  sessionRunId: 0,
+
+  localBestScores: {},
+  unlockedBadges: [],
+  completedRolesHistory: [],
+  leaderboardFilterPreset: {
+    role: "kasir",
+    difficulty: "sedang",
+    shiftLength: "pendek",
+  },
+
+  hud: createDefaultHud("kasir"),
+
+  hydrateFromStorage: () => {
+    if (typeof window === "undefined") return;
+    try {
+      const savedMusic = window.localStorage.getItem(STORAGE_KEYS.musicVolume);
+      const savedSfx = window.localStorage.getItem(STORAGE_KEYS.sfxVolume);
+      const savedMuted = window.localStorage.getItem(STORAGE_KEYS.muted);
+      const savedVisualHints = window.localStorage.getItem(
+        STORAGE_KEYS.visualHints,
+      );
+      const savedScores = window.localStorage.getItem(STORAGE_KEYS.bestScores);
+      const savedBadges = window.localStorage.getItem(STORAGE_KEYS.badges);
+      const savedRoles = window.localStorage.getItem(
+        STORAGE_KEYS.completedRoles,
+      );
+      const savedTutorial = window.localStorage.getItem(
+        STORAGE_KEYS.tutorialStatus,
+      );
+
+      set({
+        locale: "id",
+        musicVolume:
+          savedMusic !== null
+            ? Math.max(0, Math.min(100, Number(savedMusic)))
+            : 70,
+        sfxVolume:
+          savedSfx !== null ? Math.max(0, Math.min(100, Number(savedSfx))) : 85,
+        isMuted: savedMuted === "1",
+        visualHintsEnabled:
+          savedVisualHints !== null ? savedVisualHints !== "0" : true,
+        localBestScores: savedScores
+          ? (JSON.parse(savedScores) as Partial<Record<RoleId, number>>)
+          : {},
+        unlockedBadges: savedBadges
+          ? (JSON.parse(savedBadges) as string[])
+          : [],
+        completedRolesHistory: savedRoles
+          ? (JSON.parse(savedRoles) as RoleId[])
+          : [],
+        tutorialStatus:
+          savedTutorial === "selesai" || savedTutorial === "dilewati"
+            ? savedTutorial
+            : "belum",
+      });
+    } catch {
+      // Abaikan jika localStorage diblokir
+    }
+  },
+
+  setLoadProgress: (percent, ready = false) =>
+    set({
+      loadProgress: Math.max(0, Math.min(100, percent)),
+      assetsReady: ready || percent >= 100,
+    }),
+
+  dismissPortraitWarning: () => set({ portraitDismissed: true }),
+
+  setScreen: (screen) =>
+    set((s) => ({
+      screen,
+      activeModal: "none",
+      tutorialMode: screen === "playing" ? s.tutorialMode : false,
+    })),
+
+  setActiveModal: (activeModal) => set({ activeModal }),
+
+  setLeaderboardFilterPreset: (leaderboardFilterPreset) =>
+    set({ leaderboardFilterPreset }),
+
+  openLeaderboardFromRecap: (role, difficulty, shiftLength) =>
+    set({
+      screen: "menu",
+      activeModal: "leaderboard",
+      leaderboardFilterPreset: { role, difficulty, shiftLength },
+    }),
+
+  setMusicVolume: (volume) => {
+    const clamped = Math.max(0, Math.min(100, Math.round(volume)));
+    set((s) => ({
+      musicVolume: clamped,
+      isMuted: clamped > 0 ? false : s.isMuted,
+    }));
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem(STORAGE_KEYS.musicVolume, String(clamped));
+        if (clamped > 0) {
+          window.localStorage.setItem(STORAGE_KEYS.muted, "0");
+        }
+      } catch {
+        // noop
+      }
+    }
+  },
+
+  setSfxVolume: (volume) => {
+    const clamped = Math.max(0, Math.min(100, Math.round(volume)));
+    set((s) => ({
+      sfxVolume: clamped,
+      isMuted: clamped > 0 ? false : s.isMuted,
+    }));
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem(STORAGE_KEYS.sfxVolume, String(clamped));
+        if (clamped > 0) {
+          window.localStorage.setItem(STORAGE_KEYS.muted, "0");
+        }
+      } catch {
+        // noop
+      }
+    }
+  },
+
+  toggleMute: () => {
+    const nextMuted = !get().isMuted;
+    set({ isMuted: nextMuted });
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem(STORAGE_KEYS.muted, nextMuted ? "1" : "0");
+      } catch {
+        // noop
+      }
+    }
+    return nextMuted;
+  },
+
+  setVisualHintsEnabled: (enabled) => {
+    set({ visualHintsEnabled: enabled });
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem(
+          STORAGE_KEYS.visualHints,
+          enabled ? "1" : "0",
+        );
+      } catch {
+        // noop
+      }
+    }
+  },
+
+  resetLocalData: () => {
+    set({
+      localBestScores: {},
+      unlockedBadges: [],
+      completedRolesHistory: [],
+    });
+    clearLocalLeaderboardStorage();
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.removeItem(STORAGE_KEYS.bestScores);
+        window.localStorage.removeItem(STORAGE_KEYS.badges);
+        window.localStorage.removeItem(STORAGE_KEYS.completedRoles);
+      } catch {
+        // noop
+      }
+    }
+  },
+
+  setSelectedCharacter: (selectedCharacter) => set({ selectedCharacter }),
+  setLobbySpotlightId: (lobbySpotlightId) => set({ lobbySpotlightId }),
+  setSelectedRole: (selectedRole) => set({ selectedRole }),
+  setSelectedDifficulty: (selectedDifficulty) => set({ selectedDifficulty }),
+  setSelectedShiftLength: (selectedShiftLength) => set({ selectedShiftLength }),
+
+  startShiftSession: () => {
+    // Dipanggil dari klik pemain (gestur) → aman meminta layar penuh
+    enterGameFullscreen();
+    set((state) => ({
+      screen: "playing",
+      activeModal: "none",
+      tutorialMode: false,
+      sessionRunId: state.sessionRunId + 1,
+      hud: createDefaultHud(state.selectedRole),
+    }));
+  },
+
+  requestStartPlay: () => {
+    if (get().tutorialStatus === "belum") {
+      set({ activeModal: "tutorial_offer" });
+      return;
+    }
+    set({ screen: "setup", activeModal: "none", tutorialMode: false });
+  },
+
+  startTutorial: () => {
+    enterGameFullscreen();
+    set((state) => ({
+      screen: "playing",
+      activeModal: "none",
+      tutorialMode: true,
+      sessionRunId: state.sessionRunId + 1,
+      hud: createDefaultHud("kasir"),
+    }));
+  },
+
+  finishTutorial: (completed) => {
+    const status: TutorialStatus = completed
+      ? "selesai"
+      : get().tutorialStatus === "selesai"
+        ? "selesai"
+        : "dilewati";
+    saveTutorialStatus(status);
+    set((state) => ({
+      tutorialStatus: status,
+      tutorialMode: false,
+      screen: "setup",
+      activeModal: "none",
+      hud: createDefaultHud(state.selectedRole),
+    }));
+  },
+
+  skipTutorialOffer: () => {
+    saveTutorialStatus("dilewati");
+    set({
+      tutorialStatus: "dilewati",
+      tutorialMode: false,
+      screen: "setup",
+      activeModal: "none",
+    });
+  },
+
+  setHudSnapshot: (hud) => set({ hud }),
+
+  persistShiftOutcome: (role, finalScore, earlyGameOverReason, newBadges) => {
+    const state = get();
+    const prevBest = state.localBestScores[role];
+    const isNewBest = prevBest === undefined || finalScore > prevBest;
+
+    const nextBestScores: Partial<Record<RoleId, number>> = {
+      ...state.localBestScores,
+      [role]: isNewBest ? finalScore : prevBest,
+    };
+
+    const mergedBadges = Array.from(
+      new Set([...state.unlockedBadges, ...newBadges]),
+    );
+
+    const nextRolesHistory =
+      earlyGameOverReason === null
+        ? Array.from(new Set([...state.completedRolesHistory, role]))
+        : state.completedRolesHistory;
+
+    set({
+      localBestScores: nextBestScores,
+      unlockedBadges: mergedBadges,
+      completedRolesHistory: nextRolesHistory,
+    });
+
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem(
+          STORAGE_KEYS.bestScores,
+          JSON.stringify(nextBestScores),
+        );
+        window.localStorage.setItem(
+          STORAGE_KEYS.badges,
+          JSON.stringify(mergedBadges),
+        );
+        window.localStorage.setItem(
+          STORAGE_KEYS.completedRoles,
+          JSON.stringify(nextRolesHistory),
+        );
+      } catch {
+        // noop
+      }
+    }
+
+    return isNewBest;
+  },
+}));

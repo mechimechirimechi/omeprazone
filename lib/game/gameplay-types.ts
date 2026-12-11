@@ -1,0 +1,236 @@
+import type { FacingDirection } from "./assets";
+import type { BadgeId } from "./badges";
+import type {
+  DifficultyId,
+  ChibiCharacterId,
+  RoleId,
+  ShiftLengthId,
+} from "./balance";
+import type { DrugEntry } from "./drugs";
+import type { RandomGameEvent } from "./events";
+import type { GridPoint } from "./pathfinding";
+import type { StationLabelKey, WaitingSeat } from "./roles/types";
+import type { ScoreBreakdown } from "./scoring";
+import type { NamaEventTutorial } from "./tutorial";
+import type { EarlyGameOverReason, ShiftStats } from "./stats";
+
+export type PatientPhase =
+  | "arriving"
+  | "toSeat"
+  | "sitting"
+  | "seated"
+  | "standing"
+  | "toCounter"
+  | "served"
+  | "leaving";
+
+export type SeatedActionKind =
+  | "half_sit"
+  | "idle"
+  | "turn_left"
+  | "turn_right"
+  | "phone"
+  | "fidget";
+
+export interface QueuedVisualNpc {
+  id: string;
+  /** Pasien atau staf bernama (mis. kurir Ezra yang datang ke dock Gudang). */
+  patientId: ChibiCharacterId;
+  x: number;
+  y: number;
+  facing: FacingDirection;
+  moving: boolean;
+  animTime: number;
+  patienceRatio: number; // 0..1 (1 = penuh, < 0 tidak tampil bar)
+  overheadBadge: string | null;
+  overheadColorHex: string;
+  phase?: PatientPhase;
+  seatRow?: number;
+  seatedPose?: SeatedActionKind;
+}
+
+export interface ShelfOptionView {
+  drug: DrugEntry;
+  disabled: boolean;
+}
+
+export interface CounselingOptionView {
+  index: number;
+  text: string;
+}
+
+export interface GudangBatchOptionView {
+  id: string;
+  batchCode: string;
+  expiryLabel: string;
+  isExpired: boolean;
+  isEarliestValidFefo: boolean;
+  disabled: boolean;
+}
+
+export type ActiveGameplayModal =
+  | { kind: "none" }
+  | {
+      kind: "prescription";
+      ticketCode: string;
+      patientName: string;
+      drug: DrugEntry;
+      queueCount: number;
+    }
+  | {
+      kind: "shelf";
+      ticketCode: string;
+      requesterLabel: string;
+      targetDrug: DrugEntry;
+      isColdChainStation: boolean;
+      options: readonly ShelfOptionView[];
+      errorBanner: string | null;
+      /** Hanya diisi di mode tutorial: kotak obat yang benar disorot. Tidak pernah di permainan biasa. */
+      tutorialHighlightDrugId?: string | null;
+    }
+  | {
+      kind: "counseling";
+      ticketCode: string;
+      patientName: string;
+      drug: DrugEntry;
+      question: string;
+      options: readonly CounselingOptionView[];
+      remainingSeconds: number;
+      totalSeconds: number;
+    }
+  | {
+      kind: "pantry";
+      cooldownRemainingSeconds: number;
+    }
+  | {
+      kind: "random_event";
+      event: RandomGameEvent;
+      /** Pembicara cutscene (potret setengah badan) & namanya. */
+      speakerId: ChibiCharacterId;
+      speakerName: string;
+      remainingSeconds: number;
+      totalSeconds: number;
+    }
+  | {
+      kind: "gudang_fefo";
+      orderCode: string;
+      unitName: string;
+      drug: DrugEntry;
+      batches: readonly GudangBatchOptionView[];
+      errorBanner: string | null;
+    }
+  | {
+      kind: "rawat_inap_order";
+      orderCode: string;
+      wardName: string;
+      isStatOrder: boolean;
+      drug: DrugEntry;
+      requiredDoses24h: number;
+    }
+  | {
+      kind: "vas_verify";
+      orderCode: string;
+      channel: "drive_thru" | "mail_rx";
+      patientName: string;
+      claimedSpeakerText: string;
+      identityMatches: boolean;
+      drug: DrugEntry;
+      errorBanner: string | null;
+    }
+  | {
+      kind: "packing_count";
+      orderCode: string;
+      drug: DrugEntry;
+      targetCount: number;
+      currentCount: number;
+      errorBanner: string | null;
+    };
+
+export type GameplayModalAction =
+  | { type: "close_modal" }
+  | { type: "accept_rx" }
+  | { type: "pick_shelf_drug"; drugId: string }
+  | { type: "answer_counseling"; optionIndex: number }
+  | { type: "choose_pantry"; mode: "quickDrink" | "fullMeal" }
+  | { type: "choose_random_event"; choiceId: string }
+  | { type: "pick_fefo_batch"; batchId: string }
+  | { type: "accept_inpatient_order" }
+  | {
+      type: "resolve_vas_check";
+      decision: "approve_handover" | "flag_issue";
+    }
+  | { type: "adjust_packing_count"; delta: number }
+  | { type: "submit_packing_pouch" };
+
+export interface ActiveOrderHudChip {
+  code: string;
+  title: string;
+  subtitle: string;
+  accentHex: string;
+}
+
+export interface ShiftRecapData {
+  role: RoleId;
+  difficulty: DifficultyId;
+  shiftLength: ShiftLengthId;
+  endedAtClockMinutes: number;
+  earlyGameOverReason: EarlyGameOverReason | null;
+  served: number;
+  mistakes: number;
+  correctAnswers: number;
+  totalQuestions: number;
+  lasaTrapsHit: number;
+  walkouts: number;
+  finalStats: ShiftStats;
+  scoreBreakdown: ScoreBreakdown;
+  newlyUnlockedBadges: readonly BadgeId[];
+  isNewPersonalBest: boolean;
+}
+
+export interface RoleControllerCallbacks {
+  applyStats: (delta: Partial<ShiftStats>) => void;
+  showToast: (message: string) => void;
+  recordServed: () => void;
+  recordMistake: (isLasaTrap?: boolean) => void;
+  recordWalkout: () => void;
+  recordCounselingResult: (correct: boolean) => void;
+  requestHudSync: () => void;
+  /** Event engine untuk mesin langkah tutorial (diabaikan di permainan biasa). */
+  emitTutorialEvent?: (nama: NamaEventTutorial, target?: string) => void;
+}
+
+export interface RoleSessionController {
+  update(
+    dt: number,
+    walkable: readonly (readonly boolean[])[],
+    callbacks: RoleControllerCallbacks,
+    seats?: WaitingSeat[],
+  ): void;
+  onStationInteract(
+    stationId: string,
+    stationLabelKey: StationLabelKey,
+    callbacks: RoleControllerCallbacks,
+  ): void;
+  onNpcClicked(
+    col: number,
+    row: number,
+  ): { stationId: string; interactTile: GridPoint } | null;
+  handleModalAction(
+    action: GameplayModalAction,
+    callbacks: RoleControllerCallbacks,
+  ): void;
+  getCurrentTaskText(): string;
+  getActiveModal(): ActiveGameplayModal;
+  getActiveOrderChip(): ActiveOrderHudChip | null;
+  getQueuedCount(): number;
+  getHighlightedStationIds(): readonly string[];
+  getCarriedItemBadge(): { label: string; colorHex: string } | null;
+  getVisualNpcs(): readonly QueuedVisualNpc[];
+  /** Opsional: mode tutorial (saat ini hanya Kasir). */
+  configureTutorial?(config: { drugId: string }): void;
+  tutorialSpawnPatient?(): void;
+  /** Opsional: peran meminta telepon berdering (mis. order telepon Rawat Inap). */
+  isPhoneCallPending?(): boolean;
+  /** Opsional: telepon peran tidak diangkat sampai batas waktu. */
+  onPhoneCallMissed?(callbacks: RoleControllerCallbacks): void;
+}

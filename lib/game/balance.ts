@@ -1,0 +1,456 @@
+export type CharacterId = "susi";
+export type PatientCharacterId =
+  | "kahoca"
+  | "rime"
+  | "kaf"
+  | "koko"
+  | "sekai"
+  | "haru"
+  | "miko";
+
+/** Staf rumah sakit bernama milik pemilik (sprite chibi 176 px, idle + jalan 4 arah). */
+export type StaffCharacterId = "don" | "towa" | "ciel" | "sooda" | "ezra";
+export const STAFF_CHARACTER_IDS: readonly StaffCharacterId[] = [
+  "don",
+  "towa",
+  "ciel",
+  "sooda",
+  "ezra",
+];
+/** Semua karakter chibi yang dapat digambar sebagai NPC di kanvas. */
+export type ChibiCharacterId = PatientCharacterId | StaffCharacterId;
+
+export type RoleId = "kasir" | "gudang" | "rawat_inap" | "vas" | "packing";
+export type DifficultyId = "mudah" | "sedang" | "sulit";
+export type ShiftLengthId = "pendek" | "sedang" | "penuh";
+
+export const CHARACTER_IDS: readonly CharacterId[] = ["susi"];
+export const PATIENT_CHARACTER_IDS: readonly PatientCharacterId[] = [
+  "kahoca",
+  "rime",
+  "kaf",
+  "koko",
+  "sekai",
+  "haru",
+  "miko",
+];
+
+export const ROLE_IDS: readonly RoleId[] = [
+  "kasir",
+  "gudang",
+  "rawat_inap",
+  "vas",
+  "packing",
+];
+export const DIFFICULTY_IDS: readonly DifficultyId[] = [
+  "mudah",
+  "sedang",
+  "sulit",
+];
+export const SHIFT_LENGTH_IDS: readonly ShiftLengthId[] = [
+  "pendek",
+  "sedang",
+  "penuh",
+];
+
+export const CANVAS_BALANCE = {
+  logicalWidth: 960,
+  logicalHeight: 540,
+  tileSize: 48,
+  gridCols: 20,
+  gridRows: 11,
+  gridOffsetY: 6,
+  maxDeltaSeconds: 0.05,
+  hudSyncIntervalSeconds: 0.15, // ~6.6x/detik (sesuai batas 4-10x/detik)
+  playerWalkAnimFps: 10,
+  playerIdleAnimFps: 6.5,
+  npcAnimFps: 6.5,
+} as const;
+
+export const SHIFT_CLOCK_BALANCE = {
+  startMinutes: 8 * 60, // 08:00
+  endMinutes: 17 * 60, // 17:00
+  totalGameMinutes: 9 * 60, // 540 menit-game
+  morningEndMinutes: 12 * 60,
+  afternoonEndMinutes: 15 * 60 + 30,
+  closingSoonMinutes: 16 * 60 + 15,
+  baseGameMinutesPerRealSecond: {
+    pendek: 3.0, // ~3 menit nyata
+    sedang: 1.8, // ~5 menit nyata
+    penuh: 1.125, // ~8 menit nyata
+  } satisfies Record<ShiftLengthId, number>,
+  difficultyClockFactor: {
+    mudah: 0.85,
+    sedang: 1.0,
+    sulit: 1.15,
+  } satisfies Record<DifficultyId, number>,
+} as const;
+
+export const STAT_BALANCE = {
+  min: 0,
+  max: 100,
+  initial: {
+    tenaga: 100,
+    stamina: 100,
+    moral: 85,
+    uang: 0,
+    kacau: 0,
+  },
+  warningThresholdLow: 25,
+  warningThresholdChaos: 75,
+  gameOver: {
+    minTenaga: 0,
+    minMoral: 0,
+    maxKacau: 100,
+  },
+  rates: {
+    tenagaPassiveDrainPerSecond: 0.14,
+    tenagaWalkDrainPerSecond: 0.42,
+    staminaPassiveRecoveryPerSecond: 0.22,
+    staminaStationActionCost: 3.0,
+    queueCrowdThreshold: 3,
+    kacauPerExtraQueuedPerSecond: 0.45,
+    moralDrainLongQueuePerSecond: 0.22,
+  },
+  pantry: {
+    cooldownSeconds: 8,
+    quickDrink: {
+      gameMinutesCost: 6,
+      tenagaGain: 20,
+      staminaGain: 18,
+      moralGain: 2,
+      kacauDrop: 2,
+    },
+    fullMeal: {
+      gameMinutesCost: 18,
+      tenagaGain: 42,
+      staminaGain: 35,
+      moralGain: 6,
+      kacauDrop: 4,
+    },
+  },
+  difficultyDrainMultiplier: {
+    mudah: 0.75,
+    sedang: 1.0,
+    sulit: 1.32,
+  } satisfies Record<DifficultyId, number>,
+} as const;
+
+export const MOVEMENT_BALANCE = {
+  baseSpeedTilesPerSecond: 5.0,
+  patientWalkSpeedTilesPerSecond: 2.3,
+  lowStaminaThreshold: 25,
+  lowStaminaSpeedMultiplier: 0.72,
+  playerCollisionRadiusTiles: 0.23,
+  interactRangeTiles: 1.5,
+  interactFacingBiasTiles: 0.55,
+} as const;
+
+/**
+ * Flag kesulitan untuk petunjuk visual tingkat 2 (kedip terang stasiun tujuan):
+ * - Mudah = hidup (stasiun tujuan langkah menyala & berdenyut lembut)
+ * - Sedang / Sulit = mati (hanya kilau halus tingkat 1 yang tetap tampil di semua objek interaktif)
+ * Catatan: Tidak pernah menandai kotak obat LASA yang benar atau opsi jawaban yang benar.
+ */
+export const petunjukStasiun: Record<DifficultyId, boolean> = {
+  mudah: true,
+  sedang: false,
+  sulit: false,
+} as const;
+
+/**
+ * Mode tutorial (satu putaran Kasir yang dipandu). Lihat `lib/game/tutorial.ts`.
+ * - Jam shift berhenti (pengali 0), tanpa game over dini, tanpa event acak otomatis,
+ *   tanpa penalti salah obat, kesabaran pasien & batas waktu counseling dibekukan.
+ * - Stat dikembalikan ke nilai awal saat tutorial berakhir & skor tidak pernah dikirim.
+ */
+export const TUTORIAL_BALANCE = {
+  role: "kasir" as RoleId,
+  difficulty: "mudah" as DifficultyId,
+  shiftLength: "pendek" as ShiftLengthId,
+  clockRateMultiplier: 0,
+  drugId: "amlodipine_5",
+  phoneEventId: "phone_ringing_ward",
+  floorMarker: { col: 14, row: 4 },
+  floorMarkerReachRadiusTiles: 0.6,
+  // Batas aman stat selama tutorial (tidak pernah memicu game over dini)
+  statFloor: 20,
+  kacauCeiling: 80,
+  guide: {
+    sideOffsetTiles: 1.1,
+    followSpeedTilesPerSecond: 3.6,
+  },
+} as const;
+
+/**
+ * Telepon berdering (event telepon & order telepon Rawat Inap).
+ * Mesin status di engine: diam → berdering → diangkat → bicara → menutup.
+ */
+export const PHONE_BALANCE = {
+  // Batas waktu dering sebelum berhenti sendiri (tidak diangkat)
+  ringTimeoutSeconds: {
+    mudah: 20,
+    sedang: 15,
+    sulit: 11,
+  } satisfies Record<DifficultyId, number>,
+  missedPenalty: {
+    moral: -8,
+    kacau: 12,
+  },
+  pickupSeconds: 0.45,
+  hangupSeconds: 0.35,
+  // Pola nada pixel "tring-tring, jeda": trill dua nada square bergantian
+  ring: {
+    toneAHz: 1318.51,
+    toneBHz: 1046.5,
+    trillStepSeconds: 0.045,
+    burstSeconds: 0.4,
+    burstGapSeconds: 0.16,
+    pauseSeconds: 1.25,
+    peakGain: 0.085,
+    schedulerLookaheadSeconds: 0.25,
+  },
+  shake: {
+    amplitudePx: 2,
+    frequencyHz: 22,
+  },
+  waves: {
+    frameSeconds: 0.16,
+    drawWidthPx: 20,
+    drawHeightPx: 24,
+    gapPx: 2,
+  },
+  handset: {
+    drawSizePx: 22,
+    // Posisi relatif terhadap kotak sprite pemain (0..1): tangan → telinga
+    handAnchor: { x: 0.7, y: 0.72 },
+    earAnchor: { x: 0.72, y: 0.42 },
+  },
+} as const;
+
+export const SHADOW_BALANCE = {
+  globalAlpha: 0.28,
+  // Cahaya global dari kiri-atas -> bayangan jatuh sedikit ke kanan-bawah
+  lightOffsetX: 2,
+  lightOffsetY: 1,
+  radii: {
+    humanChibi: { rx: 13, ry: 5 },
+    humanPixel: { rx: 10, ry: 4 },
+    chairSingle: { rx: 13, ry: 5 },
+    benchHalf: { rx: 22, ry: 6 },
+    trolley: { rx: 17, ry: 6 },
+    car: { rx: 36, ry: 8 },
+    propUnit: { rx: 14, ry: 5 },
+  },
+} as const;
+
+export const SEAT_ANIM_BALANCE = {
+  sitTransitionSeconds: 0.3,
+  standTransitionSeconds: 0.3,
+  randomActionMinSeconds: 2.0,
+  randomActionMaxSeconds: 6.0,
+  randomActionDurationSeconds: 1.5,
+  impatientPatienceRatio: 0.35,
+  // Pasien yang tidak mengantre duduk lama di kursi tunggu, sesekali berdiri lalu duduk lagi
+  ambientSitMinSeconds: 40.0,
+  ambientSitMaxSeconds: 80.0,
+  ambientSeekSeatChance: 1,
+} as const;
+
+export const KASIR_BALANCE = {
+  maxQueueSize: 6,
+  shelfGridSize: 9,
+  initialSpawnDelaySeconds: 1.0,
+  secondPatientSpawnDelaySeconds: 2.2,
+  spawnIntervalSeconds: {
+    mudah: 15,
+    sedang: 11,
+    sulit: 8,
+  } satisfies Record<DifficultyId, number>,
+  patientPatienceSeconds: {
+    mudah: 75,
+    sedang: 58,
+    sulit: 44,
+  } satisfies Record<DifficultyId, number>,
+  counselingTimeLimitSeconds: {
+    mudah: 24,
+    sedang: 18,
+    sulit: 13,
+  } satisfies Record<DifficultyId, number>,
+  rewards: {
+    dispenseMoney: 25,
+    dispenseKacauRelief: 8,
+    counselingCorrectMoral: 6,
+    counselingCorrectMoney: 20,
+    counselingCorrectKacauRelief: 5,
+    fastServePatienceRatio: 0.55,
+    fastServeMoneyBonus: 10,
+  },
+  penalties: {
+    acceptRxStaminaCost: 2,
+    pickDrugStaminaCost: 4,
+    wrongLasaMoral: 10,
+    wrongLasaKacau: 12,
+    wrongGenericMoral: 6,
+    wrongGenericKacau: 8,
+    counselingWrongMoral: 8,
+    counselingWrongKacau: 7,
+    patientWalkoutMoral: 12,
+    patientWalkoutKacau: 16,
+  },
+} as const;
+
+export const ROLE_WORKFLOW_BALANCE = {
+  initialSpawnDelaySeconds: 1.4,
+  spawnIntervalSeconds: {
+    mudah: 14,
+    sedang: 10,
+    sulit: 7.5,
+  } satisfies Record<DifficultyId, number>,
+  orderPatienceSeconds: {
+    mudah: 72,
+    sedang: 55,
+    sulit: 42,
+  } satisfies Record<DifficultyId, number>,
+  statOrderPatienceFactor: 0.72,
+  maxPendingOrders: 4,
+  gudangBatchOptionsCount: 3,
+  rawatInapStatProbability: 0.42,
+  rawatInapPhoneOrderEveryN: 3,
+  vasDriveThruMatchProbability: 0.65,
+  vasMailColdChainProbability: 0.42,
+  packingTargetQuantities: [10, 14, 15, 20, 25, 30] as const,
+  packingStepButtons: [5, 1, -1] as const,
+  ppeRequiredSteps: 4,
+  rewards: {
+    taskCompleteMoney: 40,
+    statBonusMoney: 18,
+    taskCompleteMoral: 5,
+    taskCompleteKacauRelief: 11,
+  },
+  penalties: {
+    stepStaminaCost: 4,
+    heavyStepStaminaCost: 6,
+    mistakeMoral: 8,
+    mistakeKacau: 10,
+    expiredOrderMoral: 11,
+    expiredOrderKacau: 15,
+  },
+} as const;
+
+export const EVENT_BALANCE = {
+  initialDelaySeconds: 18,
+  minIntervalSeconds: {
+    mudah: 36,
+    sedang: 27,
+    sulit: 20,
+  } satisfies Record<DifficultyId, number>,
+  choiceTimeoutSeconds: {
+    mudah: 22,
+    sedang: 17,
+    sulit: 13,
+  } satisfies Record<DifficultyId, number>,
+  timeoutPenalty: {
+    moral: -7,
+    kacau: 11,
+  },
+  deltas: {
+    smallGain: 5,
+    mediumGain: 9,
+    largeGain: 15,
+    smallCost: -5,
+    mediumCost: -9,
+    largeCost: -14,
+    moneySmall: 15,
+    moneyMedium: 30,
+    chaosReliefSmall: -6,
+    chaosReliefMedium: -11,
+    chaosSpikeSmall: 7,
+    chaosSpikeMedium: 13,
+  },
+} as const;
+
+export const DIFFICULTY_SCORE_MULTIPLIER: Record<DifficultyId, number> = {
+  mudah: 0.8,
+  sedang: 1.0,
+  sulit: 1.5,
+};
+
+export const SHIFT_LENGTH_SCORE_MULTIPLIER: Record<ShiftLengthId, number> = {
+  pendek: 0.75,
+  sedang: 1.0,
+  penuh: 1.35,
+};
+
+export const SCORING_BALANCE = {
+  pointsPerServed: 120,
+  pointsPerCorrectAnswer: 60,
+  accuracyPerfectBonus: 180,
+  pointsPerRemainingStatUnit: 3,
+  pointsPerMoneyUnit: 2,
+  penaltyPerMistake: 80,
+  earlyGameOverMultiplier: 0.55,
+  starThresholds: {
+    oneStar: 350,
+    twoStars: 750,
+    threeStars: 1200,
+  },
+  minTasksPerRealMinuteBound: 18,
+  maxPossibleScoreHardCap: 1_000_000,
+} as const;
+
+export const BADGE_BALANCE = {
+  minServedForZeroMistake: 3,
+  counselorStreakTarget: 5,
+  calmWardMaxKacau: 20,
+  highMoraleMin: 90,
+  fastCounterMinServed: 5,
+  totalRolesCount: 5,
+} as const;
+
+export function getGameMinutesPerRealSecond(
+  difficulty: DifficultyId,
+  shiftLength: ShiftLengthId,
+): number {
+  return (
+    SHIFT_CLOCK_BALANCE.baseGameMinutesPerRealSecond[shiftLength] *
+    SHIFT_CLOCK_BALANCE.difficultyClockFactor[difficulty]
+  );
+}
+
+export function getEstimatedShiftRealMinutes(
+  difficulty: DifficultyId,
+  shiftLength: ShiftLengthId,
+): number {
+  const rate = getGameMinutesPerRealSecond(difficulty, shiftLength);
+  const seconds = SHIFT_CLOCK_BALANCE.totalGameMinutes / rate;
+  return Math.max(1, Math.round(seconds / 60));
+}
+
+export function computeMaxPlausibleMetrics(
+  _role: RoleId,
+  difficulty: DifficultyId,
+  shiftLength: ShiftLengthId,
+): { maxServed: number; maxScore: number } {
+  const rate = getGameMinutesPerRealSecond(difficulty, shiftLength);
+  const realMinutes = SHIFT_CLOCK_BALANCE.totalGameMinutes / rate / 60;
+  const maxServed = Math.ceil(
+    realMinutes * SCORING_BALANCE.minTasksPerRealMinuteBound + 10,
+  );
+  const rawMax =
+    maxServed *
+      (SCORING_BALANCE.pointsPerServed +
+        SCORING_BALANCE.pointsPerCorrectAnswer +
+        80) +
+    SCORING_BALANCE.accuracyPerfectBonus +
+    400 * SCORING_BALANCE.pointsPerRemainingStatUnit;
+  const scaledMax = Math.ceil(
+    rawMax *
+      DIFFICULTY_SCORE_MULTIPLIER[difficulty] *
+      SHIFT_LENGTH_SCORE_MULTIPLIER[shiftLength],
+  );
+  return {
+    maxServed,
+    maxScore: Math.min(SCORING_BALANCE.maxPossibleScoreHardCap, scaledMax),
+  };
+}

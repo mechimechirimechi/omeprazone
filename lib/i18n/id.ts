@@ -1,0 +1,980 @@
+export const idDictionary = {
+  common: {
+    gameSubtitle:
+      "Simulasi shift farmasi rumah sakit: skrining Rx, waspadai obat LASA, dan layani pasien tepat waktu.",
+    educationalDisclaimer:
+      "Untuk tujuan edukasi & simulasi — bukan clinical guideline atau medical advice.",
+    close: "Tutup",
+    back: "Kembali",
+    next: "Selanjutnya",
+    save: "Simpan",
+    cancel: "Batal",
+    confirm: "Konfirmasi",
+    noneYet: "belum ada",
+    minutesShort: "mnt",
+    secondsShort: "dtk",
+  },
+  orientation: {
+    title: "Putar ponsel ke mode landscape",
+    description:
+      "Area farmasi dan panel HUD dirancang melebar agar rak obat serta antrean pasien nyaman disentuh.",
+    continueAnyway: "Tetap lanjutkan",
+  },
+  loading: {
+    loadingAssets: "Memuat aset... {percent}%",
+    preparingShift: "Menyiapkan shift...",
+    readyButton: "SAYA SUDAH SIAP!",
+    pressEnterHint: "Tekan ENTER / SPASI atau klik tombol untuk masuk",
+    nextTipButton: "Tip Berikutnya",
+    castStripLabel: "Tim Klinis & Pasien Hari Ini",
+    stageReadyTag: "INSTALASI SIAP · 08:00",
+    tipsLabel: "Tips Farmasi Klinis",
+    tips: [
+      "Waspadai obat LASA (Look-Alike Sound-Alike) seperti Amlodipine 5mg vs Amiloride 5mg atau Losec vs Lasix sebelum dispensing.",
+      "Terapkan prinsip FEFO (First Expired, First Out) pada drug storage: keluarkan batch terdekat yang masih valid, jangan pernah serahkan expired drug.",
+      "Sediaan Cold Chain seperti Insulin Glargine wajib disimpan pada suhu 2–8°C dan tidak boleh dikirim melalui paket reguler.",
+      "Saat counseling pasien pengguna Budesonide MDI (corticosteroid inhaler), ingatkan kumur air bersih setelah inhalasi untuk mencegah oral candidiasis.",
+    ],
+  },
+  menu: {
+    startPlay: "MULAI MAIN",
+    howToPlay: "Cara Main",
+    leaderboard: "Papan Peringkat",
+    badges: "Lencana",
+    settings: "Pengaturan",
+    bestScorePrefix: "Skor Terbaik",
+    pharmacistBadge: "Clinical Pharmacist",
+    patientsPreviewLabel: "Pasien Rumah Sakit",
+    shiftScheduleTag: "SHIFT 08:00–17:00",
+    totalBestLabel: "Total Skor",
+    unitsClearedLabel: "Unit Tuntas",
+    badgesProgressLabel: "Lencana",
+    fullscreenAria: "Layar Penuh",
+    muteAria: "Suara (M)",
+    activePharmacistHeader: "Apoteker Penanggung Jawab",
+    hospitalRosterHeader: "Tim Medis & Staf Farmasi",
+    departmentsBoardHeader: "Papan 5 Unit Instalasi Farmasi",
+    selectedUnitChip: "Unit Aktif: {unit}",
+    unitClearedTag: "TUNTAS",
+    tutorialNewTag: "PANDUAN AWAL",
+    tutorialDoneTag: "SELESAI",
+    liveWindowTag: "LOBI INSTALASI AKTIF",
+    liveStageHint: "KLIK STAF DI BAWAH UNTUK SOROT DI RUANGAN",
+    rosterQuotes: {
+      susi: {
+        name: "Doc Susi",
+        role: "Clinical Pharmacist",
+        line: "Cek ulang label LASA dan kekuatan sediaan sebelum diserahkan ke pasien.",
+      },
+      don: {
+        name: "Doc Don",
+        role: "Attending Physician",
+        line: "STAT Order dari bangsal butuh respons sigap — pastikan Unit Dose akurat!",
+      },
+      towa: {
+        name: "Doc Towa",
+        role: "Medical Specialist",
+        line: "Angkat Telepon Klinis segera bila ada konfirmasi Prescription (Rx) mendesak.",
+      },
+      ciel: {
+        name: "Nurse Ciel",
+        role: "Inpatient Nurse",
+        line: "Ward Trolley bangsal siap memuat sediaan oral maupun Cold Chain pagi ini.",
+      },
+      sooda: {
+        name: "Nurse Sooda",
+        role: "Clinic Nurse",
+        line: "Jaga Tenaga & Stamina tetap prima — mampir ke Pantri sebelum kelelahan.",
+      },
+      ezra: {
+        name: "Ezra",
+        role: "Pharmacy Courier",
+        line: "Kiriman baru tiba di Receiving Dock! Keluarkan batch sesuai aturan FEFO.",
+      },
+    },
+  },
+  setup: {
+    stepCharacter: "1. Karakter",
+    stepRole: "2. Unit Farmasi",
+    stepShift: "3. Kesulitan & Shift",
+    chooseCharacterTitle: "Pegawai Farmasi Bertugas",
+    chooseCharacterHint:
+      "Saat ini karakter aktif adalah Doc Susi. Karakter lainnya hadir sebagai pasien dinamis di ruang tunggu dan loket.",
+    chooseRoleTitle: "Pilih Unit Bertugas",
+    chooseRoleHint:
+      "Setiap unit memiliki tata ruang dan alur pelayanan klinis yang berbeda.",
+    chooseShiftTitle: "Atur Tingkat Kesulitan & Durasi Shift",
+    chooseShiftHint:
+      "Seluruh shift berjalan pukul 08:00–17:00 waktu game dengan laju jam mengikuti pilihanmu.",
+    difficultyLabel: "Tingkat Kesulitan",
+    durationLabel: "Durasi Shift (08:00–17:00)",
+    estimatedRealTime: "~{minutes} menit nyata",
+    scoreMultiplier: "Skor ×{multiplier}",
+    startShiftButton: "Mulai Shift",
+    phaseNoticeKasir: "Mode Lengkap",
+    phaseNoticeSimple: "Mode Ringkas Playable",
+  },
+  characters: {
+    susi: {
+      name: "Doc Susi",
+      title: "Clinical Pharmacist",
+      bio: "Teliti melakukan Prescription (Rx) Screening, akurat dalam Medication Dispensing, dan ramah saat Patient Counseling.",
+    },
+  },
+  roles: {
+    kasir: {
+      name: "Kasir",
+      badge: "Outpatient Dispensing",
+      desc: "Layani antrean pasien, baca Prescription (Rx), ambil sediaan tepat di rak (awas LASA trap), serahkan obat, dan jawab Patient Counseling.",
+      defaultTask: "Menunggu pasien Outpatient berikutnya tiba di loket...",
+    },
+    gudang: {
+      name: "Gudang",
+      badge: "Medical Store & FEFO",
+      desc: "Terima kiriman kardus di Receiving Dock, pilih batch sesuai FEFO di Drug Shelf, dan antarkan troli ke Unit Dispatch.",
+      defaultTask: "Menunggu kiriman stok atau permintaan indent unit...",
+    },
+    rawat_inap: {
+      name: "Rawat Inap",
+      badge: "Inpatient & Unit Dose",
+      desc: "Terima order perawat/dokter termasuk STAT Order, ambil obat Unit Dose di rak, dan susun ke Ward Trolley.",
+      defaultTask: "Memantau permintaan Inpatient Ward dari perawat & dokter...",
+    },
+    vas: {
+      name: "Unit VAS",
+      badge: "Drive-Thru & Mail Rx",
+      desc: "Siapkan obat, verifikasi nama pasien di jendela Drive-Thru, dan cegah pengiriman Cold Chain lewat pos reguler.",
+      defaultTask: "Memantau antrean mobil Drive-Thru dan meja Mail Rx...",
+    },
+    packing: {
+      name: "Ruang Packing",
+      badge: "Pre-Packing & PPE",
+      desc: "Kenakan PPE bersih di Handwash Station, ambil stok obat, hitung jumlah tablet secara tepat di Packing Table, dan kirim ke Ready Tray.",
+      defaultTask: "Siapkan PPE lalu kemas sediaan obat sesuai kuota resep...",
+    },
+  },
+  difficulties: {
+    mudah: {
+      name: "Mudah",
+      desc: "Tempo pelayanan santai dengan penurunan tenaga lebih ringan.",
+    },
+    sedang: {
+      name: "Sedang",
+      desc: "Tempo standar rumah sakit dengan beban antrean seimbang.",
+    },
+    sulit: {
+      name: "Sulit",
+      desc: "Jam sibuk penuh tekanan, STAT Order dan interupsi datang bersamaan.",
+    },
+  },
+  shiftLengths: {
+    pendek: {
+      name: "Pendek",
+      desc: "Shift ringkas 08:00–17:00 untuk uji mekanik cepat.",
+    },
+    sedang: {
+      name: "Sedang",
+      desc: "Durasi menengah 08:00–17:00 yang seimbang.",
+    },
+    penuh: {
+      name: "Penuh",
+      desc: "Simulasi shift penuh 08:00–17:00.",
+    },
+  },
+  hud: {
+    currentTask: "TUGAS SAAT INI",
+    tenaga: "TENAGA",
+    stamina: "STAMINA",
+    moral: "MORAL",
+    uang: "UANG",
+    kacau: "KACAU",
+    servedShort: "Dilayani",
+    mistakesShort: "Salah",
+    queueShort: "Antrean",
+    carryingPrefix: "Membawa",
+    sessionMorning: "Sesi Pagi",
+    sessionAfternoon: "Sesi Siang",
+    sessionLate: "Sesi Sore",
+    sessionClosing: "Hampir Tutup",
+    shiftEndsAt: "Selesai 17:00",
+    pause: "Jeda",
+    fullscreenOn: "Layar Penuh",
+    fullscreenOff: "Keluar Layar Penuh",
+    resume: "Lanjutkan",
+    pausedTitle: "Permainan Dijeda",
+    pausedAutoHint:
+      "Otomatis dijeda saat berpindah tab atau menekan tombol Jeda (Esc / P).",
+    returnToMenu: "Keluar ke Menu",
+    restartShift: "Ulangi Shift",
+    changeRoleButton: "Ganti Unit / Pengaturan Shift",
+    openHowToPlayButton: "Buku Cara Main (H)",
+    openSettingsButton: "Pengaturan (Suara & Petunjuk)",
+    interactKeyBadge: "[E]",
+    muteToastOn: "Suara dibisukan (M)",
+    muteToastOff: "Suara diaktifkan kembali (M)",
+    modalKeyboardFooter:
+      "Keyboard: 1–3 (1–9 di Rak) pilih langsung · Panah geser · Enter/Spasi konfirmasi · Esc tutup",
+    controlsHint:
+      "Klik/sentuh stasiun berkilau atau pasien untuk melayani (A*) · WASD juga didukung",
+  },
+  stations: {
+    pantry: "PANTRI",
+    shelf: "DRUG SHELF",
+    counter1: "DISPENSING 1",
+    counter2: "DISPENSING 2",
+    screening: "RX SCREENING",
+    fridge: "COLD CHAIN 2-8°C",
+    phone: "TELEPON KLINIS",
+    waiting: "RUANG TUNGGU",
+    dock: "RECEIVING DOCK",
+    bulk: "BULK STOCK",
+    exitDoor: "UNIT DISPATCH",
+    computer: "BUFFER STOCK PC",
+    wardTrolley: "WARD TROLLEY",
+    nurseDesk: "INPATIENT DESK",
+    driveThru: "DRIVE-THRU",
+    postDesk: "MAIL RX DESK",
+    sinkPpe: "HANDWASH & PPE",
+    packTable: "PACKING TABLE",
+    readyTray: "READY TRAY",
+    missingAssetPlaceholder: "ASET: {id}",
+  },
+  gameplay: {
+    // Nama pasien mengikuti nama karakter sprite milik pemilik
+    namaPasien: {
+      kahoca: "Kahoca",
+      rime: "Rime",
+      kaf: "Kaf",
+      koko: "Koko",
+      sekai: "Sekai",
+      haru: "Haru",
+      miko: "Miko",
+    },
+    namaStaf: {
+      don: "Doc Don",
+      towa: "Doc Towa",
+      ciel: "Suster Ciel",
+      sooda: "Suster Sooda",
+      ezra: "Kurir Ezra",
+    },
+    patientNames: ["Kahoca", "Rime", "Kaf", "Koko", "Sekai", "Haru", "Miko"],
+    wardNames: [
+      "Inpatient Ward 2A (Internal Medicine)",
+      "Inpatient Ward 3B (Cardiology)",
+      "Pediatric Ward 1C",
+      "ICU / Emergency STAT",
+    ],
+    courierBadge: "KIRIMAN!",
+    unitNames: [
+      "Outpatient Dispensary",
+      "Inpatient Ward 2A",
+      "Emergency Pharmacy",
+      "Polyclinic Respiratory",
+    ],
+    // Teks tugas & toast Kasir
+    taskClickCounterForRx:
+      "Klik loket DISPENSING 1 atau pasien terdepan ({patient}) untuk membaca Prescription (Rx)",
+    taskPickDrugShelf:
+      "Ambil {drug} di DRUG SHELF (hati-hati jebakan obat LASA!)",
+    taskPickDrugColdChain:
+      "Ambil {drug} di kulkas COLD CHAIN 2-8°C (sediaan suhu dingin!)",
+    taskDeliverToCounter:
+      "Kembali ke DISPENSING 1 untuk menyerahkan {drug} kepada {patient}",
+    taskAnswerCounseling:
+      "Jawab pertanyaan Patient Counseling dari {patient} sebelum waktu habis!",
+    toastNoPatientYet:
+      "Belum ada pasien di loket — tunggu sebentar hingga pasien tiba.",
+    toastNeedColdChain:
+      "{drug} adalah sediaan Cold Chain! Ambil dari kulkas COLD CHAIN 2-8°C di kanan atas.",
+    toastNeedRegularShelf:
+      "{drug} disimpan pada suhu ruang! Ambil dari DRUG SHELF utama.",
+    toastRxAccepted: "Rx {code} diterima — segera ambil {drug}.",
+    toastDrugPicked: "{drug} berhasil diambil! Kembali ke loket untuk dispensing.",
+    toastLasaTrapError:
+      "JEBAKAN LASA! Kamu memilih {picked}, padahal Rx meminta {target}!",
+    toastWrongDrugError:
+      "Salah obat! {picked} tidak sesuai dengan Rx ({target}).",
+    toastCounselingCorrect:
+      "Patient Counseling tepat! {patient} sangat terbantu (+Moral, +Uang).",
+    toastCounselingWrong:
+      "Jawaban kurang tepat! Ingat: {correctHint}",
+    toastCounselingTimeout:
+      "Waktu habis! Pasien bingung karena tidak mendapat penjelasan tepat waktu.",
+    toastPatientWalkout:
+      "{patient} kecewa menunggu terlalu lama dan meninggalkan antrean!",
+    toastNeedRxFirst:
+      "Ambil Prescription (Rx) pasien di loket DISPENSING terlebih dahulu!",
+
+    // Modal Prescription (Rx)
+    rxModalBadge: "PRESCRIPTION (RX) SLIP",
+    rxModalTitle: "Periksa Resep Pasien",
+    rxPatientLabel: "Nama Pasien",
+    rxDrugLabel: "Sediaan Obat & Kekuatan",
+    rxClassLabel: "Golongan Terapi",
+    rxDosageLabel: "Aturan Pakai (Signa)",
+    rxStorageLabel: "Lokasi Penyimpanan",
+    rxStorageCold: "COLD CHAIN 2-8°C (Kulkas Medis)",
+    rxStorageShelf: "DRUG SHELF (Rak Suhu Ruang)",
+    rxQueueWaiting: "{count} pasien sedang mengantre",
+    rxAcceptButton: "Terima Rx & Ambil Obat",
+
+    // Modal Rak Obat 3x3
+    shelfModalBadge: "MEDICATION PICKING · WASPADA LASA",
+    shelfModalColdBadge: "COLD CHAIN STORAGE (2–8°C)",
+    shelfModalTitle: "Pilih Obat yang Tepat dari Rak",
+    shelfTargetHint: "Resep meminta: {drug} ({dosage})",
+
+    // Modal Counseling 3 Opsi
+    counselingModalBadge: "PATIENT COUNSELING",
+    counselingTimerLabel: "Sisa waktu: {seconds} dtk",
+
+    // Modal Pantri
+    pantryModalBadge: "RUANG ISTIRAHAT & PANTRI",
+    pantryModalTitle: "Pulihkan Tenaga & Stamina",
+    pantryModalDesc:
+      "Jam shift tetap berjalan selama istirahat. Pilih durasi pemulihan sesuai kepadatan antrean:",
+    pantryCooldownNotice:
+      "Baru saja istirahat — tersedia lagi dalam {seconds} detik.",
+    pantryQuickTitle: "Minum Teh / Kopi Hangat (+6 mnt game)",
+    pantryQuickEffect: "+20 Tenaga · +18 Stamina · +2 Moral",
+    pantryMealTitle: "Makan & Istirahat Duduk (+18 mnt game)",
+    pantryMealEffect: "+42 Tenaga · +35 Stamina · +6 Moral",
+    toastPantryRested: "Selesai istirahat di Pantri — Tenaga & Stamina pulih!",
+
+    // Modal Random Event
+    eventModalTimer: "Keputusan dalam {seconds} dtk",
+    eventChoiceHint: "Pilih tanggapan: 1/2/3, panah + Enter, atau klik",
+    toastEventTimeout: "Terlambat merespons situasi mendadak! Kacau meningkat.",
+
+    // Fase 3: Gudang, Rawat Inap, VAS, Packing
+    toastNoActiveOrderYet:
+      "Belum ada permintaan aktif — tunggu sebentar hingga order berikutnya masuk.",
+    toastOrderExpired:
+      "Permintaan {code} ({target}) terlambat diproses dan memicu komplain unit!",
+    gudangTaskReceiveDock:
+      "Kurir Ezra tiba! Periksa kiriman kardus obat di RECEIVING DOCK ({code})",
+    gudangTaskPickFefo:
+      "Pilih batch valid sesuai FEFO di {storage} untuk {unit} ({drug})",
+    gudangTaskDeliverExit:
+      "Dorong troli indent {code} ({drug}) ke pintu UNIT DISPATCH",
+    gudangToastDockReceived:
+      "Kiriman stok diterima di Receiving Dock! Lanjut pilih batch FEFO di rak penyimpanan.",
+    gudangToastComputerStatus:
+      "Buffer Stock PC: {count} indent aktif — prioritas saat ini {code} ({drug}) untuk {unit}.",
+    gudangFefoBadge: "MEDICAL STORE · PRINSIP FEFO",
+    gudangFefoTitle: "Pilih Batch Obat untuk Indent {unit}",
+    gudangFefoHint:
+      "Pilih batch yang BELUM EXPIRED dengan tanggal kedaluwarsa PALING DEKAT (First Expired, First Out).",
+    gudangErrorExpired:
+      "BAHAYA! Batch {batch} sudah EXPIRED! Jangan pernah keluarkan obat kedaluwarsa.",
+    gudangErrorNotEarliest:
+      "Kurang tepat! Ada batch aktif lain yang masa kedaluwarsanya lebih dekat (aturan FEFO).",
+    gudangToastDispatched:
+      "Troli indent {code} berhasil dikirim tepat FEFO! (+Uang, -Kacau)",
+
+    inpatientTaskCheckOrder:
+      "Ambil slip order dari perawat/dokter di {station} ({ward})",
+    inpatientTaskPhoneConsult:
+      "Jawab konsultasi dosis telepon dari {ward} di TELEPON KLINIS ({code})!",
+    inpatientTaskPickDrug:
+      "Ambil sediaan Unit Dose {drug} di {storage} untuk {ward}",
+    inpatientTaskLoadTrolley:
+      "Masukkan {drug} ({doses} dosis/24 jam) ke WARD TROLLEY",
+    inpatientModalBadge: "INPATIENT PHARMACY · UNIT DOSE",
+    inpatientStatTag: "STAT ORDER — PRIORITAS TINGGI",
+    inpatientRoutineTag: "WARD TROLLEY ORDER",
+    inpatientDosesLabel: "Kebutuhan Unit Dose (24 Jam): {doses} unit sediaan",
+    inpatientAcceptButton: "Siapkan Sediaan Bangsal",
+    inpatientToastOrderAccepted:
+      "Order {code} diterima — siapkan {doses} unit {drug} untuk {ward}.",
+    inpatientToastDelivered:
+      "Laci Unit Dose untuk {ward} siap di Ward Trolley! (+Uang, +Moral)",
+
+    vasTaskPickOrderDrug:
+      "Ambil {drug} di {storage} untuk pesanan {channel} ({patient})",
+    vasTaskVerifyDriveThru:
+      "Menuju jendela DRIVE-THRU untuk verifikasi identitas & penyerahan ke {patient}",
+    vasTaskVerifyMail:
+      "Menuju meja MAIL RX DESK untuk pengecekan kelayakan kirim pos ({drug})",
+    vasModalDriveThruBadge: "VAS · JENDELA DRIVE-THRU",
+    vasModalMailBadge: "VAS · VERIFIKASI PAKET MAIL RX",
+    vasOrderPatientLabel: "Data Pesanan Terdaftar",
+    vasSpeakerLabel: "Pernyataan Penerima / Status Paket",
+    vasApproveDriveThruBtn: "Identitas Cocok — Serahkan Obat Drive-Thru",
+    vasRejectDriveThruBtn: "Identitas Tidak Sesuai — Minta Konfirmasi / Surat Kuasa",
+    vasApproveMailBtn: "Aman Suhu Ruang — Segel & Kirim Paket Pos",
+    vasRejectMailBtn: "Tahan Paket! Sediaan Cold Chain Wajib Cold Box / Drive-Thru",
+    vasSpeakerMatch:
+      "\"Selamat siang, saya mengambil obat Drive-Thru atas nama {name}, nomor antrean sesuai aplikasi.\"",
+    vasSpeakerMismatch:
+      "\"Halo, saya mau ambil obat atas nama {wrongName}, tapi tidak membawa KTP maupun surat kuasa pasien.\"",
+    vasMailColdChainNote:
+      "Pemeriksaan fisik: {drug} membutuhkan suhu penyimpanan Cold Chain (2–8°C). Paket pos reguler tidak memiliki pendingin.",
+    vasMailRegularNote:
+      "Pemeriksaan fisik: {drug} stabil pada suhu ruang terkendali, alamat & label pasien lengkap.",
+    vasErrorWrongDecision:
+      "Keputusan verifikasi keliru! Periksa kembali kecocokan identitas atau syarat suhu Cold Chain.",
+    vasToastSuccess: "Layanan VAS ({code}) selesai dengan aman dan tepat!",
+
+    packingTaskSanitize:
+      "Cuci tangan & pakai PPE di stasiun HANDWASH & PPE sebelum mengemas obat!",
+    packingTaskPickBulk:
+      "Ambil stok curah {drug} dari {storage} untuk pesanan kemas {code}",
+    packingTaskCountTablets:
+      "Hitung tepat {count} unit {drug} di PACKING TABLE lalu segel kemasan",
+    packingTaskDeliverTray:
+      "Antarkan baki kemasan {code} ({drug}) ke stasiun READY TRAY",
+    packingToastPpeReady:
+      "Handwash & 4 tahap PPE (Head Cap, Mask, Apron, Gloves) lengkap!",
+    packingToastPpeReset:
+      "Masuk Pantri melepaskan PPE — jangan lupa Handwash & PPE ulang sebelum mengemas!",
+    packingModalBadge: "PRE-PACKING · TABLET COUNTING",
+    packingTargetLabel: "Target Kuantitas Resep",
+    packingCurrentLabel: "Jumlah di Baki Hitung",
+    packingUnitWord: "unit",
+    packingResetBtn: "Kosongkan (0)",
+    packingSealBtn: "Verifikasi Label & Segel Kemasan",
+    packingErrorMismatch:
+      "Jumlah belum tepat! Terhitung {current} unit, sedangkan label meminta tepat {target} unit.",
+    packingToastDelivered:
+      "Kemasan {code} tersegel rapi di Ready Tray! (+Uang, -Kacau)",
+  },
+  recap: {
+    shiftCompleteBadge: "SHIFT SELESAI · 17:00",
+    earlyGameOverBadge: "GAME OVER DINI",
+    titleSuccess: "Kerja Hebat di Instalasi Farmasi, Doc Susi!",
+    titleGameOverTenaga: "Shift Terhenti: Tenaga Habis (Kelelahan)!",
+    titleGameOverMoral: "Shift Terhenti: Moral Habis (Burnout)!",
+    titleGameOverKacau: "Shift Terhenti: Farmasi Terlalu Kacau (100/100)!",
+    subtitleSummary: "Unit {role} · Kesulitan {difficulty} · Durasi {length}",
+    personalBestTag: "REKOR SKOR LOKAL BARU!",
+    metricsTitle: "Ringkasan Kinerja Pelayanan",
+    servedLabel: "Pasien / Order Dilayani",
+    mistakesLabel: "Medication / Counseling Error",
+    counselingLabel: "Counseling Tepat",
+    accuracyLabel: "Akurasi Pelayanan",
+    walkoutsLabel: "Pasien / Order Batal Tunggu",
+    finalStatsTitle: "Stat Akhir Shift",
+    scoreBreakdownTitle: "Rincian Perhitungan Skor",
+    scoreServedRow: "Poin Pelayanan",
+    scoreCounselingRow: "Bonus Patient Counseling",
+    scoreAccuracyRow: "Bonus Zero Error",
+    scoreRemainingStatsRow: "Bonus Sisa Vitalitas & Ketertiban",
+    scoreMoneyRow: "Konversi Uang Pelayanan",
+    scorePenaltyRow: "Penalti Kesalahan",
+    scoreMultiplierRow: "Pengali Kesulitan & Durasi",
+    scoreEarlyPenaltyNote: "Penalti Game Over Dini (×0.55)",
+    totalScoreLabel: "SKOR AKHIR",
+    newBadgesTitle: "Lencana Baru Terbuka!",
+    noNewBadgesNote:
+      "Belum ada lencana baru pada shift ini — cek syarat di menu Lencana.",
+    submitBoxTitle: "Catat Skor ke Papan Peringkat",
+    playerNamePlaceholder: "Nama Apoteker (1–20 karakter)",
+    submitScoreBtn: "Kirim Skor",
+    submittingScoreBtn: "Mengirim...",
+    submitNameError: "Masukkan nama 1 hingga 20 karakter terlebih dahulu.",
+    submittedOnlineNotice:
+      "Skor berhasil tercatat di Papan Peringkat Online (Supabase)!",
+    submittedLocalNotice:
+      "Skor berhasil tercatat di Papan Peringkat Lokal perangkat ini!",
+    viewLeaderboardBtn: "Lihat Papan Peringkat",
+    playAgainBtn: "Main Shift Lagi",
+    changeUnitBtn: "Ganti Unit / Kesulitan",
+    backToMenuBtn: "Menu Utama",
+  },
+  howToPlay: {
+    title: "Cara Bermain",
+    introTitle: "Panduan Pelayanan Instalasi Farmasi",
+    controlsItem:
+      "Kontrol Sentuh & Mouse/Keyboard: Sentuh atau klik lantai/stasiun berbingkai emas untuk menggerakkan Doc Susi otomatis (pathfinding A*). Di desktop, tombol WASD / Panah serta E / Spasi untuk interaksi juga didukung.",
+    statsItem:
+      "5 Indikator & Pantri: Jaga Tenaga, Stamina, Moral, Uang, dan Kacau sepanjang shift 08:00–17:00. Bila Tenaga = 0, Moral = 0, atau Kacau = 100, terjadi Game Over dini! Kunjungi PANTRI untuk memulihkan Tenaga & Stamina.",
+    lasaItem:
+      "Medication Safety (LASA, Cold Chain, FEFO, PPE): Waspadai obat Look-Alike Sound-Alike (mis. Amlodipine 5mg vs Amiloride 5mg), ambil sediaan suhu 2–8°C di kulkas Cold Chain, keluarkan batch valid terdekat sesuai FEFO di Gudang, dan wajib Handwash & PPE di Ruang Packing.",
+    counselingItem:
+      "Patient Counseling & Skor: Jawab pertanyaan pilihan ganda pasien atau telepon klinis sebelum waktu habis untuk menambah Moral, Uang, bintang skor, dan membuka 8 Lencana pencapaian.",
+    scoringTipTitle: "Tips Meraih Bintang 3 & Lencana",
+    scoringTipBody:
+      "Hindari Medication Error untuk mendapat Bonus Zero Error (+180), cegah pasien batal menunggu, dan sesuaikan tingkat kesulitan (Mudah ×0.8, Sedang ×1.0, Sulit ×1.5) untuk pengali skor tertinggi.",
+  },
+  leaderboard: {
+    title: "Papan Peringkat",
+    subtitle: "Top 20 Skor Berdasarkan Unit, Kesulitan, & Durasi Shift",
+    emptyState:
+      "Belum ada skor tercatat untuk kombinasi unit, kesulitan, dan durasi shift ini.",
+    loadingState: "Memuat data papan peringkat...",
+    onlineModeBadge: "Online (Supabase)",
+    localModeBadge: "Mode Lokal (Perangkat)",
+    refreshBtn: "Muat Ulang",
+    colRank: "#",
+    colPlayer: "Pemain",
+    colScore: "Skor",
+    colServed: "Dilayani",
+    colMistakes: "Salah",
+  },
+  badges: {
+    title: "Koleksi Lencana",
+    subtitle: "Pencapaian pelayanan farmasi rumah sakit (tersimpan lokal)",
+    progressCounter: "{unlocked} / {total} Terbuka",
+    lockedLabel: "Terkunci",
+    unlockedLabel: "Terbuka",
+    previewList: [
+      {
+        id: "zero_mistake",
+        title: "Zero Medication Error",
+        desc: "Selesaikan satu shift penuh (min. 3 layanan) tanpa kesalahan sedikit pun.",
+      },
+      {
+        id: "counselor_ace",
+        title: "Clinical Counselor",
+        desc: "Jawab 5 pertanyaan Patient Counseling secara benar berturut-turut dalam satu shift.",
+      },
+      {
+        id: "hard_survivor",
+        title: "Peak-Hour Survivor",
+        desc: "Tuntaskan shift pada tingkat kesulitan Sulit tanpa Game Over dini.",
+      },
+      {
+        id: "lasa_hawk",
+        title: "LASA Guardian",
+        desc: "Layani minimal 3 pasien tanpa sekalipun terjebak obat Look-Alike Sound-Alike.",
+      },
+      {
+        id: "calm_ward",
+        title: "Controlled Queue",
+        desc: "Akhiri shift dengan meter Kacau di bawah 20.",
+      },
+      {
+        id: "high_morale",
+        title: "Patient Care Star",
+        desc: "Akhiri shift dengan Moral minimal 90.",
+      },
+      {
+        id: "speed_counter",
+        title: "Fast Dispensing",
+        desc: "Layani minimal 5 pasien/order dalam satu shift tanpa satu pun batal menunggu.",
+      },
+      {
+        id: "all_rounder",
+        title: "Hospital All-Rounder",
+        desc: "Selesaikan minimal satu shift di kelima unit farmasi.",
+      },
+    ],
+  },
+  settings: {
+    title: "Pengaturan",
+    musicVolumeLabel: "Volume Musik",
+    sfxVolumeLabel: "Volume Efek Suara",
+    muteShortcutLabel: "Status Suara Utama (Tombol M)",
+    muteStateMuted: "Dibisukan",
+    muteStateActive: "Aktif",
+    toggleMuteButtonOn: "Aktifkan Suara",
+    toggleMuteButtonOff: "Bisukan Semua",
+    visualHintsLabel: "Efek Kilau & Kedip",
+    visualHintsDesc:
+      "Kilau bintang halus pada objek yang bisa diklik & denyut terang pada stasiun tujuan (kedip stasiun hanya di tingkat Mudah; menghormati mode kurangi-gerak sistem).",
+    visualHintsOn: "Hidup",
+    visualHintsOff: "Mati",
+    decreaseVolumeAria: "Kurangi volume",
+    increaseVolumeAria: "Tambah volume",
+    resetLocalDataLabel: "Data Lokal Perangkat",
+    resetLocalDataButton: "Reset Skor & Lencana Lokal",
+    resetConfirmDone: "Data lokal berhasil direset.",
+  },
+  tutorial: {
+    hudLabel: "Tutorial",
+    menuButton: "Tutorial",
+    pemanduNama: "Doc Don · Apoteker Senior",
+    langkahLabel: "Langkah {n}/{total}",
+    tombolLanjut: "Lanjut",
+    tombolMengerti: "Mengerti",
+    tombolPetunjuk: "Petunjuk",
+    klikUntukLanjut: "Klik / Enter untuk lanjut",
+    tombolMulaiMain: "Mulai Main",
+    tombolUlangi: "Ulangi petunjuk",
+    tombolSembunyikan: "Sembunyikan",
+    tombolLewati: "Lewati tutorial",
+    petunjukKeyboardLanjut: "Enter / Spasi = Lanjut",
+    konfirmasiLewatiJudul: "Lewati tutorial?",
+    konfirmasiLewatiIsi:
+      "Kamu bisa mengulanginya kapan saja lewat tombol Tutorial di menu utama atau Pengaturan.",
+    konfirmasiLewatiYa: "Ya, lewati",
+    konfirmasiLewatiBatal: "Lanjutkan tutorial",
+    toastIkutiPetunjuk:
+      "Ikuti petunjuk dulu — objek yang menyala emas adalah tujuanmu.",
+    bannerObatSalah:
+      "Itu {picked}, bukan {target}. Tidak apa-apa, di tutorial tidak ada penalti — pilih lagi kotak yang ditandai.",
+    tawaranJudul: "Pertama kali bertugas?",
+    tawaranIsi:
+      "Mainkan tutorial singkat bersama apoteker senior: belajar kontrol, membaca resep, mengambil obat, dan menjawab pertanyaan pasien. Tanpa batas waktu dan tanpa penalti.",
+    tawaranMulai: "Mulai tutorial",
+    tawaranLewati: "Lewati",
+    pengaturanJudul: "Tutorial Kasir",
+    pengaturanDesc:
+      "Mainkan ulang putaran Kasir yang dipandu. Skor dan stat tutorial tidak disimpan.",
+    pengaturanTombol: "Ulangi tutorial",
+    catatan: {
+      obatSalah:
+        "Hampir! Obat bernama mirip (look-alike/sound-alike) memang menjebak. Cocokkan nama DAN kekuatannya dengan resep. Di tutorial tidak ada penalti — coba lagi kotak yang ditandai.",
+    },
+    langkah: {
+      sambutan: {
+        judul: "Selamat datang di Instalasi Farmasi!",
+        isi: "Kamu pegawai farmasi rumah sakit. Tugasmu: melayani pasien dengan benar dan cepat selama satu shift (08:00–17:00 waktu game), sambil menjaga Tenaga, Stamina, dan Moral, menekan Kacau, dan mengumpulkan Uang. Aku akan memandumu melayani satu pasien Kasir. Selama tutorial jam berhenti dan tidak ada penalti.",
+        tujuan: "",
+      },
+      gerak: {
+        judul: "Berjalan",
+        isi: "PC: tahan W/A/S/D atau tombol panah (bisa diagonal). Ponsel/mouse: ketuk atau klik lantai tujuan, karakter berjalan sendiri. Sekarang berjalanlah ke penanda lantai yang berkedip emas.",
+        tujuan: "Jalan ke penanda lantai emas (W/A/S/D, panah, atau ketuk lantai).",
+      },
+      hudTenaga: {
+        judul: "Meter TENAGA",
+        isi: "Tenaga turun perlahan sepanjang shift dan lebih cepat saat berjalan. Pulihkan dengan istirahat di PANTRI. Kalau Tenaga habis, shift berhenti.",
+        tujuan: "",
+      },
+      hudStamina: {
+        judul: "Meter STAMINA",
+        isi: "Stamina terpakai setiap aksi kerja (menerima Rx, mengambil obat) dan pulih perlahan saat santai atau di Pantri. Stamina rendah membuat langkahmu melambat.",
+        tujuan: "",
+      },
+      hudMoral: {
+        judul: "Meter MORAL",
+        isi: "Moral naik saat pasien puas dan jawaban counseling tepat. Moral turun saat salah obat, salah jawab, atau pasien pergi karena menunggu terlalu lama.",
+        tujuan: "",
+      },
+      hudUang: {
+        judul: "UANG",
+        isi: "Uang bertambah setiap obat diserahkan dan pertanyaan dijawab benar; melayani cepat memberi bonus. Uang ikut menambah skor akhir.",
+        tujuan: "",
+      },
+      hudKacau: {
+        judul: "Meter KACAU",
+        isi: "Kacau naik saat antrean menumpuk, ada kesalahan, atau kejadian mendadak diabaikan. Turunkan dengan melayani pasien dengan baik.",
+        tujuan: "",
+      },
+      hudSelesaiDini: {
+        judul: "Game selesai lebih awal",
+        isi: "Shift langsung berakhir bila Tenaga 0, Moral 0, atau Kacau 100 — dan skornya dipotong. Jaga ketiganya sampai pukul 17:00!",
+        tujuan: "",
+      },
+      pasienDatang: {
+        judul: "Pasien datang",
+        isi: "Pasien duduk di kursi tunggu lalu dipanggil ke loket. Pergi ke loket DISPENSING 1 yang menyala, lalu tekan E (atau klik loket/pasiennya) untuk membuka resep.",
+        tujuan: "Pergi ke loket DISPENSING 1, lalu tekan E / klik untuk membuka resep.",
+      },
+      bacaResep: {
+        judul: "Membaca resep (Prescription/Rx)",
+        isi: "Lihat nama obat beserta kekuatannya (mis. Amlodipine 5mg), aturan pakai (Signa), dan lokasi penyimpanannya. Lalu tekan Enter atau tombol \"Terima Rx & Ambil Obat\".",
+        tujuan: "Baca resep, lalu tekan Enter atau \"Terima Rx & Ambil Obat\".",
+      },
+      ambilObat: {
+        judul: "Mengambil obat",
+        isi: "Pergi ke DRUG SHELF yang menyala dan pilih obat yang sama persis dengan resep (tombol 1–9 atau klik). Awas obat bernama mirip (look-alike/sound-alike): Amlodipine 5mg dan Amiloride 5mg terlihat mirip, tapi obatnya berbeda! Khusus di tutorial, kotak yang benar ditandai.",
+        tujuan: "Ambil Amlodipine 5mg di DRUG SHELF (awas Amiloride 5mg!).",
+      },
+      serahObat: {
+        judul: "Menyerahkan obat",
+        isi: "Obat sudah di tangan. Kembali ke loket DISPENSING 1 dan berinteraksi (E / klik) untuk menyerahkannya kepada pasien.",
+        tujuan: "Kembali ke loket DISPENSING 1 untuk menyerahkan obat.",
+      },
+      jawabPertanyaan: {
+        judul: "Menjawab pertanyaan pasien",
+        isi: "Pasien bertanya tentang obatnya. Pilih jawaban dengan tombol 1/2/3, panah + Enter, atau klik. Di shift sungguhan ada batas waktu: jawaban benar menambah Moral dan Uang; salah atau terlambat menurunkan Moral dan menaikkan Kacau. (Di tutorial waktunya berhenti.)",
+        tujuan: "Jawab pertanyaan pasien dengan 1/2/3 atau klik.",
+      },
+      teleponBerdering: {
+        judul: "Kejadian mendadak: telepon berdering!",
+        isi: "Selama shift kadang terjadi kejadian acak. Telepon klinis sedang berdering — hampiri TELEPON KLINIS yang menyala dan angkat (E / klik).",
+        tujuan: "Angkat TELEPON KLINIS yang berdering (E / klik).",
+      },
+      pilihEvent: {
+        judul: "Setiap pilihan berdampak",
+        isi: "Pilih tanggapanmu (1/2/3 atau klik). Tiap pilihan mengubah stat dengan cara berbeda — perhatikan meter di atas setelah memilih. Di shift sungguhan kejadian ini juga punya batas waktu.",
+        tujuan: "Pilih tanggapan telepon dengan 1/2/3 atau klik.",
+      },
+      penutup: {
+        judul: "Siap bertugas!",
+        isi: "Skor akhir dihitung dari pasien yang dilayani, jawaban benar, sisa stat, dan uang, lalu dikali tingkat kesulitan dan durasi. Kumpulkan Lencana dan catat skormu di Papan Peringkat per peran, kesulitan, dan durasi. Coba juga peran lain: Gudang, Rawat Inap, Unit VAS, dan Ruang Packing. Buku Cara Main bisa dibuka kapan saja dengan tombol H.",
+        tujuan: "",
+      },
+    },
+  },
+  panduan: {
+    ariaBuku: "Buku Cara Main",
+    judulSampul: "Cara Main",
+    daftarIsi: "Daftar Isi",
+    halamanDari: "Halaman {n} dari {total}",
+    sebelumnya: "Sebelumnya",
+    selanjutnya: "Selanjutnya",
+    tutup: "Tutup buku",
+    petunjukBalik:
+      "Klik halaman kanan untuk lanjut, kiri untuk kembali · ←/→ atau A/D · Esc menutup",
+    mulaiTutorial: "Mulai Tutorial",
+    penandaBab: "Penanda bab",
+    bab: {
+      isi: "Isi",
+      dasar: "Dasar",
+      kasir: "Kasir",
+      lanjutan: "Lanjutan",
+      tutorial: "Tutorial",
+    },
+    halaman: {
+      sampul: {
+        judul: "Daftar Isi",
+        pembuka: "",
+        baris: [],
+        penutup: "",
+      },
+      tujuan: {
+        judul: "Tujuan Permainan",
+        pembuka:
+          "Kamu bertugas sebagai pegawai farmasi rumah sakit selama satu shift, pukul 08:00 sampai 17:00 waktu game.",
+        baris: [
+          {
+            label: "Layani dengan benar",
+            isi: "Berikan obat yang tepat sesuai resep dan jawab pertanyaan pasien dengan benar.",
+          },
+          {
+            label: "Layani dengan cepat",
+            isi: "Pasien yang menunggu terlalu lama akan pergi dan Moral turun.",
+          },
+          {
+            label: "Jaga dirimu",
+            isi: "Pertahankan Tenaga, Stamina, dan Moral; tekan Kacau serendah mungkin.",
+          },
+          {
+            label: "Kumpulkan Uang & skor",
+            isi: "Setiap layanan yang baik menambah Uang dan skor akhir shift.",
+          },
+        ],
+        penutup: "Bertahanlah sampai pukul 17:00 dengan skor setinggi mungkin!",
+      },
+      kontrol: {
+        judul: "Kontrol",
+        pembuka: "Semua aksi bisa dilakukan dengan keyboard, mouse, atau sentuhan.",
+        baris: [
+          { label: "W/A/S/D · Panah", isi: "Berjalan 8 arah (tahan tombol)." },
+          {
+            label: "E · Spasi · Enter",
+            isi: "Berinteraksi dengan objek terdekat yang bertanda [E].",
+          },
+          {
+            label: "1 / 2 / 3",
+            isi: "Memilih jawaban langsung; panah ↑/↓ lalu Enter juga bisa.",
+          },
+          { label: "Esc · P", isi: "Jeda / lanjutkan permainan." },
+          { label: "H", isi: "Membuka buku Cara Main ini kapan saja." },
+          { label: "M", isi: "Bisukan / aktifkan suara." },
+          {
+            label: "Sentuh / klik",
+            isi: "Ketuk lantai tujuan atau objek; karakter berjalan sendiri.",
+          },
+        ],
+        penutup: "",
+      },
+      hud: {
+        judul: "HUD dan Stat",
+        pembuka:
+          "Bagian atas layar menampilkan jam, TUGAS SAAT INI, dan lima stat:",
+        baris: [
+          {
+            label: "Tenaga",
+            isi: "Turun perlahan sepanjang shift dan saat berjalan. Naik dengan istirahat di Pantri.",
+          },
+          {
+            label: "Stamina",
+            isi: "Terpakai untuk aksi kerja, pulih saat santai atau di Pantri. Jika rendah, langkahmu melambat.",
+          },
+          {
+            label: "Moral",
+            isi: "Naik saat pasien puas dan jawaban tepat; turun karena kesalahan atau pasien pergi.",
+          },
+          {
+            label: "Uang",
+            isi: "Bertambah dari obat yang diserahkan, jawaban benar, dan bonus layanan cepat.",
+          },
+          {
+            label: "Kacau",
+            isi: "Naik saat antrean menumpuk, ada kesalahan, atau kejadian diabaikan. Turun saat pasien terlayani.",
+          },
+        ],
+        penutup: "TUGAS SAAT INI selalu memberi tahu langkah berikutnya.",
+      },
+      selesaiDini: {
+        judul: "Game Selesai Lebih Awal",
+        pembuka:
+          "Shift langsung berhenti — dan skornya dipotong — bila salah satu ini terjadi:",
+        baris: [
+          {
+            label: "Tenaga 0",
+            isi: "Kamu kelelahan. Sempatkan istirahat di Pantri.",
+          },
+          {
+            label: "Moral 0",
+            isi: "Semangatmu habis. Hindari kesalahan dan jangan biarkan pasien menunggu lama.",
+          },
+          {
+            label: "Kacau 100",
+            isi: "Farmasi terlalu kacau. Layani antrean dan tanggapi kejadian mendadak.",
+          },
+        ],
+        penutup: "Meter yang hampir kritis berkedip merah di HUD.",
+      },
+      alurKasir: {
+        judul: "Alur Kasir",
+        pembuka: "Peran Kasir melayani pasien rawat jalan di loket:",
+        baris: [
+          {
+            label: "1. Pasien datang",
+            isi: "Pasien duduk di ruang tunggu lalu dipanggil ke loket.",
+          },
+          {
+            label: "2. Baca resep",
+            isi: "Berinteraksi dengan loket untuk membuka Prescription (Rx): nama obat, kekuatan, aturan pakai, lokasi simpan.",
+          },
+          {
+            label: "3. Ambil obat",
+            isi: "Pergi ke DRUG SHELF atau kulkas COLD CHAIN 2-8°C, lalu pilih obat yang sama persis.",
+          },
+          {
+            label: "4. Serahkan",
+            isi: "Kembali ke loket DISPENSING untuk menyerahkan obat.",
+          },
+          {
+            label: "5. Jawab pertanyaan",
+            isi: "Pasien bertanya tentang obatnya; pilih jawaban yang tepat sebelum waktu habis.",
+          },
+        ],
+        penutup: "",
+      },
+      lasa: {
+        judul: "Obat Bernama Mirip",
+        pembuka:
+          "Look-alike/sound-alike (LASA) adalah obat yang nama atau kemasannya mirip tetapi isinya berbeda. Salah ambil membuat Moral turun dan Kacau naik.",
+        baris: [
+          {
+            label: "Amlodipine 5mg ↔ Amiloride 5mg",
+            isi: "Calcium channel blocker vs diuretic.",
+          },
+          {
+            label: "Metformin 500mg ↔ Metronidazole 500mg",
+            isi: "Antidiabetic vs antibiotic.",
+          },
+          {
+            label: "Cetirizine 10mg ↔ Sertraline 50mg",
+            isi: "Antihistamine vs antidepressant (SSRI).",
+          },
+        ],
+        penutup:
+          "Tips: baca nama DAN kekuatan dua kali, cocokkan dengan resep, dan perhatikan lokasi simpan (rak suhu ruang atau Cold Chain).",
+      },
+      pertanyaan: {
+        judul: "Pertanyaan Pasien & Kejadian Acak",
+        pembuka: "",
+        baris: [
+          {
+            label: "Patient counseling",
+            isi: "Setelah obat diserahkan, pasien bertanya. Ada 3 pilihan dan batas waktu. Benar: Moral & Uang naik. Salah/terlambat: Moral turun, Kacau naik.",
+          },
+          {
+            label: "Kejadian acak",
+            isi: "Telepon berdering, stok habis, pasien mengeluh, dan lainnya. Tiap pilihan mengubah stat secara berbeda.",
+          },
+          {
+            label: "Batas waktu",
+            isi: "Kejadian yang tidak dijawab tepat waktu menaikkan Kacau.",
+          },
+        ],
+        penutup: "Pakai tombol 1/2/3 untuk menjawab cepat.",
+      },
+      peranLain: {
+        judul: "Peran Lain",
+        pembuka: "Setelah menguasai Kasir, coba unit lain:",
+        baris: [
+          {
+            label: "Gudang",
+            isi: "Terima kiriman di Receiving Dock, pilih batch sesuai FEFO, lalu kirim troli ke unit.",
+          },
+          {
+            label: "Rawat Inap",
+            isi: "Proses order perawat/dokter termasuk STAT order, siapkan Unit Dose ke Ward Trolley.",
+          },
+          {
+            label: "Unit VAS",
+            isi: "Layani Drive-Thru dan Mail Rx; cek identitas dan jangan kirim obat Cold Chain lewat pos.",
+          },
+          {
+            label: "Ruang Packing",
+            isi: "Handwash & PPE dulu, lalu hitung tablet dengan tepat dan segel kemasan.",
+          },
+        ],
+        penutup: "",
+      },
+      skor: {
+        judul: "Skor, Lencana & Papan Peringkat",
+        pembuka: "",
+        baris: [
+          {
+            label: "Skor",
+            isi: "Dihitung dari pasien yang dilayani, jawaban benar, sisa stat, dan Uang, dikurangi kesalahan, lalu dikali tingkat kesulitan dan durasi.",
+          },
+          {
+            label: "Lencana",
+            isi: "Pencapaian khusus, mis. shift tanpa kesalahan atau 5 jawaban benar berturut-turut.",
+          },
+          {
+            label: "Papan Peringkat",
+            isi: "Skor dicatat terpisah per peran, kesulitan, dan durasi shift.",
+          },
+        ],
+        penutup: "Skor tutorial tidak pernah dicatat.",
+      },
+      petunjukVisual: {
+        judul: "Petunjuk Visual",
+        pembuka: "",
+        baris: [
+          {
+            label: "Kilau kecil",
+            isi: "Bintang kecil yang muncul sebentar menandakan objek itu bisa diklik atau ditekan.",
+          },
+          {
+            label: "Kedip terang",
+            isi: "Objek yang menyala emas dan berdenyut adalah target langkah saat ini (tingkat Mudah dan tutorial).",
+          },
+          {
+            label: "Petunjuk [E]",
+            isi: "Muncul di atas objek terdekat yang bisa diinteraksi.",
+          },
+        ],
+        penutup: "Efek kilau & kedip bisa dimatikan di Pengaturan.",
+      },
+      akhir: {
+        judul: "Siap Mencoba?",
+        pembuka:
+          "Cara tercepat belajar adalah langsung bermain. Tutorial memandumu melayani satu pasien Kasir dari awal sampai akhir, tanpa batas waktu dan tanpa penalti.",
+        baris: [],
+        penutup: "",
+      },
+    },
+  },
+  telepon: {
+    tugasAngkat: "Telepon berdering! Angkat di TELEPON KLINIS sebelum berhenti.",
+    toastBerdering: "Telepon klinis berdering — hampiri dan angkat (E / klik).",
+    toastTidakDiangkat:
+      "Telepon tidak diangkat — penelepon kecewa (Moral turun, Kacau naik).",
+  },
+  controlsSummary: {
+    title: "Ringkasan Kontrol PC & Sentuh",
+    rows: [
+      { keys: "W/A/S/D · Panah", action: "Jalan 8 arah (tahan)" },
+      { keys: "E · Spasi · Enter", action: "Interaksi objek terdekat [E]" },
+      { keys: "1–3 (1–9) · ↑↓ + Enter", action: "Pilih jawaban / obat di modal" },
+      { keys: "Esc · P", action: "Jeda / lanjutkan shift" },
+      { keys: "H · M", action: "Buku Cara Main · Bisukan suara" },
+      { keys: "Klik · Ketuk", action: "Jalan otomatis (A*) & klik objek" },
+    ],
+  },
+};
+
+export type Dictionary = typeof idDictionary;

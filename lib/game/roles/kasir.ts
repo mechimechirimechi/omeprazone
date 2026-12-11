@@ -1,0 +1,1648 @@
+import type { FacingDirection } from "@/lib/game/assets";
+import {
+  CANVAS_BALANCE,
+  type DifficultyId,
+  KASIR_BALANCE,
+  MOVEMENT_BALANCE,
+  PATIENT_CHARACTER_IDS,
+  type PatientCharacterId,
+  SEAT_ANIM_BALANCE,
+} from "@/lib/game/balance";
+import {
+  buildShelfSelectionPool,
+  type DrugEntry,
+  DRUGS,
+} from "@/lib/game/drugs";
+import type {
+  ActiveGameplayModal,
+  ActiveOrderHudChip,
+  CounselingOptionView,
+  GameplayModalAction,
+  PatientPhase,
+  QueuedVisualNpc,
+  RoleControllerCallbacks,
+  RoleSessionController,
+  SeatedActionKind,
+  ShelfOptionView,
+} from "@/lib/game/gameplay-types";
+import { findPathAStar, type GridPoint } from "@/lib/game/pathfinding";
+import { formatTemplate, getDictionary } from "@/lib/i18n";
+import {
+  buildWalkableForActor,
+  type RoleRoomLayout,
+  type StationLabelKey,
+  type WaitingSeat,
+} from "./types";
+
+export const KASIR_ROOM_LAYOUT: RoleRoomLayout = {
+  role: "kasir",
+  spawn: { col: 10, row: 4 },
+  defaultFloor: "mint",
+  wallStyle: "hospitalMint",
+  zones: [
+    { col: 1, row: 2, widthTiles: 4, heightTiles: 3, theme: "wood" },
+    { col: 1, row: 7, widthTiles: 18, heightTiles: 3, theme: "cream" },
+  ],
+  stations: [
+    {
+      id: "pantry",
+      labelKey: "pantry",
+      kind: "pantry",
+      col: 1,
+      row: 2,
+      widthTiles: 3,
+      heightTiles: 1,
+      interactTile: { col: 2, row: 3 },
+      solid: true,
+      accentHex: "#B68952",
+    },
+    {
+      id: "shelf",
+      labelKey: "shelf",
+      kind: "shelf",
+      col: 6,
+      row: 2,
+      widthTiles: 7,
+      heightTiles: 1,
+      interactTile: { col: 9, row: 3 },
+      solid: true,
+      accentHex: "#3A5BA0",
+    },
+    {
+      id: "fridge",
+      labelKey: "fridge",
+      kind: "fridge",
+      col: 15,
+      row: 2,
+      widthTiles: 3,
+      heightTiles: 1,
+      interactTile: { col: 16, row: 3 },
+      solid: true,
+      accentHex: "#325D79",
+    },
+    {
+      id: "phone",
+      labelKey: "phone",
+      kind: "phone",
+      col: 5,
+      row: 4,
+      widthTiles: 2,
+      heightTiles: 1,
+      interactTile: { col: 6, row: 5 },
+      solid: true,
+      accentHex: "#E4B03E",
+    },
+    {
+      id: "screening",
+      labelKey: "screening",
+      kind: "desk",
+      col: 3,
+      row: 6,
+      widthTiles: 3,
+      heightTiles: 1,
+      interactTile: { col: 4, row: 5 },
+      solid: true,
+      accentHex: "#325D79",
+    },
+    {
+      id: "counter1",
+      labelKey: "counter1",
+      kind: "counter",
+      col: 8,
+      row: 6,
+      widthTiles: 4,
+      heightTiles: 1,
+      interactTile: { col: 10, row: 5 },
+      solid: true,
+      accentHex: "#5BB393",
+    },
+    {
+      id: "counter2",
+      labelKey: "counter2",
+      kind: "counter",
+      col: 14,
+      row: 6,
+      widthTiles: 4,
+      heightTiles: 1,
+      interactTile: { col: 16, row: 5 },
+      solid: true,
+      accentHex: "#325D79",
+    },
+  ],
+  props: [
+    {
+      id: "staff-chair-1",
+      sprite: "chairSwivelBlack",
+      col: 4,
+      row: 5,
+      widthTiles: 0.75,
+      heightTiles: 0.75,
+      solid: false,
+      offsetY: 8,
+    },
+    {
+      id: "pantry-chair-1",
+      sprite: "chairWoodRound",
+      col: 1,
+      row: 3,
+      widthTiles: 0.75,
+      heightTiles: 1.05,
+      solid: false,
+      offsetY: -4,
+    },
+    {
+      id: "pantry-chair-2",
+      sprite: "chairWoodStool",
+      col: 3,
+      row: 3,
+      widthTiles: 0.75,
+      heightTiles: 1.05,
+      solid: false,
+      offsetY: -4,
+    },
+    {
+      id: "wait-arm-blue",
+      sprite: "armchairBlueLeft",
+      col: 17,
+      row: 8,
+      widthTiles: 0.9,
+      heightTiles: 0.9,
+      solid: true,
+      offsetY: 4,
+    },
+    {
+      id: "wait-wheelchair",
+      sprite: "wheelchairHospital",
+      col: 2,
+      row: 9,
+      widthTiles: 0.9,
+      heightTiles: 0.9,
+      solid: true,
+      offsetY: 2,
+    },
+    {
+      id: "plant-1",
+      sprite: "plantTall",
+      col: 7,
+      row: 6,
+      widthTiles: 0.85,
+      heightTiles: 0.9,
+      solid: true,
+      offsetY: 2,
+    },
+    {
+      id: "plant-2",
+      sprite: "plantBonsai",
+      col: 13,
+      row: 6,
+      widthTiles: 0.85,
+      heightTiles: 0.9,
+      solid: true,
+      offsetY: 2,
+    },
+    {
+      id: "plant-3",
+      sprite: "plantFlowers",
+      col: 18,
+      row: 6,
+      widthTiles: 0.75,
+      heightTiles: 0.8,
+      solid: true,
+      offsetY: 6,
+    },
+  ],
+  seats: [
+    {
+      id: "kasir-seat-1",
+      tile: { col: 7, row: 8 },
+      facing: "up",
+      seatOffset: { x: 0, y: -10 },
+      approachTile: { col: 7, row: 7 },
+      style: "hospitalBenchRed",
+      benchPart: "rightHalf",
+    },
+    {
+      id: "kasir-seat-2",
+      tile: { col: 6, row: 8 },
+      facing: "up",
+      seatOffset: { x: 0, y: -10 },
+      approachTile: { col: 6, row: 7 },
+      style: "hospitalBenchRed",
+      benchPart: "leftHalf",
+    },
+    {
+      id: "kasir-seat-3",
+      tile: { col: 12, row: 8 },
+      facing: "up",
+      seatOffset: { x: 0, y: -10 },
+      approachTile: { col: 12, row: 7 },
+      style: "hospitalBenchBlue",
+      benchPart: "leftHalf",
+    },
+    {
+      id: "kasir-seat-4",
+      tile: { col: 13, row: 8 },
+      facing: "up",
+      seatOffset: { x: 0, y: -10 },
+      approachTile: { col: 13, row: 7 },
+      style: "hospitalBenchBlue",
+      benchPart: "rightHalf",
+    },
+    {
+      id: "kasir-seat-5",
+      tile: { col: 4, row: 8 },
+      facing: "up",
+      seatOffset: { x: 0, y: -10 },
+      approachTile: { col: 4, row: 7 },
+      style: "clinicTeal",
+      benchPart: "single",
+    },
+    {
+      id: "kasir-seat-6",
+      tile: { col: 15, row: 8 },
+      facing: "up",
+      seatOffset: { x: 0, y: -10 },
+      approachTile: { col: 15, row: 7 },
+      style: "woodGrey",
+      benchPart: "single",
+    },
+    {
+      id: "kasir-seat-7",
+      tile: { col: 3, row: 8 },
+      facing: "up",
+      seatOffset: { x: 0, y: -10 },
+      approachTile: { col: 3, row: 7 },
+      style: "woodOak",
+      benchPart: "single",
+    },
+  ],
+  // Pasien latar koridor selatan (berjalan di selatan baris kursi 8 sehingga menguji urutan-Y sandaran)
+  patients: [
+    {
+      id: "ambient-haru",
+      patientId: "haru",
+      spawn: { col: 16, row: 9 },
+      waypoints: [
+        { col: 16, row: 9 },
+        { col: 12, row: 9 },
+      ],
+      defaultFacing: "up",
+      idlePose: "phone",
+    },
+    {
+      id: "ambient-miko",
+      patientId: "miko",
+      spawn: { col: 4, row: 9 },
+      waypoints: [
+        { col: 4, row: 9 },
+        { col: 7, row: 9 },
+      ],
+      defaultFacing: "up",
+      idlePose: "idle",
+    },
+  ],
+  // Doc Towa — rekan kerja apoteker yang berjaga di belakang loket DISPENSING 2
+  staffAndVehicles: [
+    { id: "towa", assetId: "npc-towa", col: 18, row: 5, facingRow: 0 },
+  ],
+};
+
+const COUNTER_FRONT_SLOT: GridPoint = { col: 10, row: 7 };
+const OVERFLOW_STANDING_SLOTS: readonly GridPoint[] = [
+  { col: 11, row: 7 },
+  { col: 8, row: 7 },
+  { col: 14, row: 7 },
+  { col: 16, row: 7 },
+];
+
+const ENTRANCE_TILE: GridPoint = { col: 9, row: 9 };
+const EXIT_TILE: GridPoint = { col: 10, row: 9 };
+const COUNTER_INTERACT_TILE: GridPoint = { col: 10, row: 5 };
+const MIN_SEATED_BEFORE_CALL_SECONDS = 1.1;
+const RANDOM_SEATED_ACTIONS: readonly SeatedActionKind[] = [
+  "phone",
+  "turn_left",
+  "turn_right",
+];
+
+function randomBetween(min: number, max: number): number {
+  return min + Math.random() * (max - min);
+}
+
+interface KasirPatientOrder {
+  id: string;
+  ticketCode: string;
+  patientName: string;
+  spriteId: PatientCharacterId;
+  drug: DrugEntry;
+  patienceRemaining: number;
+  patienceMax: number;
+  x: number;
+  y: number;
+  facing: FacingDirection;
+  moving: boolean;
+  path: GridPoint[];
+  targetSlot: GridPoint;
+  animTime: number;
+  phase: PatientPhase;
+  seatId: string | null;
+  seatTileRow: number | null;
+  seatFacing: FacingDirection;
+  approachTile: GridPoint | null;
+  seatAnchorPos: { x: number; y: number } | null;
+  transitionFrom: { x: number; y: number };
+  transitionTo: { x: number; y: number };
+  transitionProgress: number;
+  seatedDuration: number;
+  seatedPose: SeatedActionKind | undefined;
+  nextRandomActionTimer: number;
+  activeRandomActionRemaining: number;
+  postStandDestination: "counter" | "exit";
+}
+
+type KasirWorkflowStage =
+  | "waiting_rx"
+  | "picking_drug"
+  | "delivering_drug"
+  | "counseling";
+
+export class KasirRoleController implements RoleSessionController {
+  private difficulty: DifficultyId;
+  private queue: KasirPatientOrder[] = [];
+  private departingNpcs: KasirPatientOrder[] = [];
+  private nextTicketNumber = 101;
+  private spawnTimerSeconds: number = KASIR_BALANCE.initialSpawnDelaySeconds;
+  private spawnedTotal = 0;
+  private spriteCycleIdx = 0;
+
+  private lastWalkable: readonly (readonly boolean[])[] | null = null;
+  private lastSeats: WaitingSeat[] = [];
+
+  private stage: KasirWorkflowStage = "waiting_rx";
+  private activePatientId: string | null = null;
+  private carriedDrug: DrugEntry | null = null;
+
+  private shelfOptions: ShelfOptionView[] = [];
+  private shelfErrorBanner: string | null = null;
+
+  private counselingOptions: CounselingOptionView[] = [];
+  private counselingCorrectIdx = 0;
+  private counselingRemainingSeconds = 0;
+  private counselingTotalSeconds = 0;
+
+  private modalKind: "none" | "prescription" | "shelf" | "counseling" = "none";
+
+  // Mode tutorial: tanpa spawn otomatis, kesabaran & timer counseling beku, salah obat tanpa penalti
+  private tutorialMode = false;
+  private tutorialDrugId: string | null = null;
+  private tutorialSpawnPending = false;
+
+  constructor(difficulty: DifficultyId) {
+    this.difficulty = difficulty;
+  }
+
+  public configureTutorial(config: { drugId: string }): void {
+    this.tutorialMode = true;
+    this.tutorialDrugId = config.drugId;
+  }
+
+  public tutorialSpawnPatient(): void {
+    if (!this.tutorialMode) return;
+    this.tutorialSpawnPending = true;
+  }
+
+  public update(
+    dt: number,
+    walkable: readonly (readonly boolean[])[],
+    callbacks: RoleControllerCallbacks,
+    seats: WaitingSeat[] = [],
+  ): void {
+    this.lastWalkable = walkable;
+    this.lastSeats = seats;
+
+    // 1. Spawn pasien baru ke ruang tunggu (tutorial: hanya saat diminta langkah tutorial)
+    if (this.tutorialMode) {
+      if (this.tutorialSpawnPending) {
+        this.tutorialSpawnPending = false;
+        this.spawnPatient(walkable, seats);
+        callbacks.requestHudSync();
+      }
+    } else if (this.queue.length < KASIR_BALANCE.maxQueueSize) {
+      this.spawnTimerSeconds -= dt;
+      if (this.spawnTimerSeconds <= 0) {
+        this.spawnPatient(walkable, seats);
+        this.spawnedTotal += 1;
+        this.spawnTimerSeconds =
+          this.spawnedTotal === 1
+            ? KASIR_BALANCE.secondPatientSpawnDelaySeconds
+            : KASIR_BALANCE.spawnIntervalSeconds[this.difficulty];
+        callbacks.requestHudSync();
+      }
+    }
+
+    // 2. Bila ada pasien overflow berdiri (semua kursi sempat penuh) dan kursi kosong tersedia, arahkan ke kursi
+    for (let i = 1; i < this.queue.length; i += 1) {
+      const pt = this.queue[i];
+      if (!pt || pt.phase !== "arriving" || pt.seatId !== null) continue;
+      this.tryAssignFreeSeat(pt, walkable, seats);
+    }
+
+    // 3. Panggil pasien urutan terdepan (queue[0]) dari kursi tunggu menuju loket bila loket siap
+    this.maybePromoteFrontPatientToCounter(walkable, seats);
+
+    // 4. Update mesin status 8-fase & kesabaran setiap pasien dalam antrean
+    const dict = getDictionary();
+    const walkoutsToProcess: KasirPatientOrder[] = [];
+
+    for (let i = 0; i < this.queue.length; i += 1) {
+      const pt = this.queue[i];
+      if (!pt) continue;
+
+      this.stepPatientStateMachine(pt, i, dt, walkable, seats);
+
+      // Jangan kurangi kesabaran saat pasien sedang dalam sesi counseling aktif
+      const isInCounseling =
+        this.stage === "counseling" && this.activePatientId === pt.id;
+      if (!isInCounseling && !this.tutorialMode) {
+        pt.patienceRemaining = Math.max(0, pt.patienceRemaining - dt);
+        if (pt.patienceRemaining <= 0) {
+          walkoutsToProcess.push(pt);
+        }
+      }
+    }
+
+    for (const walkoutPt of walkoutsToProcess) {
+      this.handlePatientWalkout(walkoutPt, walkable, seats, callbacks, dict);
+    }
+
+    // 5. Update NPC yang sedang berdiri keluar / berjalan keluar pintu
+    for (let i = this.departingNpcs.length - 1; i >= 0; i -= 1) {
+      const dep = this.departingNpcs[i];
+      if (!dep) continue;
+      this.stepDepartingPatient(dep, dt, walkable, seats);
+      if (
+        dep.phase === "leaving" &&
+        !dep.moving &&
+        dep.path.length === 0
+      ) {
+        this.departingNpcs.splice(i, 1);
+      }
+    }
+
+    // 6. Countdown pertanyaan Patient Counseling
+    if (
+      this.stage === "counseling" &&
+      this.modalKind === "counseling" &&
+      !this.tutorialMode
+    ) {
+      this.counselingRemainingSeconds = Math.max(
+        0,
+        this.counselingRemainingSeconds - dt,
+      );
+      if (this.counselingRemainingSeconds <= 0) {
+        this.finishCounseling(false, true, walkable, callbacks);
+      }
+    }
+  }
+
+  public onStationInteract(
+    stationId: string,
+    _stationLabelKey: StationLabelKey,
+    callbacks: RoleControllerCallbacks,
+  ): void {
+    const dict = getDictionary();
+
+    // Loket / Meja Resep
+    if (
+      stationId === "counter1" ||
+      stationId === "counter2" ||
+      stationId === "screening"
+    ) {
+      const front = this.queue[0];
+      if (!front) {
+        callbacks.showToast(dict.gameplay.toastNoPatientYet);
+        return;
+      }
+
+      // Bila pemain langsung memanggil di loket saat pasien terdepan masih duduk/menuju kursi, segera panggil ke loket
+      if (
+        front.phase === "seated" ||
+        front.phase === "sitting" ||
+        front.phase === "toSeat" ||
+        front.phase === "arriving"
+      ) {
+        this.promotePatientToCounterNow(
+          front,
+          this.lastWalkable,
+          this.lastSeats,
+        );
+      }
+
+      if (this.stage === "waiting_rx") {
+        this.activePatientId = front.id;
+        this.modalKind = "prescription";
+        callbacks.emitTutorialEvent?.("buka-resep", stationId);
+        callbacks.requestHudSync();
+        return;
+      }
+
+      if (this.stage === "picking_drug") {
+        // Buka ulang kartu Rx bila pemain ingin mengecek ulang resep
+        this.modalKind = "prescription";
+        callbacks.requestHudSync();
+        return;
+      }
+
+      if (this.stage === "delivering_drug" && this.carriedDrug) {
+        this.beginCounselingForFrontPatient(front, callbacks);
+        return;
+      }
+
+      if (this.stage === "counseling") {
+        this.modalKind = "counseling";
+        callbacks.requestHudSync();
+      }
+      return;
+    }
+
+    // Rak Obat Suhu Ruang vs Kulkas Cold Chain 2-8°C
+    if (stationId === "shelf" || stationId === "fridge") {
+      const activePt = this.getActivePatient();
+      if (!activePt || this.stage === "waiting_rx") {
+        callbacks.showToast(dict.gameplay.toastNeedRxFirst);
+        return;
+      }
+
+      if (this.stage === "delivering_drug") {
+        callbacks.showToast(
+          formatTemplate(dict.gameplay.taskDeliverToCounter, {
+            drug: activePt.drug.nameWithStrength,
+            patient: activePt.patientName,
+          }),
+        );
+        return;
+      }
+
+      if (this.stage !== "picking_drug") return;
+
+      const isColdStation = stationId === "fridge";
+      if (activePt.drug.requiresColdChain && !isColdStation) {
+        callbacks.showToast(
+          formatTemplate(dict.gameplay.toastNeedColdChain, {
+            drug: activePt.drug.nameWithStrength,
+          }),
+        );
+        return;
+      }
+      if (!activePt.drug.requiresColdChain && isColdStation) {
+        callbacks.showToast(
+          formatTemplate(dict.gameplay.toastNeedRegularShelf, {
+            drug: activePt.drug.nameWithStrength,
+          }),
+        );
+        return;
+      }
+
+      if (this.shelfOptions.length === 0) {
+        const pool = buildShelfSelectionPool(
+          activePt.drug.id,
+          KASIR_BALANCE.shelfGridSize,
+        );
+        this.shelfOptions = pool.map((d) => ({ drug: d, disabled: false }));
+      }
+      this.shelfErrorBanner = null;
+      this.modalKind = "shelf";
+      callbacks.requestHudSync();
+    }
+  }
+
+  public onNpcClicked(
+    col: number,
+    row: number,
+  ): { stationId: string; interactTile: GridPoint } | null {
+    const hit = this.queue.some(
+      (pt) => Math.abs(pt.x - col) <= 0.65 && Math.abs(pt.y - row) <= 0.65,
+    );
+    if (hit) {
+      return {
+        stationId: "counter1",
+        interactTile: COUNTER_INTERACT_TILE,
+      };
+    }
+    return null;
+  }
+
+  public handleModalAction(
+    action: GameplayModalAction,
+    callbacks: RoleControllerCallbacks,
+  ): void {
+    const dict = getDictionary();
+
+    if (action.type === "close_modal") {
+      // Sesi counseling berbatas waktu tidak boleh ditutup tanpa menjawab
+      if (this.modalKind === "counseling") return;
+      this.modalKind = "none";
+      callbacks.requestHudSync();
+      return;
+    }
+
+    if (action.type === "accept_rx") {
+      const pt = this.getActivePatient();
+      if (!pt) {
+        this.modalKind = "none";
+        return;
+      }
+      if (this.stage === "waiting_rx") {
+        this.stage = "picking_drug";
+        this.shelfOptions = buildShelfSelectionPool(
+          pt.drug.id,
+          KASIR_BALANCE.shelfGridSize,
+        ).map((d) => ({ drug: d, disabled: false }));
+        this.shelfErrorBanner = null;
+        callbacks.applyStats({
+          stamina: -KASIR_BALANCE.penalties.acceptRxStaminaCost,
+        });
+        callbacks.showToast(
+          formatTemplate(dict.gameplay.toastRxAccepted, {
+            code: pt.ticketCode,
+            drug: pt.drug.nameWithStrength,
+          }),
+        );
+        callbacks.emitTutorialEvent?.("terima-resep");
+      }
+      this.modalKind = "none";
+      callbacks.requestHudSync();
+      return;
+    }
+
+    if (action.type === "pick_shelf_drug") {
+      const pt = this.getActivePatient();
+      if (!pt || this.stage !== "picking_drug") return;
+
+      const pickedEntry = this.shelfOptions.find(
+        (opt) => opt.drug.id === action.drugId,
+      );
+      if (!pickedEntry || pickedEntry.disabled) return;
+
+      if (pickedEntry.drug.id === pt.drug.id) {
+        // Obat tepat!
+        this.carriedDrug = pickedEntry.drug;
+        this.stage = "delivering_drug";
+        this.modalKind = "none";
+        this.shelfErrorBanner = null;
+        callbacks.applyStats({
+          stamina: -KASIR_BALANCE.penalties.pickDrugStaminaCost,
+        });
+        callbacks.showToast(
+          formatTemplate(dict.gameplay.toastDrugPicked, {
+            drug: pickedEntry.drug.nameWithStrength,
+          }),
+        );
+        callbacks.emitTutorialEvent?.("ambil-obat", pickedEntry.drug.id);
+        callbacks.requestHudSync();
+        return;
+      }
+
+      // Salah ambil obat (cek apakah jebakan LASA)
+      pickedEntry.disabled = true;
+
+      // Tutorial: penjelasan ramah tanpa penalti lalu minta mengulang
+      if (this.tutorialMode) {
+        this.shelfErrorBanner = formatTemplate(dict.tutorial.bannerObatSalah, {
+          picked: pickedEntry.drug.nameWithStrength,
+          target: pt.drug.nameWithStrength,
+        });
+        callbacks.emitTutorialEvent?.("ambil-obat-salah", pickedEntry.drug.id);
+        callbacks.requestHudSync();
+        return;
+      }
+      const isLasaTrap = pickedEntry.drug.id === pt.drug.lookAlikeTrapId;
+      callbacks.recordMistake(isLasaTrap);
+
+      if (isLasaTrap) {
+        callbacks.applyStats({
+          moral: -KASIR_BALANCE.penalties.wrongLasaMoral,
+          kacau: KASIR_BALANCE.penalties.wrongLasaKacau,
+        });
+        this.shelfErrorBanner = formatTemplate(
+          dict.gameplay.toastLasaTrapError,
+          {
+            picked: pickedEntry.drug.nameWithStrength,
+            target: pt.drug.nameWithStrength,
+          },
+        );
+      } else {
+        callbacks.applyStats({
+          moral: -KASIR_BALANCE.penalties.wrongGenericMoral,
+          kacau: KASIR_BALANCE.penalties.wrongGenericKacau,
+        });
+        this.shelfErrorBanner = formatTemplate(
+          dict.gameplay.toastWrongDrugError,
+          {
+            picked: pickedEntry.drug.nameWithStrength,
+            target: pt.drug.nameWithStrength,
+          },
+        );
+      }
+      callbacks.requestHudSync();
+      return;
+    }
+
+    if (action.type === "answer_counseling") {
+      if (this.stage !== "counseling") return;
+      const isCorrect = action.optionIndex === this.counselingCorrectIdx;
+      this.finishCounseling(isCorrect, false, this.lastWalkable, callbacks);
+    }
+  }
+
+  public getCurrentTaskText(): string {
+    const dict = getDictionary();
+    const front = this.queue[0];
+    if (!front) {
+      return dict.roles.kasir.defaultTask;
+    }
+
+    if (this.stage === "waiting_rx") {
+      return formatTemplate(dict.gameplay.taskClickCounterForRx, {
+        patient: front.patientName,
+      });
+    }
+
+    const pt = this.getActivePatient() ?? front;
+    if (this.stage === "picking_drug") {
+      const tpl = pt.drug.requiresColdChain
+        ? dict.gameplay.taskPickDrugColdChain
+        : dict.gameplay.taskPickDrugShelf;
+      return formatTemplate(tpl, { drug: pt.drug.nameWithStrength });
+    }
+
+    if (this.stage === "delivering_drug") {
+      return formatTemplate(dict.gameplay.taskDeliverToCounter, {
+        drug: pt.drug.nameWithStrength,
+        patient: pt.patientName,
+      });
+    }
+
+    return formatTemplate(dict.gameplay.taskAnswerCounseling, {
+      patient: pt.patientName,
+    });
+  }
+
+  public getActiveModal(): ActiveGameplayModal {
+    const pt = this.getActivePatient() ?? this.queue[0];
+    if (!pt || this.modalKind === "none") {
+      return { kind: "none" };
+    }
+
+    if (this.modalKind === "prescription") {
+      return {
+        kind: "prescription",
+        ticketCode: pt.ticketCode,
+        patientName: pt.patientName,
+        drug: pt.drug,
+        queueCount: this.queue.length,
+      };
+    }
+
+    if (this.modalKind === "shelf") {
+      return {
+        kind: "shelf",
+        ticketCode: pt.ticketCode,
+        requesterLabel: pt.patientName,
+        targetDrug: pt.drug,
+        isColdChainStation: pt.drug.requiresColdChain,
+        options: this.shelfOptions,
+        errorBanner: this.shelfErrorBanner,
+        tutorialHighlightDrugId: this.tutorialMode ? pt.drug.id : null,
+      };
+    }
+
+    if (this.modalKind === "counseling") {
+      return {
+        kind: "counseling",
+        ticketCode: pt.ticketCode,
+        patientName: pt.patientName,
+        drug: pt.drug,
+        question: pt.drug.question.id,
+        options: this.counselingOptions,
+        remainingSeconds: Math.ceil(this.counselingRemainingSeconds),
+        totalSeconds: this.counselingTotalSeconds,
+      };
+    }
+
+    return { kind: "none" };
+  }
+
+  public getActiveOrderChip(): ActiveOrderHudChip | null {
+    const pt = this.getActivePatient();
+    if (!pt || this.stage === "waiting_rx") return null;
+
+    return {
+      code: pt.ticketCode,
+      title: pt.drug.nameWithStrength,
+      subtitle: `${pt.patientName} · ${pt.drug.requiresColdChain ? "COLD CHAIN 2-8°C" : "DRUG SHELF"}`,
+      accentHex: pt.drug.boxBandHex,
+    };
+  }
+
+  public getQueuedCount(): number {
+    return this.queue.length;
+  }
+
+  public getHighlightedStationIds(): readonly string[] {
+    const front = this.queue[0];
+    if (!front) return [];
+    if (this.stage === "waiting_rx" || this.stage === "delivering_drug") {
+      return ["counter1"];
+    }
+    if (this.stage === "picking_drug") {
+      const pt = this.getActivePatient() ?? front;
+      return [pt.drug.requiresColdChain ? "fridge" : "shelf"];
+    }
+    return ["counter1"];
+  }
+
+  public getCarriedItemBadge(): { label: string; colorHex: string } | null {
+    if (!this.carriedDrug) return null;
+    const shortLabel = this.carriedDrug.nameWithStrength.split(" ")[0] ?? "Rx";
+    return {
+      label: shortLabel,
+      colorHex: this.carriedDrug.boxBandHex,
+    };
+  }
+
+  public getVisualNpcs(): readonly QueuedVisualNpc[] {
+    const list: QueuedVisualNpc[] = [];
+
+    for (let i = 0; i < this.queue.length; i += 1) {
+      const pt = this.queue[i];
+      if (!pt) continue;
+      const isFront = i === 0;
+      let badge: string | null = null;
+      let color = "#5BB393";
+
+      if (isFront) {
+        if (this.stage === "waiting_rx") {
+          badge = pt.ticketCode;
+          color = "#E4B03E";
+        } else if (this.stage === "delivering_drug") {
+          badge = "DISPENS!";
+          color = "#5BB393";
+        } else if (this.stage === "counseling") {
+          badge = "TANYA?";
+          color = "#3A5BA0";
+        }
+      }
+
+      const onChairPhase =
+        pt.phase === "sitting" ||
+        pt.phase === "seated" ||
+        pt.phase === "standing";
+
+      list.push({
+        id: pt.id,
+        patientId: pt.spriteId,
+        x: pt.x,
+        y: pt.y,
+        facing: pt.facing,
+        moving: pt.moving,
+        animTime: pt.animTime,
+        patienceRatio: pt.patienceRemaining / pt.patienceMax,
+        overheadBadge: badge,
+        overheadColorHex: color,
+        phase: pt.phase,
+        seatRow:
+          onChairPhase && pt.seatTileRow !== null ? pt.seatTileRow : undefined,
+        seatedPose: onChairPhase ? pt.seatedPose : undefined,
+      });
+    }
+
+    for (const dep of this.departingNpcs) {
+      const onChairPhase = dep.phase === "standing" || dep.phase === "sitting";
+      list.push({
+        id: dep.id,
+        patientId: dep.spriteId,
+        x: dep.x,
+        y: dep.y,
+        facing: dep.facing,
+        moving: dep.moving,
+        animTime: dep.animTime,
+        patienceRatio: -1,
+        overheadBadge: null,
+        overheadColorHex: "#5BB393",
+        phase: dep.phase,
+        seatRow:
+          onChairPhase && dep.seatTileRow !== null
+            ? dep.seatTileRow
+            : undefined,
+        seatedPose: onChairPhase ? dep.seatedPose : undefined,
+      });
+    }
+
+    return list;
+  }
+
+  private getActivePatient(): KasirPatientOrder | undefined {
+    if (!this.activePatientId) return undefined;
+    return this.queue.find((p) => p.id === this.activePatientId);
+  }
+
+  private reserveNearestFreeSeat(
+    patientId: string,
+    fromTile: GridPoint,
+    seats: WaitingSeat[],
+  ): WaitingSeat | null {
+    let bestSeat: WaitingSeat | null = null;
+    let bestDist = Number.POSITIVE_INFINITY;
+
+    for (const seat of seats) {
+      if (seat.state !== "free") continue;
+      const dist =
+        Math.abs(seat.approachTile.col - fromTile.col) +
+        Math.abs(seat.approachTile.row - fromTile.row);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestSeat = seat;
+      }
+    }
+
+    if (bestSeat) {
+      bestSeat.state = "reserved";
+      bestSeat.occupantId = patientId;
+    }
+    return bestSeat;
+  }
+
+  private releasePatientSeat(pt: KasirPatientOrder, seats: WaitingSeat[]): void {
+    if (!pt.seatId) return;
+    const seat = seats.find((s) => s.id === pt.seatId);
+    if (seat && (seat.occupantId === pt.id || seat.occupantId === undefined)) {
+      seat.state = "free";
+      seat.occupantId = undefined;
+    }
+    pt.seatId = null;
+    pt.seatTileRow = null;
+    pt.seatAnchorPos = null;
+  }
+
+  private pickOverflowStandingSlot(ptId: string): GridPoint {
+    for (const slot of OVERFLOW_STANDING_SLOTS) {
+      const taken = this.queue.some(
+        (other) =>
+          other.id !== ptId &&
+          other.seatId === null &&
+          other.targetSlot.col === slot.col &&
+          other.targetSlot.row === slot.row,
+      );
+      if (!taken) return slot;
+    }
+    return OVERFLOW_STANDING_SLOTS[OVERFLOW_STANDING_SLOTS.length - 1]!;
+  }
+
+  private tryAssignFreeSeat(
+    pt: KasirPatientOrder,
+    walkable: readonly (readonly boolean[])[],
+    seats: WaitingSeat[],
+  ): boolean {
+    const startTile: GridPoint = {
+      col: Math.round(pt.x),
+      row: Math.round(pt.y),
+    };
+    const reserved = this.reserveNearestFreeSeat(pt.id, startTile, seats);
+    if (!reserved) return false;
+
+    const actorWalkable = buildWalkableForActor(walkable, seats, pt.id);
+    const path = findPathAStar(actorWalkable, startTile, reserved.approachTile);
+
+    pt.seatId = reserved.id;
+    pt.seatTileRow = reserved.tile.row;
+    pt.seatFacing = reserved.facing;
+    pt.approachTile = reserved.approachTile;
+    pt.seatAnchorPos = {
+      x: reserved.tile.col + reserved.seatOffset.x / CANVAS_BALANCE.tileSize,
+      y: reserved.tile.row + reserved.seatOffset.y / CANVAS_BALANCE.tileSize,
+    };
+    pt.targetSlot = reserved.approachTile;
+    pt.path = path;
+    pt.moving = path.length > 0;
+    pt.phase = "toSeat";
+    return true;
+  }
+
+  private spawnPatient(
+    walkable: readonly (readonly boolean[])[],
+    seats: WaitingSeat[],
+  ): void {
+    const dict = getDictionary();
+    const ticketNum = this.nextTicketNumber;
+    this.nextTicketNumber += 1;
+
+    // Pilih karakter pasien yang belum tampil di ruangan (antrean, yang sedang pulang, & pasien latar)
+    const onScreen = new Set<PatientCharacterId>([
+      ...this.queue.map((q) => q.spriteId),
+      ...this.departingNpcs.map((d) => d.spriteId),
+      ...KASIR_ROOM_LAYOUT.patients.map((p) => p.patientId),
+    ]);
+    let spriteId: PatientCharacterId =
+      PATIENT_CHARACTER_IDS[
+        this.spriteCycleIdx % PATIENT_CHARACTER_IDS.length
+      ] ?? "kahoca";
+    for (let i = 0; i < PATIENT_CHARACTER_IDS.length; i += 1) {
+      const candidate =
+        PATIENT_CHARACTER_IDS[
+          (this.spriteCycleIdx + i) % PATIENT_CHARACTER_IDS.length
+        ];
+      if (candidate && !onScreen.has(candidate)) {
+        spriteId = candidate;
+        this.spriteCycleIdx += i;
+        break;
+      }
+    }
+    this.spriteCycleIdx += 1;
+
+    // Nama pasien = nama karakternya
+    const patientName = dict.gameplay.namaPasien[spriteId];
+    const tutorialDrug = this.tutorialDrugId
+      ? DRUGS.find((d) => d.id === this.tutorialDrugId)
+      : undefined;
+    const drug =
+      tutorialDrug ??
+      DRUGS[Math.floor(Math.random() * DRUGS.length)] ??
+      DRUGS[0]!;
+    const patienceMax = KASIR_BALANCE.patientPatienceSeconds[this.difficulty];
+    const id = `kasir-pt-${ticketNum}`;
+
+    const pt: KasirPatientOrder = {
+      id,
+      ticketCode: `Rx-${ticketNum}`,
+      patientName,
+      spriteId,
+      drug,
+      patienceRemaining: patienceMax,
+      patienceMax,
+      x: ENTRANCE_TILE.col,
+      y: ENTRANCE_TILE.row,
+      facing: "up",
+      moving: false,
+      path: [],
+      targetSlot: ENTRANCE_TILE,
+      animTime: (ticketNum % 5) * 0.35,
+      phase: "arriving",
+      seatId: null,
+      seatTileRow: null,
+      seatFacing: "up",
+      approachTile: null,
+      seatAnchorPos: null,
+      transitionFrom: { x: ENTRANCE_TILE.col, y: ENTRANCE_TILE.row },
+      transitionTo: { x: ENTRANCE_TILE.col, y: ENTRANCE_TILE.row },
+      transitionProgress: 0,
+      seatedDuration: 0,
+      seatedPose: undefined,
+      nextRandomActionTimer: randomBetween(
+        SEAT_ANIM_BALANCE.randomActionMinSeconds,
+        SEAT_ANIM_BALANCE.randomActionMaxSeconds,
+      ),
+      activeRandomActionRemaining: 0,
+      postStandDestination: "counter",
+    };
+
+    // Prioritas utama: pilih kursi free terdekat & tandai reserved seketika
+    const assigned = this.tryAssignFreeSeat(pt, walkable, seats);
+    if (!assigned) {
+      // Jika seluruh kursi penuh, pasien berdiri mengantre di slot overflow
+      const overflowSlot = this.pickOverflowStandingSlot(pt.id);
+      const actorWalkable = buildWalkableForActor(walkable, seats, pt.id);
+      const path = findPathAStar(actorWalkable, ENTRANCE_TILE, overflowSlot);
+      pt.targetSlot = overflowSlot;
+      pt.path = path;
+      pt.moving = path.length > 0;
+      pt.phase = "arriving";
+    }
+
+    this.queue.push(pt);
+  }
+
+  private maybePromoteFrontPatientToCounter(
+    walkable: readonly (readonly boolean[])[],
+    seats: WaitingSeat[],
+  ): void {
+    const front = this.queue[0];
+    if (!front) return;
+
+    // Sudah dalam rangkaian menuju/berada di loket
+    if (
+      front.phase === "standing" ||
+      front.phase === "toCounter" ||
+      front.phase === "served"
+    ) {
+      return;
+    }
+
+    // Jika duduk di kursi, tunggu sebentar (±1.1 detik) supaya transisi duduk terlihat jelas sebelum dipanggil ke loket
+    if (
+      front.phase === "seated" &&
+      front.seatedDuration >= MIN_SEATED_BEFORE_CALL_SECONDS
+    ) {
+      this.promotePatientToCounterNow(front, walkable, seats);
+      return;
+    }
+
+    // Jika kursi penuh sehingga pasien terdepan berdiri mengantre (overflow) dan sudah tiba di titik tunggu
+    if (
+      front.phase === "arriving" &&
+      front.seatId === null &&
+      !front.moving &&
+      front.path.length === 0
+    ) {
+      this.promotePatientToCounterNow(front, walkable, seats);
+    }
+  }
+
+  private promotePatientToCounterNow(
+    pt: KasirPatientOrder,
+    walkable: readonly (readonly boolean[])[] | null,
+    seats: WaitingSeat[],
+  ): void {
+    if (
+      pt.phase === "standing" ||
+      pt.phase === "toCounter" ||
+      pt.phase === "served"
+    ) {
+      return;
+    }
+
+    // Bila sedang duduk atau setengah duduk, jalankan animasi transisi berdiri (0.3 detik) dulu
+    if (
+      (pt.phase === "seated" || pt.phase === "sitting") &&
+      pt.approachTile !== null
+    ) {
+      pt.phase = "standing";
+      pt.postStandDestination = "counter";
+      pt.transitionFrom = { x: pt.x, y: pt.y };
+      pt.transitionTo = {
+        x: pt.approachTile.col,
+        y: pt.approachTile.row,
+      };
+      pt.transitionProgress = 0;
+      pt.moving = false;
+      pt.facing = pt.seatFacing;
+      pt.seatedPose = "idle";
+      return;
+    }
+
+    // Bila belum sempat duduk (masih toSeat / arriving), langsung bebaskan reservasi kursi dan jalan ke loket
+    this.releasePatientSeat(pt, seats);
+    pt.seatedPose = undefined;
+    pt.phase = "toCounter";
+    pt.targetSlot = COUNTER_FRONT_SLOT;
+    const startTile: GridPoint = {
+      col: Math.round(pt.x),
+      row: Math.round(pt.y),
+    };
+    if (walkable) {
+      const actorWalkable = buildWalkableForActor(walkable, seats, pt.id);
+      pt.path = findPathAStar(actorWalkable, startTile, COUNTER_FRONT_SLOT);
+    } else {
+      pt.path = [COUNTER_FRONT_SLOT];
+    }
+    pt.moving = pt.path.length > 0;
+    if (!pt.moving && pt.path.length === 0) {
+      pt.phase = "served";
+      pt.facing = "up";
+    }
+  }
+
+  private stepPatientStateMachine(
+    pt: KasirPatientOrder,
+    queueIndex: number,
+    dt: number,
+    walkable: readonly (readonly boolean[])[],
+    seats: WaitingSeat[],
+  ): void {
+    pt.animTime += dt;
+
+    if (pt.phase === "toSeat") {
+      this.stepNpcPathMovement(pt, dt, pt.seatFacing);
+      if (!pt.moving && pt.path.length === 0) {
+        const seat = pt.seatId
+          ? seats.find((s) => s.id === pt.seatId)
+          : undefined;
+        if (seat && pt.seatAnchorPos) {
+          pt.phase = "sitting";
+          pt.transitionFrom = { x: pt.x, y: pt.y };
+          pt.transitionTo = {
+            x: pt.seatAnchorPos.x,
+            y: pt.seatAnchorPos.y,
+          };
+          pt.transitionProgress = 0;
+          pt.facing = seat.facing;
+          pt.seatedPose = undefined;
+        } else {
+          pt.phase = "arriving";
+        }
+      }
+      return;
+    }
+
+    if (pt.phase === "sitting") {
+      const dur = Math.max(0.08, SEAT_ANIM_BALANCE.sitTransitionSeconds);
+      pt.transitionProgress = Math.min(1, pt.transitionProgress + dt / dur);
+      const t = pt.transitionProgress;
+      pt.x =
+        pt.transitionFrom.x + (pt.transitionTo.x - pt.transitionFrom.x) * t;
+      pt.y =
+        pt.transitionFrom.y + (pt.transitionTo.y - pt.transitionFrom.y) * t;
+      pt.moving = false;
+      pt.facing = pt.seatFacing;
+      // Stepped pixel transition: berdiri -> setengah duduk -> duduk penuh
+      pt.seatedPose = t < 0.25 ? undefined : t < 0.72 ? "half_sit" : "idle";
+
+      if (pt.transitionProgress >= 1) {
+        pt.phase = "seated";
+        pt.seatedDuration = 0;
+        pt.seatedPose = "idle";
+        const seat = pt.seatId
+          ? seats.find((s) => s.id === pt.seatId)
+          : undefined;
+        if (seat) {
+          seat.state = "occupied";
+          seat.occupantId = pt.id;
+        }
+      }
+      return;
+    }
+
+    if (pt.phase === "seated") {
+      pt.moving = false;
+      pt.facing = pt.seatFacing;
+      pt.seatedDuration += dt;
+      if (pt.seatAnchorPos) {
+        pt.x = pt.seatAnchorPos.x;
+        pt.y = pt.seatAnchorPos.y;
+      }
+
+      const patienceRatio = pt.patienceRemaining / pt.patienceMax;
+      if (patienceRatio <= SEAT_ANIM_BALANCE.impatientPatienceRatio) {
+        pt.seatedPose = "fidget";
+        return;
+      }
+
+      if (pt.activeRandomActionRemaining > 0) {
+        pt.activeRandomActionRemaining -= dt;
+        if (pt.activeRandomActionRemaining <= 0) {
+          pt.seatedPose = "idle";
+          pt.nextRandomActionTimer = randomBetween(
+            SEAT_ANIM_BALANCE.randomActionMinSeconds,
+            SEAT_ANIM_BALANCE.randomActionMaxSeconds,
+          );
+        }
+      } else {
+        pt.nextRandomActionTimer -= dt;
+        if (pt.nextRandomActionTimer <= 0) {
+          const picked =
+            RANDOM_SEATED_ACTIONS[
+              Math.floor(Math.random() * RANDOM_SEATED_ACTIONS.length)
+            ] ?? "phone";
+          pt.seatedPose = picked;
+          pt.activeRandomActionRemaining =
+            SEAT_ANIM_BALANCE.randomActionDurationSeconds;
+        } else {
+          pt.seatedPose = "idle";
+        }
+      }
+      return;
+    }
+
+    if (pt.phase === "standing") {
+      const dur = Math.max(0.08, SEAT_ANIM_BALANCE.standTransitionSeconds);
+      pt.transitionProgress = Math.min(1, pt.transitionProgress + dt / dur);
+      const t = pt.transitionProgress;
+      pt.x =
+        pt.transitionFrom.x + (pt.transitionTo.x - pt.transitionFrom.x) * t;
+      pt.y =
+        pt.transitionFrom.y + (pt.transitionTo.y - pt.transitionFrom.y) * t;
+      pt.moving = false;
+      pt.facing = pt.seatFacing;
+      // Stepped reverse transition: duduk -> setengah duduk -> berdiri
+      pt.seatedPose = t < 0.28 ? "idle" : t < 0.75 ? "half_sit" : undefined;
+
+      if (pt.transitionProgress >= 1) {
+        const approach = pt.approachTile ?? {
+          col: Math.round(pt.x),
+          row: Math.round(pt.y),
+        };
+        pt.x = approach.col;
+        pt.y = approach.row;
+        pt.seatedPose = undefined;
+        this.releasePatientSeat(pt, seats);
+
+        pt.phase = "toCounter";
+        pt.targetSlot = COUNTER_FRONT_SLOT;
+        const actorWalkable = buildWalkableForActor(walkable, seats, pt.id);
+        pt.path = findPathAStar(actorWalkable, approach, COUNTER_FRONT_SLOT);
+        pt.moving = pt.path.length > 0;
+        if (!pt.moving && pt.path.length === 0) {
+          pt.phase = "served";
+          pt.facing = "up";
+        }
+      }
+      return;
+    }
+
+    if (pt.phase === "toCounter") {
+      this.stepNpcPathMovement(pt, dt, "up");
+      if (!pt.moving && pt.path.length === 0) {
+        pt.phase = "served";
+        pt.facing = "up";
+      }
+      return;
+    }
+
+    if (pt.phase === "served") {
+      // Pastikan tetap berada di depan loket menghadap atas
+      if (
+        queueIndex === 0 &&
+        (Math.round(pt.x) !== COUNTER_FRONT_SLOT.col ||
+          Math.round(pt.y) !== COUNTER_FRONT_SLOT.row) &&
+        pt.path.length === 0
+      ) {
+        const actorWalkable = buildWalkableForActor(walkable, seats, pt.id);
+        pt.path = findPathAStar(
+          actorWalkable,
+          { col: Math.round(pt.x), row: Math.round(pt.y) },
+          COUNTER_FRONT_SLOT,
+        );
+      }
+      this.stepNpcPathMovement(pt, dt, "up");
+      return;
+    }
+
+    // Fase "arriving" (pasien overflow berdiri saat semua kursi penuh)
+    this.stepNpcPathMovement(pt, dt, "up");
+  }
+
+  private stepDepartingPatient(
+    dep: KasirPatientOrder,
+    dt: number,
+    walkable: readonly (readonly boolean[])[],
+    seats: WaitingSeat[],
+  ): void {
+    dep.animTime += dt;
+
+    if (dep.phase === "standing") {
+      const dur = Math.max(0.08, SEAT_ANIM_BALANCE.standTransitionSeconds);
+      dep.transitionProgress = Math.min(1, dep.transitionProgress + dt / dur);
+      const t = dep.transitionProgress;
+      dep.x =
+        dep.transitionFrom.x + (dep.transitionTo.x - dep.transitionFrom.x) * t;
+      dep.y =
+        dep.transitionFrom.y + (dep.transitionTo.y - dep.transitionFrom.y) * t;
+      dep.moving = false;
+      dep.facing = dep.seatFacing;
+      dep.seatedPose = t < 0.28 ? "idle" : t < 0.75 ? "half_sit" : undefined;
+
+      if (dep.transitionProgress >= 1) {
+        const approach = dep.approachTile ?? {
+          col: Math.round(dep.x),
+          row: Math.round(dep.y),
+        };
+        dep.x = approach.col;
+        dep.y = approach.row;
+        dep.seatedPose = undefined;
+        this.releasePatientSeat(dep, seats);
+        dep.phase = "leaving";
+        const actorWalkable = buildWalkableForActor(walkable, seats, dep.id);
+        dep.path = findPathAStar(actorWalkable, approach, EXIT_TILE);
+        dep.moving = dep.path.length > 0;
+      }
+      return;
+    }
+
+    this.stepNpcPathMovement(dep, dt, "down");
+  }
+
+  private stepNpcPathMovement(
+    pt: KasirPatientOrder,
+    dt: number,
+    arrivalFacing: FacingDirection,
+  ): void {
+    if (pt.path.length === 0) {
+      pt.moving = false;
+      pt.facing = arrivalFacing;
+      return;
+    }
+
+    const next = pt.path[0];
+    if (!next) {
+      pt.moving = false;
+      return;
+    }
+
+    const dx = next.col - pt.x;
+    const dy = next.row - pt.y;
+    const dist = Math.hypot(dx, dy);
+
+    if (Math.abs(dx) > Math.abs(dy)) {
+      pt.facing = dx < 0 ? "left" : "right";
+    } else if (Math.abs(dy) > 0.001) {
+      pt.facing = dy < 0 ? "up" : "down";
+    }
+
+    const speed = MOVEMENT_BALANCE.patientWalkSpeedTilesPerSecond * dt;
+    if (dist <= speed) {
+      pt.x = next.col;
+      pt.y = next.row;
+      pt.path.shift();
+      if (pt.path.length === 0) {
+        pt.moving = false;
+        pt.facing = arrivalFacing;
+      } else {
+        pt.moving = true;
+      }
+    } else {
+      pt.x += (dx / dist) * speed;
+      pt.y += (dy / dist) * speed;
+      pt.moving = true;
+    }
+  }
+
+  private beginCounselingForFrontPatient(
+    pt: KasirPatientOrder,
+    callbacks: RoleControllerCallbacks,
+  ): void {
+    const fastBonus =
+      pt.patienceRemaining / pt.patienceMax >=
+      KASIR_BALANCE.rewards.fastServePatienceRatio
+        ? KASIR_BALANCE.rewards.fastServeMoneyBonus
+        : 0;
+
+    callbacks.applyStats({
+      uang: KASIR_BALANCE.rewards.dispenseMoney + fastBonus,
+      kacau: -KASIR_BALANCE.rewards.dispenseKacauRelief,
+    });
+
+    this.carriedDrug = null;
+    this.stage = "counseling";
+
+    // Bangun 3 pilihan jawaban teracak (1 benar + 2 salah)
+    const rawChoices = [
+      { text: pt.drug.correctAnswer.id, isCorrect: true },
+      { text: pt.drug.wrongAnswers.id[0], isCorrect: false },
+      { text: pt.drug.wrongAnswers.id[1], isCorrect: false },
+    ];
+    for (let i = rawChoices.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = rawChoices[i];
+      const swap = rawChoices[j];
+      if (tmp && swap) {
+        rawChoices[i] = swap;
+        rawChoices[j] = tmp;
+      }
+    }
+
+    this.counselingOptions = rawChoices.map((c, idx) => ({
+      index: idx,
+      text: c.text,
+    }));
+    this.counselingCorrectIdx = Math.max(
+      0,
+      rawChoices.findIndex((c) => c.isCorrect),
+    );
+    const limit = KASIR_BALANCE.counselingTimeLimitSeconds[this.difficulty];
+    this.counselingTotalSeconds = limit;
+    this.counselingRemainingSeconds = limit;
+    this.modalKind = "counseling";
+    callbacks.emitTutorialEvent?.("serah-obat", "counter1");
+    callbacks.requestHudSync();
+  }
+
+  private finishCounseling(
+    isCorrect: boolean,
+    timedOut: boolean,
+    walkable: readonly (readonly boolean[])[] | null,
+    callbacks: RoleControllerCallbacks,
+  ): void {
+    const dict = getDictionary();
+    const pt = this.getActivePatient() ?? this.queue[0];
+
+    callbacks.recordCounselingResult(isCorrect);
+    callbacks.recordServed();
+
+    if (isCorrect) {
+      callbacks.applyStats({
+        moral: KASIR_BALANCE.rewards.counselingCorrectMoral,
+        uang: KASIR_BALANCE.rewards.counselingCorrectMoney,
+        kacau: -KASIR_BALANCE.rewards.counselingCorrectKacauRelief,
+      });
+      callbacks.showToast(
+        formatTemplate(dict.gameplay.toastCounselingCorrect, {
+          patient: pt?.patientName ?? "Pasien",
+        }),
+      );
+    } else {
+      callbacks.recordMistake(false);
+      callbacks.applyStats({
+        moral: -KASIR_BALANCE.penalties.counselingWrongMoral,
+        kacau: KASIR_BALANCE.penalties.counselingWrongKacau,
+      });
+      if (timedOut) {
+        callbacks.showToast(dict.gameplay.toastCounselingTimeout);
+      } else {
+        callbacks.showToast(
+          formatTemplate(dict.gameplay.toastCounselingWrong, {
+            correctHint: pt?.drug.correctAnswer.id ?? "",
+          }),
+        );
+      }
+    }
+
+    if (pt) {
+      this.removeAndSendPatientToExit(pt, walkable, this.lastSeats);
+    }
+    this.resetActiveWorkflow();
+    callbacks.emitTutorialEvent?.("jawab-pertanyaan", isCorrect ? "benar" : "salah");
+    callbacks.requestHudSync();
+  }
+
+  private handlePatientWalkout(
+    pt: KasirPatientOrder,
+    walkable: readonly (readonly boolean[])[],
+    seats: WaitingSeat[],
+    callbacks: RoleControllerCallbacks,
+    dict: ReturnType<typeof getDictionary>,
+  ): void {
+    callbacks.recordWalkout();
+    callbacks.recordMistake(false);
+    callbacks.applyStats({
+      moral: -KASIR_BALANCE.penalties.patientWalkoutMoral,
+      kacau: KASIR_BALANCE.penalties.patientWalkoutKacau,
+    });
+    callbacks.showToast(
+      formatTemplate(dict.gameplay.toastPatientWalkout, {
+        patient: pt.patientName,
+      }),
+    );
+
+    const wasActive = this.activePatientId === pt.id;
+    this.removeAndSendPatientToExit(pt, walkable, seats);
+    if (wasActive) {
+      this.resetActiveWorkflow();
+    }
+    callbacks.requestHudSync();
+  }
+
+  private removeAndSendPatientToExit(
+    pt: KasirPatientOrder,
+    walkable: readonly (readonly boolean[])[] | null,
+    seats: WaitingSeat[],
+  ): void {
+    const idx = this.queue.findIndex((q) => q.id === pt.id);
+    if (idx >= 0) {
+      this.queue.splice(idx, 1);
+    }
+
+    // Jika sedang duduk di kursi saat walkout, berdiri dulu (±0.3 detik) lalu jalan keluar
+    if (
+      (pt.phase === "seated" || pt.phase === "sitting") &&
+      pt.approachTile !== null
+    ) {
+      pt.phase = "standing";
+      pt.postStandDestination = "exit";
+      pt.transitionFrom = { x: pt.x, y: pt.y };
+      pt.transitionTo = {
+        x: pt.approachTile.col,
+        y: pt.approachTile.row,
+      };
+      pt.transitionProgress = 0;
+      pt.moving = false;
+      this.departingNpcs.push(pt);
+      return;
+    }
+
+    this.releasePatientSeat(pt, seats);
+    pt.seatedPose = undefined;
+    pt.phase = "leaving";
+    const startTile: GridPoint = {
+      col: Math.round(pt.x),
+      row: Math.round(pt.y),
+    };
+    if (walkable) {
+      const actorWalkable = buildWalkableForActor(walkable, seats, pt.id);
+      pt.path = findPathAStar(actorWalkable, startTile, EXIT_TILE);
+    } else {
+      pt.path = [EXIT_TILE];
+    }
+    pt.moving = pt.path.length > 0;
+    this.departingNpcs.push(pt);
+  }
+
+  private resetActiveWorkflow(): void {
+    this.stage = "waiting_rx";
+    this.activePatientId = null;
+    this.carriedDrug = null;
+    this.shelfOptions = [];
+    this.shelfErrorBanner = null;
+    this.counselingOptions = [];
+    this.modalKind = "none";
+  }
+}

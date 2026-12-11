@@ -1,0 +1,553 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  /* Palet Resmi Aset Farmasi Simulator (tilesethospital-4.png + Doc Susi) */
+  --px-ink: #121526;
+  --px-ink-dark: #1d2236;
+  --px-ink-muted: #273043;
+
+  --px-white: #ffffff;
+  --px-paper: #f2f4f7;
+  --px-sterile: #dde3ea;
+  --px-sterile-shad: #c3ccd6;
+  --px-steel: #6b7888;
+
+  --px-slate: #325d79;
+  --px-slate-hi: #467796;
+  --px-slate-shad: #214056;
+
+  --px-mint: #5bb393;
+  --px-mint-hi: #78c9ac;
+  --px-mint-shad: #469679;
+
+  --px-oak: #b68952;
+  --px-oak-hi: #cfa26a;
+  --px-wood: #7a4e32;
+  --px-wood-dark: #56341f;
+
+  --px-gold: #e4b03e;
+  --px-gold-hi: #f4c76b;
+  --px-gold-shad: #b38320;
+
+  --px-red: #c83e37;
+  --px-red-hi: #df5952;
+  --px-red-shad: #962823;
+  --px-red-tint: #f2dcd9;
+
+  --px-blue: #3a5ba0;
+  --px-blue-hi: #31a2f2;
+  --px-blue-shad: #274073;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background-color: var(--px-ink);
+  color: var(--px-ink);
+  font-family: var(--font-pixel-ui), monospace;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+.font-pixel-ui {
+  font-family: var(--font-pixel-ui), monospace;
+}
+
+.font-pixel-num {
+  font-family: var(--font-pixel-num), monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.pixel-art {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* Safe area landscape untuk perangkat mobile */
+.px-safe-pad {
+  padding-top: max(8px, env(safe-area-inset-top));
+  padding-right: max(10px, env(safe-area-inset-right));
+  padding-bottom: max(8px, env(safe-area-inset-bottom));
+  padding-left: max(10px, env(safe-area-inset-left));
+}
+
+/* Latar papan ubin halus tanpa gradient/blur */
+.px-bg-lobby {
+  background-color: var(--px-ink);
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      var(--px-ink) 0px,
+      var(--px-ink) 46px,
+      var(--px-ink-dark) 46px,
+      var(--px-ink-dark) 48px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      transparent 0px,
+      transparent 46px,
+      var(--px-ink-dark) 46px,
+      var(--px-ink-dark) 48px
+    );
+}
+
+/* ============================================================================
+   PANEL & FRAME 9-SLICE ASLI (border-image 1:1 skala 2x, 0 blur drop-shadow)
+   ============================================================================ */
+.px-panel-clinical,
+.px-panel-slate,
+.px-panel-rx,
+.px-panel-alert {
+  border-style: solid;
+  border-width: 16px;
+  image-rendering: pixelated;
+  box-sizing: border-box;
+}
+
+.px-panel-clinical {
+  border-image: url("/assets/ui/panel-clinical.png") 16 fill stretch;
+  color: var(--px-ink);
+  filter: drop-shadow(4px 4px 0 #121526);
+}
+
+.px-panel-slate {
+  border-image: url("/assets/ui/panel-slate.png") 16 fill stretch;
+  color: var(--px-paper);
+  filter: drop-shadow(4px 4px 0 #121526);
+}
+
+.px-panel-rx {
+  border-image: url("/assets/ui/panel-rx-clipboard.png") 16 fill stretch;
+  color: var(--px-ink);
+  filter: drop-shadow(4px 4px 0 #121526);
+}
+
+.px-panel-alert {
+  border-image: url("/assets/ui/panel-alert.png") 16 fill stretch;
+  color: var(--px-ink);
+}
+
+.px-inset,
+.px-inset-dark {
+  border-style: solid;
+  border-width: 10px;
+  image-rendering: pixelated;
+  box-sizing: border-box;
+}
+
+.px-inset {
+  border-image: url("/assets/ui/panel-inset.png") 12 fill stretch;
+  color: var(--px-ink);
+}
+
+.px-inset-dark {
+  border-image: url("/assets/ui/panel-inset-dark.png") 12 fill stretch;
+  color: var(--px-paper);
+}
+
+.px-bar-frame {
+  border-style: solid;
+  border-width: 6px;
+  border-image: url("/assets/ui/bar-frame.png") 6 fill stretch;
+  image-rendering: pixelated;
+  box-sizing: border-box;
+}
+
+.px-strip-thin,
+.px-ticket-thin {
+  border-style: solid;
+  border-width: 8px;
+  image-rendering: pixelated;
+  box-sizing: border-box;
+  filter: drop-shadow(3px 3px 0 #121526);
+}
+
+.px-strip-thin {
+  border-image: url("/assets/ui/panel-strip-thin.png") 8 fill stretch;
+  color: var(--px-ink);
+}
+
+.px-ticket-thin {
+  border-image: url("/assets/ui/panel-ticket-thin.png") 8 fill stretch;
+  color: var(--px-paper);
+}
+
+/* Input teks pixel-art untuk nama pemain di layar Rekap */
+input[type="text"].px-text-input {
+  user-select: text;
+  -webkit-user-select: text;
+  min-height: 48px;
+  border-style: solid;
+  border-width: 10px;
+  border-image: url("/assets/ui/panel-inset.png") 12 fill stretch;
+  background-color: var(--px-paper);
+  color: var(--px-ink);
+  font-family: var(--font-pixel-ui), monospace;
+  font-weight: 700;
+  outline: none;
+  box-sizing: border-box;
+}
+
+input[type="text"].px-text-input:focus {
+  border-image-source: url("/assets/ui/btn-selected.png");
+}
+
+/* ============================================================================
+   TOMBOL 9-SLICE 5-STATE (normal, hover/focus, pressed, disabled, selected)
+   Target sentuh >= 48px, transisi stepped 80ms
+   ============================================================================ */
+.px-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  min-width: 48px;
+  border-style: solid;
+  border-width: 12px;
+  background: transparent;
+  image-rendering: pixelated;
+  font-family: var(--font-pixel-ui), monospace;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  outline: none;
+  box-sizing: border-box;
+  transition: transform 80ms steps(2, end);
+}
+
+.px-btn-inner {
+  display: inline-flex;
+  width: 100%;
+  align-items: center;
+  gap: 8px;
+  transform: translateY(-1px);
+  transition: transform 80ms steps(1, end);
+}
+
+.px-btn:active:not(:disabled) .px-btn-inner {
+  transform: translateY(2px);
+}
+
+/* 1. Primary (Hospital Mint #5BB393) */
+.px-btn-primary {
+  border-image: url("/assets/ui/btn-primary-normal.png") 12 fill stretch;
+  color: var(--px-ink);
+}
+.px-btn-primary:hover:not(:disabled),
+.px-btn-primary:focus-visible:not(:disabled) {
+  border-image-source: url("/assets/ui/btn-primary-hover.png");
+}
+.px-btn-primary:active:not(:disabled) {
+  border-image-source: url("/assets/ui/btn-primary-pressed.png");
+}
+
+/* 2. Secondary Light (#F2F4F7) */
+.px-btn-secondary {
+  border-image: url("/assets/ui/btn-secondary-normal.png") 12 fill stretch;
+  color: var(--px-ink);
+}
+.px-btn-secondary:hover:not(:disabled),
+.px-btn-secondary:focus-visible:not(:disabled) {
+  border-image-source: url("/assets/ui/btn-secondary-hover.png");
+}
+.px-btn-secondary:active:not(:disabled) {
+  border-image-source: url("/assets/ui/btn-secondary-pressed.png");
+}
+
+/* 3. Secondary Dark Slate (#325D79) */
+.px-btn-slate {
+  border-image: url("/assets/ui/btn-slate-normal.png") 12 fill stretch;
+  color: var(--px-paper);
+}
+.px-btn-slate:hover:not(:disabled),
+.px-btn-slate:focus-visible:not(:disabled) {
+  border-image-source: url("/assets/ui/btn-slate-hover.png");
+}
+.px-btn-slate:active:not(:disabled) {
+  border-image-source: url("/assets/ui/btn-slate-pressed.png");
+}
+
+/* 4. Warning / Hold (#E4B03E) */
+.px-btn-warn {
+  border-image: url("/assets/ui/btn-warn-normal.png") 12 fill stretch;
+  color: var(--px-ink);
+}
+.px-btn-warn:hover:not(:disabled),
+.px-btn-warn:focus-visible:not(:disabled) {
+  border-image-source: url("/assets/ui/btn-warn-hover.png");
+}
+.px-btn-warn:active:not(:disabled) {
+  border-image-source: url("/assets/ui/btn-warn-pressed.png");
+}
+
+/* 5. Danger (#C83E37) */
+.px-btn-danger {
+  border-image: url("/assets/ui/btn-danger-normal.png") 12 fill stretch;
+  color: var(--px-paper);
+}
+.px-btn-danger:hover:not(:disabled),
+.px-btn-danger:focus-visible:not(:disabled) {
+  border-image-source: url("/assets/ui/btn-danger-hover.png");
+}
+.px-btn-danger:active:not(:disabled) {
+  border-image-source: url("/assets/ui/btn-danger-pressed.png");
+}
+
+/* State Selected (mengunci bingkai emas #E4B03E 2-art-px) */
+.px-btn[data-selected="true"]:not(:disabled) {
+  border-image-source: url("/assets/ui/btn-selected.png");
+  color: var(--px-ink);
+}
+
+.px-btn-slate[data-selected="true"]:not(:disabled) {
+  border-image-source: url("/assets/ui/btn-selected-dark.png");
+  color: var(--px-paper);
+}
+
+/* State Disabled */
+.px-btn:disabled {
+  border-image-source: url("/assets/ui/btn-disabled.png");
+  color: var(--px-steel);
+  cursor: not-allowed;
+}
+
+/* Kedip stepped khusus peringatan kritis tanpa efek glow neon */
+@keyframes px-step-blink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0.45;
+  }
+}
+
+.px-blink-critical {
+  animation: px-step-blink 480ms steps(2, end) infinite;
+}
+
+/* ============================================================================
+   BUKU CARA MAIN (CSS, generated: true — palet STYLE_GUIDE: kayu #7A4E32,
+   kertas #F2F4F7, tepi #DDE3EA/#C3CCD6, tinta #121526)
+   ============================================================================ */
+.px-book-cover {
+  background-color: var(--px-wood);
+  border: 4px solid var(--px-ink);
+  padding: 10px 12px;
+  box-shadow:
+    inset 0 0 0 2px var(--px-wood-dark),
+    6px 6px 0 var(--px-ink);
+}
+
+.px-book-page {
+  background-color: var(--px-paper);
+  color: var(--px-ink);
+  background-image: repeating-linear-gradient(
+    0deg,
+    transparent 0px,
+    transparent 23px,
+    rgba(195, 204, 214, 0.35) 23px,
+    rgba(195, 204, 214, 0.35) 24px
+  );
+}
+
+/* Tepi kertas bertumpuk + bayangan lembut di lipatan punggung buku */
+.px-book-page-left {
+  box-shadow:
+    -2px 0 0 var(--px-sterile),
+    -4px 0 0 var(--px-sterile-shad),
+    -6px 0 0 var(--px-sterile),
+    -8px 0 0 var(--px-sterile-shad);
+  background-image:
+    linear-gradient(
+      to left,
+      rgba(18, 21, 38, 0.2) 0%,
+      rgba(18, 21, 38, 0.06) 6%,
+      rgba(18, 21, 38, 0) 14%
+    ),
+    repeating-linear-gradient(
+      0deg,
+      transparent 0px,
+      transparent 23px,
+      rgba(195, 204, 214, 0.35) 23px,
+      rgba(195, 204, 214, 0.35) 24px
+    );
+}
+
+.px-book-page-right {
+  box-shadow:
+    2px 0 0 var(--px-sterile),
+    4px 0 0 var(--px-sterile-shad),
+    6px 0 0 var(--px-sterile),
+    8px 0 0 var(--px-sterile-shad);
+  background-image:
+    linear-gradient(
+      to right,
+      rgba(18, 21, 38, 0.2) 0%,
+      rgba(18, 21, 38, 0.06) 6%,
+      rgba(18, 21, 38, 0) 14%
+    ),
+    repeating-linear-gradient(
+      0deg,
+      transparent 0px,
+      transparent 23px,
+      rgba(195, 204, 214, 0.35) 23px,
+      rgba(195, 204, 214, 0.35) 24px
+    );
+}
+
+.px-book-page-single {
+  box-shadow:
+    2px 0 0 var(--px-sterile),
+    4px 0 0 var(--px-sterile-shad),
+    6px 0 0 var(--px-sterile),
+    8px 0 0 var(--px-sterile-shad);
+  background-image:
+    linear-gradient(
+      to right,
+      rgba(18, 21, 38, 0.18) 0%,
+      rgba(18, 21, 38, 0) 8%
+    ),
+    repeating-linear-gradient(
+      0deg,
+      transparent 0px,
+      transparent 23px,
+      rgba(195, 204, 214, 0.35) 23px,
+      rgba(195, 204, 214, 0.35) 24px
+    );
+}
+
+.px-book-spine {
+  width: 4px;
+  margin-left: -2px;
+  background-color: var(--px-wood-dark);
+  border-left: 1px solid var(--px-ink);
+  border-right: 1px solid var(--px-ink);
+}
+
+.px-book-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.px-book-face-back {
+  transform: rotateY(180deg);
+}
+
+/* Sudut halaman melengkung sedikit saat di-hover (isyarat bisa dibalik) */
+.px-book-curl,
+.px-book-curl-left {
+  position: absolute;
+  bottom: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  transition:
+    width 160ms steps(3, end),
+    height 160ms steps(3, end);
+}
+
+.px-book-curl {
+  right: 0;
+  background: linear-gradient(
+    315deg,
+    var(--px-wood) 0%,
+    var(--px-wood) 48%,
+    var(--px-sterile-shad) 50%,
+    var(--px-white) 72%,
+    var(--px-sterile) 100%
+  );
+  box-shadow: -2px -2px 0 rgba(18, 21, 38, 0.18);
+}
+
+.px-book-curl-left {
+  left: 0;
+  background: linear-gradient(
+    45deg,
+    var(--px-wood) 0%,
+    var(--px-wood) 48%,
+    var(--px-sterile-shad) 50%,
+    var(--px-white) 72%,
+    var(--px-sterile) 100%
+  );
+  box-shadow: 2px -2px 0 rgba(18, 21, 38, 0.18);
+}
+
+.px-book-page:hover .px-book-curl,
+.px-book-page:hover .px-book-curl-left {
+  width: 30px;
+  height: 30px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .px-book-curl,
+  .px-book-curl-left {
+    transition: none;
+  }
+}
+
+/* Cincin sorot langkah tutorial: denyut halus 1,4 Hz (<= 2 Hz), bukan strobo */
+@keyframes px-tutorial-pulse {
+  0%,
+  100% {
+    outline-color: var(--px-gold-shad);
+  }
+  50% {
+    outline-color: var(--px-gold-hi);
+  }
+}
+
+.px-tutorial-sorot {
+  outline: 3px solid var(--px-gold-hi);
+  outline-offset: 2px;
+  animation: px-tutorial-pulse 714ms ease-in-out infinite;
+}
+
+.px-tutorial-sorot-static {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .px-tutorial-sorot {
+    animation: none;
+    outline-color: var(--px-gold-hi);
+  }
+}
+
+/* Scrollbar kustom bergaya pixel siku (menggantikan scrollbar sistem generik) */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--px-slate) var(--px-ink-dark);
+}
+
+*::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+
+*::-webkit-scrollbar-track {
+  background: var(--px-ink-dark);
+  border-left: 2px solid var(--px-ink);
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--px-slate);
+  border: 2px solid var(--px-ink);
+  box-shadow:
+    inset 2px 2px 0 var(--px-slate-hi),
+    inset -2px -2px 0 var(--px-slate-shad);
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--px-mint);
+  box-shadow:
+    inset 2px 2px 0 var(--px-mint-hi),
+    inset -2px -2px 0 var(--px-mint-shad);
+}

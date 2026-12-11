@@ -1,0 +1,3463 @@
+import {
+  type AssetRegistry,
+  drawAtlasRegionOrPlaceholder,
+  drawSpriteFrameOrPlaceholder,
+  type FacingDirection,
+  getCharacterAssetId,
+  getChibiPatientAssetId,
+  isStaffCharacter,
+} from "./assets";
+import { playGameSfx, syncPhoneRing } from "./audio";
+import { type BadgeId, evaluateNewlyUnlockedBadges } from "./badges";
+import {
+  CANVAS_BALANCE,
+  type CharacterId,
+  type DifficultyId,
+  EVENT_BALANCE,
+  getGameMinutesPerRealSecond,
+  MOVEMENT_BALANCE,
+  type ChibiCharacterId,
+  PATIENT_CHARACTER_IDS,
+  type PatientCharacterId,
+  PHONE_BALANCE,
+  petunjukStasiun,
+  type RoleId,
+  SEAT_ANIM_BALANCE,
+  SHADOW_BALANCE,
+  SHIFT_CLOCK_BALANCE,
+  type ShiftLengthId,
+  STAT_BALANCE,
+  TUTORIAL_BALANCE,
+} from "./balance";
+import {
+  PEMBICARA_EVENT,
+  pickNextRandomEvent,
+  RANDOM_EVENTS,
+  type RandomGameEvent,
+} from "./events";
+import type {
+  ActiveGameplayModal,
+  GameplayModalAction,
+  PatientPhase,
+  QueuedVisualNpc,
+  RoleControllerCallbacks,
+  RoleSessionController,
+  SeatedActionKind,
+  ShiftRecapData,
+} from "./gameplay-types";
+import {
+  alphaTarget,
+  buildRoomInteractableRegistry,
+  type EntityId,
+  findBestInteractableInRange,
+  type InteractableEntity,
+  VisualHintSystem,
+} from "./hints";
+import {
+  arahGerak,
+  GameKeyboardInput,
+  isConfirmCode,
+  isPauseCode,
+} from "./input";
+import { findPathAStar, type GridPoint, isWalkableTile } from "./pathfinding";
+import { PhoneStateMachine, sedangBerbunyi } from "./phone";
+import {
+  buildWalkableForActor,
+  buildWalkableMatrix,
+  createRoleSessionController,
+  type FloorTheme,
+  getRoleRoomLayout,
+  type RoleRoomLayout,
+  type RoomPropPlacement,
+  type RoomStation,
+  type StaffOrVehiclePlacement,
+  type WaitingSeat,
+} from "./roles";
+import { calculateShiftScoreBreakdown } from "./scoring";
+import {
+  type FloorClipBounds,
+  renderShadowAndSeatDebug,
+  renderShadows,
+  type ShadowSpec,
+} from "./shadows";
+import { type AtlasSpriteKey, OWNER_SPRITE_ATLAS } from "./sprites-atlas";
+import {
+  applyPantryRecovery,
+  applyPassiveStatTick,
+  applyStatDelta,
+  checkEarlyGameOver,
+  createInitialStats,
+  type EarlyGameOverReason,
+  type ShiftStats,
+} from "./stats";
+import {
+  type LangkahTutorial,
+  type NamaEventTutorial,
+  SOROT_PENANDA_LANTAI,
+  TutorialDirector,
+} from "./tutorial";
+import { ambilTeks, formatTeks, type Locale } from "@/lib/teks";
+import type { HudSnapshot } from "@/lib/store/game-store";
+
+export interface EngineInitOptions {
+  canvas: HTMLCanvasElement;
+  assets: AssetRegistry;
+  character: CharacterId;
+  role: RoleId;
+  difficulty: DifficultyId;
+  shiftLength: ShiftLengthId;
+  locale: Locale;
+  unlockedBadges: readonly string[];
+  completedRolesHistory: readonly RoleId[];
+  isTutorial?: boolean;
+  getSfxVolume?: () => number;
+  getVisualHintsEnabled?: () => boolean;
+  isExternalOverlayOpen?: () => boolean;
+  onToggleHowToPlay?: () => void;
+  onToggleMute?: () => boolean;
+  onModalKeyCode?: (code: string, event: KeyboardEvent) => boolean;
+  /** Dipanggil sekali saat tutorial selesai (`true`) atau dilewati (`false`). */
+  onTutorialFinished?: (completed: boolean) => void;
+  onPersistOutcome: (
+    role: RoleId,
+    finalScore: number,
+    earlyGameOverReason: EarlyGameOverReason | null,
+    newBadges: readonly BadgeId[],
+  ) => boolean;
+  onHudSnapshot: (snapshot: HudSnapshot) => void;
+}
+
+interface MutablePlayer {
+  x: number;
+  y: number;
+  facing: FacingDirection;
+  moving: boolean;
+  path: GridPoint[];
+  animTime: number;
+  pendingStation: RoomStation | null;
+  pendingCustomAction: {
+    stationId: string;
+    interactTile: GridPoint;
+  } | null;
+}
+
+interface MutableAmbientPatient {
+  id: string;
+  patientId: PatientCharacterId;
+  x: number;
+  y: number;
+  facing: FacingDirection;
+  defaultFacing: FacingDirection;
+  moving: boolean;
+  path: GridPoint[];
+  waypoints: readonly GridPoint[];
+  waypointIndex: number;
+  waitTimerSeconds: number;
+  animTime: number;
+  idlePose: "idle" | "phone" | "sit3";
+  seatPhase: "roaming" | "toSeat" | "sitting" | "seated" | "standing";
+  seatId: string | null;
+  seatRow: number | null;
+  seatFacing: FacingDirection;
+  approachTile: GridPoint | null;
+  seatAnchorPos: { x: number; y: number } | null;
+  transitionFrom: { x: number; y: number };
+  transitionTo: { x: number; y: number };
+  transitionProgress: number;
+  seatedPose: SeatedActionKind | undefined;
+  nextRandomActionTimer: number;
+  activeRandomActionRemaining: number;
+}
+
+export class PharmacyGameEngine {
+  private canvas: HTMLCanvasElement;
+  private ctx: CanvasRenderingContext2D | null;
+  private assets: AssetRegistry;
+
+  private character: CharacterId;
+  private role: RoleId;
+  private difficulty: DifficultyId;
+  private shiftLength: ShiftLengthId;
+  private locale: Locale;
+  private unlockedBadges: readonly string[];
+  private completedRolesHistory: readonly RoleId[];
+  private isTutorial: boolean;
+  private getSfxVolume: () => number;
+  private getVisualHintsEnabled: () => boolean;
+  private isExternalOverlayOpen: () => boolean;
+  private onToggleHowToPlay?: () => void;
+  private onToggleMute?: () => boolean;
+  private onModalKeyCode?: (code: string, event: KeyboardEvent) => boolean;
+  private onTutorialFinished?: (completed: boolean) => void;
+  private onPersistOutcome: EngineInitOptions["onPersistOutcome"];
+  private onHudSnapshot: (snapshot: HudSnapshot) => void;
+
+  private layout: RoleRoomLayout;
+  private walkable: boolean[][];
+  private seats: WaitingSeat[];
+  private shadowLayerCanvas: HTMLCanvasElement;
+  private debugMode: boolean;
+  private hintSystem: VisualHintSystem;
+  private keyboardInput: GameKeyboardInput;
+  private hoveredEntityId: EntityId | null = null;
+  private lastPointerInteractive = false;
+  private nearbyInteractable: InteractableEntity | null = null;
+  private roleController: RoleSessionController;
+  private player: MutablePlayer;
+  private ambientPatients: MutableAmbientPatient[];
+  private stats: ShiftStats;
+
+  private clockMinutes: number = SHIFT_CLOCK_BALANCE.startMinutes;
+  private paused = false;
+  private shiftEnded = false;
+  private recapData: ShiftRecapData | null = null;
+
+  // Metrik kinerja shift
+  private servedCount = 0;
+  private mistakeCount = 0;
+  private lasaTrapCount = 0;
+  private walkoutCount = 0;
+  private correctCounselingCount = 0;
+  private totalCounselingCount = 0;
+  private currentCounselingStreak = 0;
+  private maxCounselingStreak = 0;
+
+  // Modal tingkat engine (Pantri & Random Event)
+  private pantryModalOpen = false;
+  private pantryCooldownSeconds = 0;
+
+  private activeRandomEvent: RandomGameEvent | null = null;
+  private activeEventSpeaker: ChibiCharacterId = "towa";
+  private lastRandomEventId: string | null = null;
+  private eventSpawnTimerSeconds: number = EVENT_BALANCE.initialDelaySeconds;
+  private eventDecisionRemainingSeconds = 0;
+  private eventDecisionTotalSeconds = 0;
+
+  private toastText: string | null = null;
+  private toastTimerSeconds = 0;
+  private forceNextHudSync = false;
+
+  private targetMarker: { col: number; row: number; pulse: number } | null =
+    null;
+  private worldAnimSeconds = 0;
+  private hudSyncAccumulator = 0;
+
+  private rafId: number | null = null;
+  private lastTimestampMs: number | null = null;
+  private dpr = 1;
+  private viewLogicalW: number = CANVAS_BALANCE.logicalWidth;
+  private viewLogicalH: number = CANVAS_BALANCE.logicalHeight;
+  private viewOffsetX = 0;
+  private viewOffsetY = 0;
+
+  private readonly controllerCallbacks: RoleControllerCallbacks;
+
+  // Mode tutorial (mesin langkah hidup di dalam engine; React hanya menerima tampilan langkah aktif)
+  private tutorial: TutorialDirector | null = null;
+  private tutorialEnded = false;
+  private tutorialMarker: GridPoint | null = null;
+  private tutorialGuideMoving = false;
+  // Telepon klinis: mesin status diam → berdering → diangkat → bicara → menutup
+  private readonly phone = new PhoneStateMachine();
+  private readonly phoneStation: RoomStation | null;
+  private pendingPhoneEvent: RandomGameEvent | null = null;
+  private readonly phoneTargets: string[] = [];
+  private readonly promptAnchorScratch = { x: 0, y: 0 };
+  private readonly tutorialGuide: StaffOrVehiclePlacement = {
+    id: "tutorial-guide",
+    assetId: "npc-don",
+    col: 0,
+    row: 0,
+    facingRow: 0,
+  };
+
+  constructor(options: EngineInitOptions) {
+    this.canvas = options.canvas;
+    this.ctx = this.canvas.getContext("2d");
+    this.assets = options.assets;
+    this.character = options.character;
+    this.role = options.role;
+    this.difficulty = options.difficulty;
+    this.shiftLength = options.shiftLength;
+    this.locale = options.locale;
+    this.unlockedBadges = options.unlockedBadges;
+    this.completedRolesHistory = options.completedRolesHistory;
+    this.isTutorial = options.isTutorial ?? false;
+    this.getSfxVolume = options.getSfxVolume ?? (() => 85);
+    this.getVisualHintsEnabled = options.getVisualHintsEnabled ?? (() => true);
+    this.isExternalOverlayOpen = options.isExternalOverlayOpen ?? (() => false);
+    this.onToggleHowToPlay = options.onToggleHowToPlay;
+    this.onToggleMute = options.onToggleMute;
+    this.onModalKeyCode = options.onModalKeyCode;
+    this.onTutorialFinished = options.onTutorialFinished;
+    this.onPersistOutcome = options.onPersistOutcome;
+    this.onHudSnapshot = options.onHudSnapshot;
+
+    this.layout = getRoleRoomLayout(this.role);
+    this.walkable = buildWalkableMatrix(this.layout);
+    this.phoneStation =
+      this.layout.stations.find((s) => s.id === "phone") ?? null;
+    this.seats = (this.layout.seats ?? []).map((cfg) => ({
+      ...cfg,
+      state: "free" as const,
+      occupantId: undefined,
+    }));
+
+    this.shadowLayerCanvas =
+      typeof document !== "undefined"
+        ? document.createElement("canvas")
+        : (options.canvas as HTMLCanvasElement);
+    this.shadowLayerCanvas.width = CANVAS_BALANCE.logicalWidth;
+    this.shadowLayerCanvas.height = CANVAS_BALANCE.logicalHeight;
+
+    this.debugMode =
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("debug") === "1";
+
+    this.roleController = createRoleSessionController(
+      this.role,
+      this.difficulty,
+    );
+    this.stats = createInitialStats();
+
+    const interactables = buildRoomInteractableRegistry(this.layout.stations);
+    this.hintSystem = new VisualHintSystem(interactables, (offCtx, entityId) => {
+      const st = this.layout.stations.find((s) => s.id === entityId);
+      if (st) {
+        this.renderStationSpriteOnly(offCtx, st);
+      }
+    });
+
+    this.keyboardInput = new GameKeyboardInput({
+      isWorldMovementBlocked: () =>
+        this.phone.mengunciGerak ||
+        this.paused ||
+        this.shiftEnded ||
+        this.isExternalOverlayOpen() ||
+        this.resolveTopActiveModal().kind !== "none",
+      onSystemOrModalCode: (code, event) =>
+        this.handleSystemOrModalKeyCode(code, event),
+      onFocusLost: () => {
+        if (!this.shiftEnded) {
+          this.setPaused(true);
+        }
+      },
+    });
+
+    this.player = {
+      x: this.layout.spawn.col,
+      y: this.layout.spawn.row,
+      facing: "down",
+      moving: false,
+      path: [],
+      animTime: 0,
+      pendingStation: null,
+      pendingCustomAction: null,
+    };
+
+    this.ambientPatients = this.layout.patients.map((pt, idx) => ({
+      id: pt.id,
+      patientId: pt.patientId,
+      x: pt.spawn.col,
+      y: pt.spawn.row,
+      facing: pt.defaultFacing,
+      defaultFacing: pt.defaultFacing,
+      moving: false,
+      path: [],
+      waypoints: pt.waypoints,
+      waypointIndex: 0,
+      waitTimerSeconds: 1.6 + idx * 1.4,
+      animTime: idx * 0.43,
+      idlePose: pt.idlePose ?? "idle",
+      seatPhase: "roaming" as const,
+      seatId: null,
+      seatRow: null,
+      seatFacing: pt.defaultFacing,
+      approachTile: null,
+      seatAnchorPos: null,
+      transitionFrom: { x: pt.spawn.col, y: pt.spawn.row },
+      transitionTo: { x: pt.spawn.col, y: pt.spawn.row },
+      transitionProgress: 0,
+      seatedPose: undefined,
+      nextRandomActionTimer: 2.8 + idx * 0.9,
+      activeRandomActionRemaining: 0,
+    }));
+
+    this.controllerCallbacks = {
+      applyStats: (delta) => {
+        applyStatDelta(this.stats, delta);
+        this.checkAndHandleGameOver();
+      },
+      showToast: (message) => {
+        this.showToast(message);
+      },
+      recordServed: () => {
+        this.servedCount += 1;
+        playGameSfx("dispense", this.getSfxVolume());
+      },
+      recordMistake: (isLasaTrap = false) => {
+        this.mistakeCount += 1;
+        if (isLasaTrap) {
+          this.lasaTrapCount += 1;
+        }
+        playGameSfx("mistake", this.getSfxVolume());
+      },
+      recordWalkout: () => {
+        this.walkoutCount += 1;
+        playGameSfx("walkout", this.getSfxVolume());
+      },
+      recordCounselingResult: (correct) => {
+        this.totalCounselingCount += 1;
+        if (correct) {
+          this.correctCounselingCount += 1;
+          this.currentCounselingStreak += 1;
+          if (this.currentCounselingStreak > this.maxCounselingStreak) {
+            this.maxCounselingStreak = this.currentCounselingStreak;
+          }
+          playGameSfx("counseling_ok", this.getSfxVolume());
+        } else {
+          this.currentCounselingStreak = 0;
+        }
+      },
+      requestHudSync: () => {
+        this.forceNextHudSync = true;
+      },
+      emitTutorialEvent: (nama, target) => {
+        this.emitTutorialEvent(nama, target);
+      },
+    };
+
+    if (this.isTutorial) {
+      this.setupTutorial();
+    }
+
+    this.syncCanvasResolution();
+  }
+
+  // ===========================================================================
+  // MODE TUTORIAL
+  // ===========================================================================
+
+  private setupTutorial(): void {
+    this.roleController.configureTutorial?.({
+      drugId: TUTORIAL_BALANCE.drugId,
+    });
+    this.eventSpawnTimerSeconds = Number.POSITIVE_INFINITY;
+    this.tutorialGuide.col =
+      this.player.x - TUTORIAL_BALANCE.guide.sideOffsetTiles;
+    this.tutorialGuide.row = this.player.y;
+
+    const stationIds = new Set(this.layout.stations.map((s) => s.id));
+    this.tutorial = new TutorialDirector(stationIds, {
+      onMasukLangkah: (langkah) => this.onTutorialStepEnter(langkah),
+      onSelesai: () => this.finishTutorial(true),
+    });
+    this.tutorial.mulai();
+  }
+
+  private onTutorialStepEnter(langkah: LangkahTutorial): void {
+    this.tutorialMarker = null;
+    if (langkah.aksiMasuk === "pasang-penanda") {
+      const want = TUTORIAL_BALANCE.floorMarker;
+      this.tutorialMarker = isWalkableTile(this.walkable, want.col, want.row)
+        ? { col: want.col, row: want.row }
+        : { col: this.layout.spawn.col + 3, row: this.layout.spawn.row };
+    } else if (langkah.aksiMasuk === "datangkan-pasien") {
+      this.roleController.tutorialSpawnPatient?.();
+    } else if (langkah.aksiMasuk === "telepon-berdering") {
+      this.startPhoneRinging("tutorial");
+    }
+    this.forceNextHudSync = true;
+  }
+
+  private emitTutorialEvent(nama: NamaEventTutorial, target?: string): void {
+    if (!this.tutorial || this.tutorialEnded) return;
+    if (this.tutorial.terimaEvent(nama, target)) {
+      this.forceNextHudSync = true;
+    }
+  }
+
+  private finishTutorial(completed: boolean): void {
+    if (this.tutorialEnded) return;
+    this.tutorialEnded = true;
+    this.phone.reset();
+    // Stat dipulihkan ke nilai awal; skor, lencana, dan papan peringkat tidak disentuh
+    this.stats = createInitialStats();
+    this.shiftEnded = true;
+    this.player.moving = false;
+    this.player.path = [];
+    this.keyboardInput.clearAll();
+    this.setCanvasCursor(false);
+    this.activeRandomEvent = null;
+    this.pantryModalOpen = false;
+    this.onTutorialFinished?.(completed);
+  }
+
+  /** Tombol "Lanjut" / "Mulai Main" pada panel tutorial (juga Enter/Spasi). */
+  public tutorialLanjut(): void {
+    if (!this.tutorial || this.tutorialEnded || this.paused) return;
+    if (this.resolveTopActiveModal().kind !== "none") return;
+    if (this.tutorial.lanjutKlik() && !this.tutorialEnded) {
+      this.emitHudSnapshot();
+    }
+  }
+
+  /** Tombol "Ulangi petunjuk": tampilkan ulang teks langkah saat ini. */
+  public tutorialUlangiPetunjuk(): void {
+    if (!this.tutorial || this.tutorialEnded) return;
+    this.tutorial.ulangiPetunjuk();
+    this.emitHudSnapshot();
+  }
+
+  /** Tombol "Lewati tutorial" (setelah konfirmasi di UI). */
+  public tutorialLewati(): void {
+    if (!this.tutorial) return;
+    this.finishTutorial(false);
+  }
+
+  private updateTutorial(dt: number): void {
+    const tutorial = this.tutorial;
+    if (!tutorial) return;
+
+    // Penanda lantai: event "bergerak" saat pemain menginjak penanda
+    if (this.tutorialMarker && tutorial.menungguEvent("bergerak")) {
+      const d = Math.hypot(
+        this.player.x - this.tutorialMarker.col,
+        this.player.y - this.tutorialMarker.row,
+      );
+      if (d <= TUTORIAL_BALANCE.floorMarkerReachRadiusTiles) {
+        this.emitTutorialEvent("bergerak", SOROT_PENANDA_LANTAI);
+      }
+    }
+
+    // Pemandu (apoteker senior) mengikuti pemain dari samping
+    const guide = this.tutorialGuide;
+    const { gridCols, gridRows } = CANVAS_BALANCE;
+    const side = TUTORIAL_BALANCE.guide.sideOffsetTiles;
+    let targetX = this.player.x - side;
+    if (targetX < 1) targetX = this.player.x + side;
+    targetX = Math.min(gridCols - 2, Math.max(1, targetX));
+    const targetY = Math.min(gridRows - 2, Math.max(2, this.player.y));
+    const dx = targetX - guide.col;
+    const dy = targetY - guide.row;
+    const dist = Math.hypot(dx, dy);
+    const step = TUTORIAL_BALANCE.guide.followSpeedTilesPerSecond * dt;
+    this.tutorialGuideMoving = dist > 0.08;
+    if (dist > 0.02) {
+      const k = Math.min(1, step / dist);
+      guide.col += dx * k;
+      guide.row += dy * k;
+    }
+    // Arah hadap (0 bawah, 1 kiri, 2 kanan, 3 atas): ikut arah jalan; saat diam menghadap depan seperti pemain
+    guide.facingRow = !this.tutorialGuideMoving
+      ? 0
+      : Math.abs(dx) >= Math.abs(dy)
+        ? dx < 0
+          ? 1
+          : 2
+        : dy < 0
+          ? 3
+          : 0;
+  }
+
+  private openTutorialPhoneEvent(): void {
+    const ev =
+      RANDOM_EVENTS.find((e) => e.id === TUTORIAL_BALANCE.phoneEventId) ??
+      RANDOM_EVENTS[0];
+    if (!ev) return;
+    this.openRandomEventModal(ev);
+  }
+
+  /** Pilih pembicara cutscene: staf sesuai event, atau pasien bernama (utamakan yang tampil di ruangan). */
+  private resolveEventSpeaker(ev: RandomGameEvent): ChibiCharacterId {
+    const who = PEMBICARA_EVENT[ev.id] ?? "towa";
+    if (who !== "pasien") return who;
+    const visible = this.roleController
+      .getVisualNpcs()
+      .map((n) => n.patientId)
+      .filter((id): id is PatientCharacterId =>
+        (PATIENT_CHARACTER_IDS as readonly string[]).includes(id),
+      );
+    const pool = visible.length > 0 ? visible : PATIENT_CHARACTER_IDS;
+    return pool[Math.floor(Math.random() * pool.length)] ?? "kahoca";
+  }
+
+  private openRandomEventModal(ev: RandomGameEvent): void {
+    this.activeRandomEvent = ev;
+    this.activeEventSpeaker = this.resolveEventSpeaker(ev);
+    const limit = EVENT_BALANCE.choiceTimeoutSeconds[this.difficulty];
+    this.eventDecisionTotalSeconds = limit;
+    this.eventDecisionRemainingSeconds = limit;
+    this.keyboardInput.clearAll();
+    this.player.moving = false;
+    this.forceNextHudSync = true;
+  }
+
+  // ===========================================================================
+  // TELEPON KLINIS (event telepon, order telepon peran, & tutorial)
+  // ===========================================================================
+
+  private startPhoneRinging(sumber: "event" | "peran" | "tutorial"): boolean {
+    if (!this.phoneStation) return false;
+    if (!this.phone.mulaiBerdering(sumber, this.difficulty, Boolean(this.tutorial))) {
+      return false;
+    }
+    this.showToast(ambilTeks(this.locale).telepon.toastBerdering);
+    this.emitTutorialEvent("telepon:berdering");
+    this.forceNextHudSync = true;
+    return true;
+  }
+
+  private answerPhone(): void {
+    if (!this.phone.angkat()) return;
+    // Dering & getar langsung berhenti; karakter mengangkat gagang ke telinga
+    this.player.path = [];
+    this.player.pendingStation = null;
+    this.player.pendingCustomAction = null;
+    this.player.moving = false;
+    this.targetMarker = null;
+    this.keyboardInput.clearAll();
+    if (this.phoneStation) this.faceTowardsStation(this.phoneStation);
+    playGameSfx("pickup", this.getSfxVolume());
+    this.emitTutorialEvent("telepon:diangkat");
+    this.forceNextHudSync = true;
+  }
+
+  private openPhoneDialog(sumber: "event" | "peran" | "tutorial" | null): void {
+    if (sumber === "event" && this.pendingPhoneEvent) {
+      this.openRandomEventModal(this.pendingPhoneEvent);
+      this.pendingPhoneEvent = null;
+    } else if (sumber === "tutorial") {
+      this.openTutorialPhoneEvent();
+    } else if (sumber === "peran" && this.phoneStation) {
+      this.roleController.onStationInteract(
+        this.phoneStation.id,
+        this.phoneStation.labelKey,
+        this.controllerCallbacks,
+      );
+    }
+    this.emitHudSnapshot();
+  }
+
+  private updatePhone(dt: number): void {
+    if (!this.phoneStation) return;
+
+    // Order telepon peran (Rawat Inap) membuat telepon berdering
+    const rolePending = this.roleController.isPhoneCallPending?.() ?? false;
+    if (this.phone.status === "diam" && rolePending) {
+      this.startPhoneRinging("peran");
+    } else if (
+      this.phone.status === "berdering" &&
+      this.phone.sumber === "peran" &&
+      !rolePending
+    ) {
+      // Order sudah batal/kedaluwarsa: telepon berhenti berdering tanpa penalti tambahan
+      this.phone.reset();
+      this.forceNextHudSync = true;
+    }
+
+    // Dialog telepon selesai dijawab -> menaruh gagang
+    if (
+      this.phone.status === "bicara" &&
+      this.resolveTopActiveModal().kind === "none"
+    ) {
+      this.phone.tutup();
+    }
+
+    const sumber = this.phone.sumber;
+    const transisi = this.phone.update(dt);
+    if (transisi === "siap-bicara") {
+      this.openPhoneDialog(sumber);
+    } else if (transisi === "tidak-diangkat") {
+      applyStatDelta(this.stats, PHONE_BALANCE.missedPenalty);
+      if (sumber === "event") {
+        this.pendingPhoneEvent = null;
+        this.eventSpawnTimerSeconds =
+          EVENT_BALANCE.minIntervalSeconds[this.difficulty];
+      } else if (sumber === "peran") {
+        this.roleController.onPhoneCallMissed?.(this.controllerCallbacks);
+      }
+      playGameSfx("mistake", this.getSfxVolume());
+      this.showToast(ambilTeks(this.locale).telepon.toastTidakDiangkat);
+      this.checkAndHandleGameOver();
+    } else if (transisi === "selesai") {
+      this.forceNextHudSync = true;
+    }
+  }
+
+  /** Pergeseran getar sprite telepon (dibulatkan ke piksel logis). */
+  private phoneShakeDx(): number {
+    if (this.phone.status !== "berdering") return 0;
+    const t = this.phone.lamaBerdering;
+    if (!sedangBerbunyi(t)) return 0;
+    const { amplitudePx, frequencyHz } = PHONE_BALANCE.shake;
+    return Math.round(Math.sin(t * frequencyHz * 2 * Math.PI) * amplitudePx);
+  }
+
+  private phoneShakeDy(): number {
+    if (this.phone.status !== "berdering") return 0;
+    const t = this.phone.lamaBerdering;
+    if (!sedangBerbunyi(t)) return 0;
+    return Math.round(
+      Math.cos(t * PHONE_BALANCE.shake.frequencyHz * Math.PI) * 0.6,
+    );
+  }
+
+  private renderPhoneRingWaves(ctx: CanvasRenderingContext2D): void {
+    const st = this.phoneStation;
+    if (!st || this.phone.status !== "berdering") return;
+    const t = this.phone.lamaBerdering;
+    if (!sedangBerbunyi(t)) return;
+    const { tileSize, gridOffsetY } = CANVAS_BALANCE;
+    const { frameSeconds, drawWidthPx, drawHeightPx, gapPx } =
+      PHONE_BALANCE.waves;
+    const cx = Math.round(st.col * tileSize + (st.widthTiles * tileSize) / 2);
+    // Sedikit di bawah plakat nama agar busur tidak tertutup label stasiun
+    const cy = Math.round(gridOffsetY + st.row * tileSize + 12);
+    const frame = Math.floor(t / frameSeconds) % 2;
+    const top = cy - Math.round(drawHeightPx / 2);
+    const label = "ring";
+
+    drawSpriteFrameOrPlaceholder(
+      ctx, this.assets, "ui-phone-ring-waves", frame, 0,
+      cx + 14 + gapPx, top, drawWidthPx, drawHeightPx, label,
+    );
+    ctx.save();
+    ctx.translate(cx - 14 - gapPx, 0);
+    ctx.scale(-1, 1);
+    drawSpriteFrameOrPlaceholder(
+      ctx, this.assets, "ui-phone-ring-waves", frame, 0,
+      0, top, drawWidthPx, drawHeightPx, label,
+    );
+    ctx.restore();
+  }
+
+  /** Gelembung bicara piksel di atas Doc Don selama ia menjelaskan (langkah klik-lanjut). */
+  private renderTutorialGuideBubble(ctx: CanvasRenderingContext2D): void {
+    if (!this.tutorial || this.tutorialEnded || !this.tutorial.butuhKlikLanjut()) {
+      return;
+    }
+    const { tileSize, gridOffsetY } = CANVAS_BALANCE;
+    const g = this.tutorialGuide;
+    const cx = Math.round(g.col * tileSize + tileSize / 2 + 14);
+    const top = Math.round(gridOffsetY + g.row * tileSize + tileSize - 68 + 3);
+    const w = 26;
+    const h = 15;
+    const bx = cx - Math.round(w / 2);
+    const by = top - 8;
+    ctx.save();
+    ctx.fillStyle = "#121526";
+    ctx.fillRect(bx - 1, by - 1, w + 2, h + 2);
+    ctx.fillRect(bx + 4, by + h, 5, 3);
+    ctx.fillStyle = "#F2F4F7";
+    ctx.fillRect(bx, by, w, h);
+    ctx.fillRect(bx + 5, by + h, 3, 2);
+    // Tiga titik bergantian (bicara)
+    const active = this.hintSystem.isReducedMotion()
+      ? 3
+      : (Math.floor(this.worldAnimSeconds * 3) % 3) + 1;
+    for (let i = 0; i < 3; i += 1) {
+      ctx.fillStyle = i < active ? "#121526" : "#C3CCD6";
+      ctx.fillRect(bx + 5 + i * 6, by + 6, 3, 3);
+    }
+    ctx.restore();
+  }
+
+  private renderTutorialMarker(ctx: CanvasRenderingContext2D): void {
+    const marker = this.tutorialMarker;
+    if (!marker) return;
+    const { tileSize, gridOffsetY } = CANVAS_BALANCE;
+    const steady =
+      this.hintSystem.isReducedMotion() || !this.getVisualHintsEnabled();
+    const alpha = alphaTarget(this.worldAnimSeconds, steady);
+    const x = marker.col * tileSize;
+    const y = gridOffsetY + marker.row * tileSize;
+
+    ctx.save();
+    ctx.globalAlpha = alpha * 0.45;
+    ctx.fillStyle = "#F4C76B";
+    ctx.fillRect(x + 6, y + 6, tileSize - 12, tileSize - 12);
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = "#E4B03E";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(x + 5.5, y + 5.5, tileSize - 11, tileSize - 11);
+    // Panah piksel kecil menunjuk ke penanda
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = "#121526";
+    const cx = Math.round(x + tileSize / 2);
+    ctx.fillRect(cx - 5, y - 10, 10, 4);
+    ctx.fillRect(cx - 3, y - 6, 6, 3);
+    ctx.fillRect(cx - 1, y - 3, 2, 2);
+    ctx.restore();
+  }
+
+  public start(): void {
+    if (this.rafId !== null) return;
+    this.keyboardInput.attach();
+    this.lastTimestampMs = null;
+    this.emitHudSnapshot();
+    this.rafId = window.requestAnimationFrame(this.loop);
+  }
+
+  public stop(): void {
+    if (this.rafId !== null) {
+      window.cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+    this.keyboardInput.detach();
+    syncPhoneRing(false, 0);
+    this.hintSystem.destroy();
+  }
+
+  public setLocale(locale: Locale): void {
+    this.locale = locale;
+    this.emitHudSnapshot();
+  }
+
+  public setPaused(paused: boolean): void {
+    if (this.shiftEnded || this.paused === paused) return;
+    this.paused = paused;
+    if (paused) {
+      this.keyboardInput.clearAll();
+      this.setCanvasCursor(false);
+    } else {
+      this.lastTimestampMs = null;
+    }
+    this.emitHudSnapshot();
+  }
+
+  public isPaused(): boolean {
+    return this.paused;
+  }
+
+  /**
+   * Mengembalikan daftar ID entitas tujuan langkah saat ini (turunan dari TUGAS SAAT INI
+   * atau langkah tutorial). Dipakai bersama oleh sistem petunjuk visual & mode tutorial.
+   */
+  public targetSaatIni(): readonly EntityId[] {
+    if (this.tutorial) {
+      return this.tutorial.sorotStasiun();
+    }
+    const base = this.roleController.getHighlightedStationIds();
+    // Telepon yang berdering ikut menjadi target (kedip terang mengikuti flag petunjukStasiun)
+    if (
+      this.phone.status !== "berdering" ||
+      !this.phoneStation ||
+      base.includes(this.phoneStation.id)
+    ) {
+      return base;
+    }
+    this.phoneTargets.length = 0;
+    this.phoneTargets.push(this.phoneStation.id);
+    for (const id of base) this.phoneTargets.push(id);
+    return this.phoneTargets;
+  }
+
+  private allowStationObjectivePulse(): boolean {
+    return this.isTutorial || petunjukStasiun[this.difficulty];
+  }
+
+  public dispatchModalAction(action: GameplayModalAction): void {
+    if (this.shiftEnded || this.paused) return;
+    const dict = ambilTeks(this.locale);
+
+    // 1. Aksi Modal Pantri
+    if (action.type === "choose_pantry") {
+      if (this.pantryCooldownSeconds <= 0) {
+        const addedMinutes = applyPantryRecovery(this.stats, action.mode);
+        this.clockMinutes = Math.min(
+          SHIFT_CLOCK_BALANCE.endMinutes,
+          this.clockMinutes + addedMinutes,
+        );
+        this.pantryCooldownSeconds = STAT_BALANCE.pantry.cooldownSeconds;
+        playGameSfx("pantry", this.getSfxVolume());
+        this.showToast(dict.gameplay.toastPantryRested);
+      }
+      this.pantryModalOpen = false;
+      this.checkAndHandleGameOver();
+      this.emitHudSnapshot();
+      return;
+    }
+
+    // 2. Aksi Modal Event Random
+    if (action.type === "choose_random_event") {
+      if (!this.activeRandomEvent) return;
+      const picked = this.activeRandomEvent.choices.find(
+        (c) => c.id === action.choiceId,
+      );
+      if (picked) {
+        applyStatDelta(this.stats, picked.delta);
+        this.showToast(picked.outcomeToast);
+      }
+      this.activeRandomEvent = null;
+      this.eventSpawnTimerSeconds = this.tutorial
+        ? Number.POSITIVE_INFINITY
+        : EVENT_BALANCE.minIntervalSeconds[this.difficulty];
+      if (picked) {
+        this.emitTutorialEvent("pilih-event", picked.id);
+      }
+      this.checkAndHandleGameOver();
+      this.emitHudSnapshot();
+      return;
+    }
+
+    if (action.type === "close_modal" && this.pantryModalOpen) {
+      this.pantryModalOpen = false;
+      this.emitHudSnapshot();
+      return;
+    }
+
+    // 3. Delegasikan ke RoleController
+    this.roleController.handleModalAction(action, this.controllerCallbacks);
+    this.checkAndHandleGameOver();
+    this.emitHudSnapshot();
+  }
+
+  public syncCanvasResolution(): void {
+    if (typeof window === "undefined") return;
+    const nextDpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+    this.dpr = nextDpr;
+
+    const rect = this.canvas.getBoundingClientRect();
+    const cssW = Math.max(
+      1,
+      rect.width || window.innerWidth || CANVAS_BALANCE.logicalWidth,
+    );
+    const cssH = Math.max(
+      1,
+      rect.height || window.innerHeight || CANVAS_BALANCE.logicalHeight,
+    );
+    const cssScale = Math.min(
+      cssW / CANVAS_BALANCE.logicalWidth,
+      cssH / CANVAS_BALANCE.logicalHeight,
+    );
+
+    this.viewLogicalW = Math.max(
+      CANVAS_BALANCE.logicalWidth,
+      Math.ceil(cssW / cssScale),
+    );
+    this.viewLogicalH = Math.max(
+      CANVAS_BALANCE.logicalHeight,
+      Math.ceil(cssH / cssScale),
+    );
+    this.viewOffsetX = Math.round(
+      (this.viewLogicalW - CANVAS_BALANCE.logicalWidth) / 2,
+    );
+    this.viewOffsetY = Math.round(
+      (this.viewLogicalH - CANVAS_BALANCE.logicalHeight) / 2,
+    );
+
+    const targetW = Math.round(this.viewLogicalW * nextDpr);
+    const targetH = Math.round(this.viewLogicalH * nextDpr);
+
+    if (this.canvas.width !== targetW || this.canvas.height !== targetH) {
+      this.canvas.width = targetW;
+      this.canvas.height = targetH;
+    }
+    if (this.ctx) {
+      this.ctx.setTransform(
+        nextDpr,
+        0,
+        0,
+        nextDpr,
+        nextDpr * this.viewOffsetX,
+        nextDpr * this.viewOffsetY,
+      );
+      this.ctx.imageSmoothingEnabled = false;
+    }
+  }
+
+  private clientToRoomLogical(
+    clientX: number,
+    clientY: number,
+  ): { x: number; y: number } | null {
+    const rect = this.canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    const cssScale = Math.min(
+      rect.width / CANVAS_BALANCE.logicalWidth,
+      rect.height / CANVAS_BALANCE.logicalHeight,
+    );
+    const viewW = Math.max(
+      CANVAS_BALANCE.logicalWidth,
+      Math.ceil(rect.width / cssScale),
+    );
+    const viewH = Math.max(
+      CANVAS_BALANCE.logicalHeight,
+      Math.ceil(rect.height / cssScale),
+    );
+    const offX = Math.round((viewW - CANVAS_BALANCE.logicalWidth) / 2);
+    const offY = Math.round((viewH - CANVAS_BALANCE.logicalHeight) / 2);
+    return {
+      x: (clientX - rect.left) / cssScale - offX,
+      y: (clientY - rect.top) / cssScale - offY,
+    };
+  }
+
+  public handlePointerInput(clientX: number, clientY: number): void {
+    if (this.paused || this.shiftEnded) return;
+    if (this.resolveTopActiveModal().kind !== "none") return;
+
+    const pt = this.clientToRoomLogical(clientX, clientY);
+    if (!pt) return;
+    const logicalX = pt.x;
+    const logicalY = pt.y;
+
+    const col = Math.floor(logicalX / CANVAS_BALANCE.tileSize);
+    const row = Math.floor(
+      (logicalY - CANVAS_BALANCE.gridOffsetY) / CANVAS_BALANCE.tileSize,
+    );
+
+    if (
+      col < 0 ||
+      col >= CANVAS_BALANCE.gridCols ||
+      row < 0 ||
+      row >= CANVAS_BALANCE.gridRows
+    ) {
+      return;
+    }
+
+    const currentTile: GridPoint = {
+      col: Math.round(this.player.x),
+      row: Math.round(this.player.y),
+    };
+    const playerWalkable = buildWalkableForActor(
+      this.walkable,
+      this.seats,
+      "player",
+    );
+
+    // 1. Cek apakah pemain mengklik NPC antrean peran
+    const npcTarget = this.roleController.onNpcClicked(col, row);
+    if (npcTarget && !this.isTutorialInteractionAllowed(npcTarget.stationId)) {
+      return;
+    }
+    if (npcTarget) {
+      const targetSt =
+        this.layout.stations.find((s) => s.id === npcTarget.stationId) ?? null;
+      if (
+        currentTile.col === npcTarget.interactTile.col &&
+        currentTile.row === npcTarget.interactTile.row
+      ) {
+        this.player.path = [];
+        this.player.pendingStation = null;
+        this.player.pendingCustomAction = null;
+        if (targetSt) {
+          this.interactWithStation(targetSt);
+        }
+        return;
+      }
+      const pathToNpcStation = findPathAStar(
+        playerWalkable,
+        currentTile,
+        npcTarget.interactTile,
+      );
+      if (pathToNpcStation.length > 0) {
+        this.player.path = pathToNpcStation;
+        this.player.pendingStation = targetSt;
+        this.player.pendingCustomAction = npcTarget;
+        this.targetMarker = {
+          col: npcTarget.interactTile.col,
+          row: npcTarget.interactTile.row,
+          pulse: 0,
+        };
+      }
+      return;
+    }
+
+    // 2. Cek klik stasiun kerja
+    const clickedStation = this.findStationAt(col, row);
+    if (
+      clickedStation &&
+      !this.isTutorialInteractionAllowed(clickedStation.id)
+    ) {
+      return;
+    }
+    if (clickedStation) {
+      const anchor = clickedStation.interactTile;
+      if (currentTile.col === anchor.col && currentTile.row === anchor.row) {
+        this.player.path = [];
+        this.player.pendingStation = null;
+        this.player.pendingCustomAction = null;
+        this.interactWithStation(clickedStation);
+        return;
+      }
+
+      const pathToStation = findPathAStar(playerWalkable, currentTile, anchor);
+      if (pathToStation.length > 0) {
+        this.player.path = pathToStation;
+        this.player.pendingStation = clickedStation;
+        this.player.pendingCustomAction = null;
+        this.targetMarker = { col: anchor.col, row: anchor.row, pulse: 0 };
+      }
+      return;
+    }
+
+    // 3. Jalan biasa ke lantai
+    const path = findPathAStar(playerWalkable, currentTile, { col, row });
+    if (path.length > 0) {
+      const dest = path[path.length - 1];
+      this.player.path = path;
+      this.player.pendingStation = null;
+      this.player.pendingCustomAction = null;
+      if (dest) {
+        this.targetMarker = { col: dest.col, row: dest.row, pulse: 0 };
+      }
+    }
+  }
+
+  public handlePointerMove(clientX: number, clientY: number): void {
+    if (
+      this.paused ||
+      this.shiftEnded ||
+      this.isExternalOverlayOpen() ||
+      this.resolveTopActiveModal().kind !== "none"
+    ) {
+      this.hoveredEntityId = null;
+      this.setCanvasCursor(false);
+      return;
+    }
+
+    const pt = this.clientToRoomLogical(clientX, clientY);
+    if (!pt) return;
+    const logicalX = pt.x;
+    const logicalY = pt.y;
+
+    const hitEntity = this.hintSystem.findEntityAtLogicalPoint(
+      logicalX,
+      logicalY,
+    );
+
+    const col = Math.floor(logicalX / CANVAS_BALANCE.tileSize);
+    const row = Math.floor(
+      (logicalY - CANVAS_BALANCE.gridOffsetY) / CANVAS_BALANCE.tileSize,
+    );
+    const hitNpc =
+      col >= 0 &&
+      col < CANVAS_BALANCE.gridCols &&
+      row >= 0 &&
+      row < CANVAS_BALANCE.gridRows &&
+      this.roleController.onNpcClicked(col, row) !== null;
+
+    this.hoveredEntityId =
+      hitEntity?.id ??
+      (hitNpc ? "counter1" : null);
+    this.setCanvasCursor(Boolean(hitEntity) || hitNpc);
+  }
+
+  public handlePointerLeave(): void {
+    this.hoveredEntityId = null;
+    this.setCanvasCursor(false);
+  }
+
+  private setCanvasCursor(interactive: boolean): void {
+    if (this.lastPointerInteractive === interactive) return;
+    this.lastPointerInteractive = interactive;
+    this.canvas.style.cursor = interactive ? "pointer" : "default";
+  }
+
+  private handleSystemOrModalKeyCode(
+    code: string,
+    event: KeyboardEvent,
+  ): boolean {
+    const dict = ambilTeks(this.locale);
+
+    // 1. Pintasan M: Bisukan / aktifkan suara di mana saja
+    if (code === "KeyM" && this.onToggleMute) {
+      const muted = this.onToggleMute();
+      this.showToast(muted ? dict.hud.muteToastOn : dict.hud.muteToastOff);
+      this.emitHudSnapshot();
+      return true;
+    }
+
+    // 2. Pintasan H: Buka / tutup buku Cara Main
+    if (code === "KeyH" && this.onToggleHowToPlay) {
+      this.onToggleHowToPlay();
+      return true;
+    }
+
+    // 3. Jika buku Cara Main / Pengaturan terbuka di atas kanvas, Esc menutup overlay tersebut
+    if (this.isExternalOverlayOpen()) {
+      if (code === "Escape" && this.onToggleHowToPlay) {
+        this.onToggleHowToPlay();
+      }
+      return true;
+    }
+
+    if (this.shiftEnded) {
+      return false;
+    }
+
+    // 4. Saat permainan sedang dijeda, Esc atau P melanjutkan shift
+    if (this.paused) {
+      if (isPauseCode(code)) {
+        this.setPaused(false);
+        return true;
+      }
+      if (
+        (code === "Enter" || code === "NumpadEnter" || code === "Space") &&
+        typeof document !== "undefined" &&
+        document.activeElement?.tagName !== "BUTTON"
+      ) {
+        this.setPaused(false);
+        return true;
+      }
+      return true;
+    }
+
+    // 5. Saat modal gameplay (Resep, Rak, Counseling, Pantri, Random Event, dsb.) terbuka
+    const topModal = this.resolveTopActiveModal();
+    if (topModal.kind !== "none") {
+      if (this.onModalKeyCode?.(code, event)) {
+        return true;
+      }
+      if (code === "Escape") {
+        // Modal berbatas waktu (counseling & random_event) wajib dijawab; modal lain bisa ditutup dengan Esc
+        if (
+          topModal.kind !== "counseling" &&
+          topModal.kind !== "random_event"
+        ) {
+          this.dispatchModalAction({ type: "close_modal" });
+        }
+        return true;
+      }
+      // Blokir semua tombol gerak agar karakter tidak berjalan di belakang modal
+      return true;
+    }
+
+    // 6. Tutorial: Enter / Spasi = "Lanjut" pada langkah yang menunggu klik-lanjut
+    if (
+      this.tutorial?.butuhKlikLanjut() &&
+      isConfirmCode(code) &&
+      typeof document !== "undefined" &&
+      document.activeElement?.tagName !== "BUTTON"
+    ) {
+      this.tutorialLanjut();
+      return true;
+    }
+
+    // 7. Esc atau P saat bermain normal -> Jeda
+    if (isPauseCode(code)) {
+      this.setPaused(true);
+      return true;
+    }
+
+    return false;
+  }
+
+  private loop = (timestampMs: number): void => {
+    if (this.lastTimestampMs === null) {
+      this.lastTimestampMs = timestampMs;
+    }
+    const rawDt = (timestampMs - this.lastTimestampMs) / 1000;
+    this.lastTimestampMs = timestampMs;
+    const dt = Math.min(Math.max(0, rawDt), CANVAS_BALANCE.maxDeltaSeconds);
+
+    if (!this.paused && !this.shiftEnded && !this.isExternalOverlayOpen()) {
+      this.update(dt);
+    }
+
+    // Nada dering berulang hanya saat telepon berdering dan permainan berjalan
+    syncPhoneRing(
+      this.phone.status === "berdering" &&
+        !this.paused &&
+        !this.shiftEnded &&
+        !this.isExternalOverlayOpen(),
+      this.getSfxVolume(),
+    );
+
+    this.render();
+    this.rafId = window.requestAnimationFrame(this.loop);
+  };
+
+  private update(dt: number): void {
+    this.worldAnimSeconds += dt;
+
+    // 1. Jam shift 08:00 -> 17:00 (tutorial: jam berhenti)
+    const clockRate =
+      getGameMinutesPerRealSecond(this.difficulty, this.shiftLength) *
+      (this.tutorial ? TUTORIAL_BALANCE.clockRateMultiplier : 1);
+    this.clockMinutes = Math.min(
+      SHIFT_CLOCK_BALANCE.endMinutes,
+      this.clockMinutes + clockRate * dt,
+    );
+
+    if (
+      !this.tutorial &&
+      this.clockMinutes >= SHIFT_CLOCK_BALANCE.endMinutes
+    ) {
+      this.finishShift(null);
+      return;
+    }
+
+    // 2. Cooldown Pantri
+    if (this.pantryCooldownSeconds > 0) {
+      this.pantryCooldownSeconds = Math.max(0, this.pantryCooldownSeconds - dt);
+    }
+
+    // 3. Pergerakan Doc Susi (ditahan saat modal terbuka supaya tidak nyasar)
+    // Modal terbuka atau animasi angkat/menaruh gagang telepon -> karakter tidak bergerak
+    const modalOpen =
+      this.resolveTopActiveModal().kind !== "none" || this.phone.mengunciGerak;
+    if (modalOpen) {
+      this.keyboardInput.clearAll();
+    }
+
+    if (this.keyboardInput.consumeMovementCancelTrigger()) {
+      this.player.path = [];
+      this.player.pendingStation = null;
+      this.player.pendingCustomAction = null;
+      this.targetMarker = null;
+    }
+
+    const speedMult =
+      this.stats.stamina < MOVEMENT_BALANCE.lowStaminaThreshold
+        ? MOVEMENT_BALANCE.lowStaminaSpeedMultiplier
+        : 1;
+    const tileSpeed = MOVEMENT_BALANCE.baseSpeedTilesPerSecond * speedMult;
+    const moveDir = arahGerak(this.keyboardInput.pressedCodes);
+
+    if (!modalOpen && (moveDir.x !== 0 || moveDir.y !== 0)) {
+      this.player.path = [];
+      this.player.pendingStation = null;
+      this.player.pendingCustomAction = null;
+      this.targetMarker = null;
+      this.updateKeyboardMovement(dt, tileSpeed, moveDir);
+    } else if (!modalOpen && this.player.path.length > 0) {
+      this.updatePathMovement(dt, tileSpeed);
+    } else {
+      this.player.moving = false;
+    }
+
+    this.player.animTime += dt;
+    if (this.targetMarker) {
+      this.targetMarker.pulse += dt * 5;
+    }
+
+    // 3b. Evaluasi objek interaktif terdekat di depan arah hadap & pemicu tombol E / Spasi / Enter
+    this.nearbyInteractable = modalOpen
+      ? null
+      : findBestInteractableInRange(
+          this.hintSystem.getEntities(),
+          this.player.x,
+          this.player.y,
+          this.player.facing,
+        );
+
+    if (!modalOpen && this.keyboardInput.consumeInteractTrigger()) {
+      const targetEntity = this.nearbyInteractable;
+      if (targetEntity) {
+        const st = this.layout.stations.find((s) => s.id === targetEntity.id);
+        if (st) {
+          this.player.path = [];
+          this.player.pendingStation = null;
+          this.player.pendingCustomAction = null;
+          this.targetMarker = null;
+          this.faceTowardsStation(st);
+          this.interactWithStation(st);
+        }
+      }
+    }
+
+    // 4. Update pasien latar, sistem petunjuk visual, & siklus tugas RoleController
+    this.updateTutorial(dt);
+    if (this.shiftEnded) return;
+    this.updateAmbientPatients(dt);
+    this.roleController.update(
+      dt,
+      this.walkable,
+      this.controllerCallbacks,
+      this.seats,
+    );
+    if (this.shiftEnded) return;
+    this.updatePhone(dt);
+    if (this.shiftEnded) return;
+
+    this.hintSystem.update(
+      dt,
+      this.getVisualHintsEnabled(),
+      this.allowStationObjectivePulse(),
+      this.targetSaatIni(),
+    );
+
+    // 5. Update Event Random (hanya muncul bila tidak sedang membuka modal lain)
+    this.updateRandomEvents(dt);
+    if (this.shiftEnded) return;
+
+    // 6. Stat pasif & cek Game Over dini (Tenaga = 0 | Moral = 0 | Kacau = 100)
+    if (!this.tutorial) {
+      applyPassiveStatTick(
+        this.stats,
+        dt,
+        this.player.moving,
+        this.roleController.getQueuedCount(),
+        this.difficulty,
+      );
+    }
+    if (this.checkAndHandleGameOver()) {
+      return;
+    }
+
+    // 7. Timer toast
+    if (this.toastTimerSeconds > 0) {
+      this.toastTimerSeconds = Math.max(0, this.toastTimerSeconds - dt);
+      if (this.toastTimerSeconds === 0 && this.toastText !== null) {
+        this.toastText = null;
+        this.forceNextHudSync = true;
+      }
+    }
+
+    // 8. Sinkronisasi snapshot HUD throttled (~6.6 Hz)
+    this.hudSyncAccumulator += dt;
+    if (
+      this.forceNextHudSync ||
+      this.hudSyncAccumulator >= CANVAS_BALANCE.hudSyncIntervalSeconds
+    ) {
+      this.forceNextHudSync = false;
+      this.hudSyncAccumulator = 0;
+      this.emitHudSnapshot();
+    }
+  }
+
+  private updateRandomEvents(dt: number): void {
+    const dict = ambilTeks(this.locale);
+
+    if (this.activeRandomEvent) {
+      // Tutorial: tanpa tekanan waktu pada pilihan event
+      if (this.tutorial) return;
+      this.eventDecisionRemainingSeconds = Math.max(
+        0,
+        this.eventDecisionRemainingSeconds - dt,
+      );
+      if (this.eventDecisionRemainingSeconds <= 0) {
+        // Timeout tidak memilih keputusan event
+        applyStatDelta(this.stats, EVENT_BALANCE.timeoutPenalty);
+        this.activeRandomEvent = null;
+        this.eventSpawnTimerSeconds =
+          EVENT_BALANCE.minIntervalSeconds[this.difficulty];
+        this.showToast(dict.gameplay.toastEventTimeout);
+        this.checkAndHandleGameOver();
+        this.forceNextHudSync = true;
+      }
+      return;
+    }
+
+    // Jangan timpa modal resep/rak/counseling/pantri yang sedang dibuka
+    if (this.pantryModalOpen || this.roleController.getActiveModal().kind !== "none") {
+      return;
+    }
+
+    // Telepon sedang dipakai/berdering: tunda event berikutnya
+    if (this.phone.status !== "diam") return;
+
+    this.eventSpawnTimerSeconds -= dt;
+    if (this.eventSpawnTimerSeconds <= 0) {
+      const ev = pickNextRandomEvent(this.lastRandomEventId);
+      this.lastRandomEventId = ev.id;
+      // Event lewat telepon: telepon berdering dulu, pilihan muncul setelah diangkat
+      if (ev.viaTelepon && this.phoneStation) {
+        this.pendingPhoneEvent = ev;
+        this.startPhoneRinging("event");
+        return;
+      }
+      this.openRandomEventModal(ev);
+      playGameSfx("event_alert", this.getSfxVolume());
+    }
+  }
+
+  private checkAndHandleGameOver(): boolean {
+    if (this.shiftEnded) return true;
+    if (this.tutorial) {
+      // Tutorial tidak pernah berakhir dini: jaga stat di batas aman
+      const floor = TUTORIAL_BALANCE.statFloor;
+      this.stats.tenaga = Math.max(floor, this.stats.tenaga);
+      this.stats.stamina = Math.max(floor, this.stats.stamina);
+      this.stats.moral = Math.max(floor, this.stats.moral);
+      this.stats.kacau = Math.min(
+        TUTORIAL_BALANCE.kacauCeiling,
+        this.stats.kacau,
+      );
+      return false;
+    }
+    const reason = checkEarlyGameOver(this.stats);
+    if (reason !== null) {
+      this.finishShift(reason);
+      return true;
+    }
+    return false;
+  }
+
+  private finishShift(earlyReason: EarlyGameOverReason | null): void {
+    if (this.shiftEnded) return;
+    this.shiftEnded = true;
+    this.phone.reset();
+    this.pendingPhoneEvent = null;
+    this.player.moving = false;
+    this.player.path = [];
+    this.keyboardInput.clearAll();
+    this.setCanvasCursor(false);
+    this.pantryModalOpen = false;
+    this.activeRandomEvent = null;
+
+    const finalStatsSnapshot: ShiftStats = {
+      tenaga: Math.round(this.stats.tenaga),
+      stamina: Math.round(this.stats.stamina),
+      moral: Math.round(this.stats.moral),
+      uang: Math.round(this.stats.uang),
+      kacau: Math.round(this.stats.kacau),
+    };
+
+    const scoreBreakdown = calculateShiftScoreBreakdown({
+      served: this.servedCount,
+      correctAnswers: this.correctCounselingCount,
+      totalQuestions: this.totalCounselingCount,
+      mistakes: this.mistakeCount,
+      finalStats: finalStatsSnapshot,
+      difficulty: this.difficulty,
+      shiftLength: this.shiftLength,
+      earlyGameOverReason: earlyReason,
+    });
+
+    const newlyUnlockedBadges = evaluateNewlyUnlockedBadges(
+      {
+        role: this.role,
+        difficulty: this.difficulty,
+        served: this.servedCount,
+        mistakes: this.mistakeCount,
+        lasaTrapsHit: this.lasaTrapCount,
+        walkouts: this.walkoutCount,
+        maxCounselingStreak: this.maxCounselingStreak,
+        finalStats: finalStatsSnapshot,
+        earlyGameOverReason: earlyReason,
+        completedRolesHistory: this.completedRolesHistory,
+      },
+      this.unlockedBadges,
+    );
+
+    const isNewPersonalBest = this.onPersistOutcome(
+      this.role,
+      scoreBreakdown.finalScore,
+      earlyReason,
+      newlyUnlockedBadges,
+    );
+
+    this.recapData = {
+      role: this.role,
+      difficulty: this.difficulty,
+      shiftLength: this.shiftLength,
+      endedAtClockMinutes: Math.floor(this.clockMinutes),
+      earlyGameOverReason: earlyReason,
+      served: this.servedCount,
+      mistakes: this.mistakeCount,
+      correctAnswers: this.correctCounselingCount,
+      totalQuestions: this.totalCounselingCount,
+      lasaTrapsHit: this.lasaTrapCount,
+      walkouts: this.walkoutCount,
+      finalStats: finalStatsSnapshot,
+      scoreBreakdown,
+      newlyUnlockedBadges,
+      isNewPersonalBest,
+    };
+
+    this.emitHudSnapshot();
+  }
+
+  private showToast(message: string): void {
+    this.toastText = message;
+    this.toastTimerSeconds = 3.5;
+    this.forceNextHudSync = true;
+  }
+
+  private updateAmbientPatients(dt: number): void {
+    const walkSpeed = MOVEMENT_BALANCE.patientWalkSpeedTilesPerSecond;
+    const roleNpcs = this.roleController.getVisualNpcs();
+    // Pasien yang tidak mengantre mencari kursi kosong lalu duduk menunggu
+    const allowAmbientChairUse = this.seats.length > 0;
+    const randomActions: readonly SeatedActionKind[] = [
+      "phone",
+      "turn_left",
+      "turn_right",
+    ];
+
+    for (const pt of this.ambientPatients) {
+      pt.animTime += dt;
+
+      if (pt.seatPhase === "sitting") {
+        const dur = Math.max(0.08, SEAT_ANIM_BALANCE.sitTransitionSeconds);
+        pt.transitionProgress = Math.min(1, pt.transitionProgress + dt / dur);
+        const t = pt.transitionProgress;
+        pt.x =
+          pt.transitionFrom.x + (pt.transitionTo.x - pt.transitionFrom.x) * t;
+        pt.y =
+          pt.transitionFrom.y + (pt.transitionTo.y - pt.transitionFrom.y) * t;
+        pt.moving = false;
+        pt.facing = pt.seatFacing;
+        pt.seatedPose = t < 0.25 ? undefined : t < 0.72 ? "half_sit" : "idle";
+
+        if (pt.transitionProgress >= 1) {
+          pt.seatPhase = "seated";
+          pt.seatedPose = "idle";
+          pt.waitTimerSeconds =
+            SEAT_ANIM_BALANCE.ambientSitMinSeconds +
+            Math.random() *
+              (SEAT_ANIM_BALANCE.ambientSitMaxSeconds -
+                SEAT_ANIM_BALANCE.ambientSitMinSeconds);
+          const seat = pt.seatId
+            ? this.seats.find((s) => s.id === pt.seatId)
+            : undefined;
+          if (seat) {
+            seat.state = "occupied";
+            seat.occupantId = pt.id;
+          }
+        }
+        continue;
+      }
+
+      if (pt.seatPhase === "seated") {
+        pt.moving = false;
+        pt.facing = pt.seatFacing;
+        if (pt.seatAnchorPos) {
+          pt.x = pt.seatAnchorPos.x;
+          pt.y = pt.seatAnchorPos.y;
+        }
+
+        if (pt.activeRandomActionRemaining > 0) {
+          pt.activeRandomActionRemaining -= dt;
+          if (pt.activeRandomActionRemaining <= 0) {
+            pt.seatedPose = "idle";
+            pt.nextRandomActionTimer =
+              SEAT_ANIM_BALANCE.randomActionMinSeconds +
+              Math.random() *
+                (SEAT_ANIM_BALANCE.randomActionMaxSeconds -
+                  SEAT_ANIM_BALANCE.randomActionMinSeconds);
+          }
+        } else {
+          pt.nextRandomActionTimer -= dt;
+          if (pt.nextRandomActionTimer <= 0) {
+            pt.seatedPose =
+              randomActions[Math.floor(Math.random() * randomActions.length)] ??
+              "phone";
+            pt.activeRandomActionRemaining =
+              SEAT_ANIM_BALANCE.randomActionDurationSeconds;
+          }
+        }
+
+        pt.waitTimerSeconds -= dt;
+        if (pt.waitTimerSeconds <= 0 && pt.approachTile) {
+          pt.seatPhase = "standing";
+          pt.transitionFrom = { x: pt.x, y: pt.y };
+          pt.transitionTo = {
+            x: pt.approachTile.col,
+            y: pt.approachTile.row,
+          };
+          pt.transitionProgress = 0;
+          pt.seatedPose = "idle";
+        }
+        continue;
+      }
+
+      if (pt.seatPhase === "standing") {
+        const dur = Math.max(0.08, SEAT_ANIM_BALANCE.standTransitionSeconds);
+        pt.transitionProgress = Math.min(1, pt.transitionProgress + dt / dur);
+        const t = pt.transitionProgress;
+        pt.x =
+          pt.transitionFrom.x + (pt.transitionTo.x - pt.transitionFrom.x) * t;
+        pt.y =
+          pt.transitionFrom.y + (pt.transitionTo.y - pt.transitionFrom.y) * t;
+        pt.moving = false;
+        pt.facing = pt.seatFacing;
+        pt.seatedPose = t < 0.28 ? "idle" : t < 0.75 ? "half_sit" : undefined;
+
+        if (pt.transitionProgress >= 1) {
+          if (pt.approachTile) {
+            pt.x = pt.approachTile.col;
+            pt.y = pt.approachTile.row;
+          }
+          const seat = pt.seatId
+            ? this.seats.find((s) => s.id === pt.seatId)
+            : undefined;
+          if (seat && seat.occupantId === pt.id) {
+            seat.state = "free";
+            seat.occupantId = undefined;
+          }
+          pt.seatId = null;
+          pt.seatRow = null;
+          pt.seatAnchorPos = null;
+          pt.seatedPose = undefined;
+          pt.seatPhase = "roaming";
+          pt.waitTimerSeconds = 1.8;
+        }
+        continue;
+      }
+
+      if (pt.path.length > 0) {
+        const next = pt.path[0];
+        if (!next) {
+          pt.moving = false;
+          continue;
+        }
+        const dx = next.col - pt.x;
+        const dy = next.row - pt.y;
+        const dist = Math.hypot(dx, dy);
+
+        if (Math.abs(dx) > Math.abs(dy)) {
+          pt.facing = dx < 0 ? "left" : "right";
+        } else if (Math.abs(dy) > 0.001) {
+          pt.facing = dy < 0 ? "up" : "down";
+        }
+
+        const step = walkSpeed * dt;
+        if (dist <= step) {
+          pt.x = next.col;
+          pt.y = next.row;
+          pt.path.shift();
+          if (pt.path.length === 0) {
+            pt.moving = false;
+            if (pt.seatPhase === "toSeat" && pt.seatAnchorPos) {
+              pt.seatPhase = "sitting";
+              pt.transitionFrom = { x: pt.x, y: pt.y };
+              pt.transitionTo = {
+                x: pt.seatAnchorPos.x,
+                y: pt.seatAnchorPos.y,
+              };
+              pt.transitionProgress = 0;
+              pt.facing = pt.seatFacing;
+            } else {
+              pt.seatPhase = "roaming";
+              pt.facing = pt.defaultFacing;
+              pt.waitTimerSeconds = 3.5 + ((pt.waypointIndex * 1.7) % 3.2);
+            }
+          } else {
+            pt.moving = true;
+          }
+        } else {
+          pt.x += (dx / dist) * step;
+          pt.y += (dy / dist) * step;
+          pt.moving = true;
+        }
+        continue;
+      }
+
+      pt.moving = false;
+      if (pt.waypoints.length <= 1 && !allowAmbientChairUse) continue;
+
+      pt.waitTimerSeconds -= dt;
+      if (pt.waitTimerSeconds <= 0) {
+        const startTile: GridPoint = {
+          col: Math.round(pt.x),
+          row: Math.round(pt.y),
+        };
+        const actorWalkable = buildWalkableForActor(
+          this.walkable,
+          this.seats,
+          pt.id,
+        );
+
+        // Di ruang selain Kasir, pasien latar bisa memilih kursi kosong terdekat untuk duduk beristirahat
+        if (
+          allowAmbientChairUse &&
+          Math.random() < SEAT_ANIM_BALANCE.ambientSeekSeatChance
+        ) {
+          const freeSeat = this.seats.find((s) => s.state === "free");
+          if (freeSeat) {
+            const seatPath = findPathAStar(
+              actorWalkable,
+              startTile,
+              freeSeat.approachTile,
+            );
+            if (
+              seatPath.length > 0 ||
+              (startTile.col === freeSeat.approachTile.col &&
+                startTile.row === freeSeat.approachTile.row)
+            ) {
+              freeSeat.state = "reserved";
+              freeSeat.occupantId = pt.id;
+              pt.seatId = freeSeat.id;
+              pt.seatRow = freeSeat.tile.row;
+              pt.seatFacing = freeSeat.facing;
+              pt.approachTile = freeSeat.approachTile;
+              pt.seatAnchorPos = {
+                x:
+                  freeSeat.tile.col +
+                  freeSeat.seatOffset.x / CANVAS_BALANCE.tileSize,
+                y:
+                  freeSeat.tile.row +
+                  freeSeat.seatOffset.y / CANVAS_BALANCE.tileSize,
+              };
+              pt.seatPhase = seatPath.length > 0 ? "toSeat" : "sitting";
+              pt.transitionFrom = { x: pt.x, y: pt.y };
+              pt.transitionTo = {
+                x: pt.seatAnchorPos.x,
+                y: pt.seatAnchorPos.y,
+              };
+              pt.transitionProgress = 0;
+              pt.path = seatPath;
+              continue;
+            }
+          }
+        }
+
+        if (pt.waypoints.length <= 1) {
+          pt.waitTimerSeconds = 3.0;
+          continue;
+        }
+
+        pt.waypointIndex = (pt.waypointIndex + 1) % pt.waypoints.length;
+        const target = pt.waypoints[pt.waypointIndex];
+        if (target) {
+          const occupied =
+            this.ambientPatients.some(
+              (other) =>
+                other.id !== pt.id &&
+                Math.round(other.x) === target.col &&
+                Math.round(other.y) === target.row,
+            ) ||
+            roleNpcs.some(
+              (rn) =>
+                Math.round(rn.x) === target.col &&
+                Math.round(rn.y) === target.row,
+            );
+
+          if (occupied) {
+            pt.waitTimerSeconds = 2.2;
+            continue;
+          }
+
+          const newPath = findPathAStar(actorWalkable, startTile, target);
+          if (newPath.length > 0) {
+            pt.path = newPath;
+          } else {
+            pt.waitTimerSeconds = 3.5;
+          }
+        }
+      }
+    }
+  }
+
+  private updatePathMovement(dt: number, tileSpeed: number): void {
+    const nextNode = this.player.path[0];
+    if (!nextNode) {
+      this.player.moving = false;
+      return;
+    }
+
+    const dx = nextNode.col - this.player.x;
+    const dy = nextNode.row - this.player.y;
+    const dist = Math.hypot(dx, dy);
+
+    if (Math.abs(dx) > Math.abs(dy)) {
+      this.player.facing = dx < 0 ? "left" : "right";
+    } else if (Math.abs(dy) > 0.001) {
+      this.player.facing = dy < 0 ? "up" : "down";
+    }
+
+    const step = tileSpeed * dt;
+    if (dist <= step) {
+      this.player.x = nextNode.col;
+      this.player.y = nextNode.row;
+      this.player.path.shift();
+
+      if (this.player.path.length === 0) {
+        this.player.moving = false;
+        this.targetMarker = null;
+        if (this.player.pendingStation) {
+          const station = this.player.pendingStation;
+          this.player.pendingStation = null;
+          this.player.pendingCustomAction = null;
+          this.faceTowardsStation(station);
+          this.interactWithStation(station);
+        }
+      } else {
+        this.player.moving = true;
+      }
+    } else {
+      this.player.x += (dx / dist) * step;
+      this.player.y += (dy / dist) * step;
+      this.player.moving = true;
+    }
+  }
+
+  private canPlayerOccupy(
+    x: number,
+    y: number,
+    walkable: readonly (readonly boolean[])[],
+  ): boolean {
+    const r = MOVEMENT_BALANCE.playerCollisionRadiusTiles;
+    return (
+      isWalkableTile(walkable, Math.round(x - r), Math.round(y - r)) &&
+      isWalkableTile(walkable, Math.round(x + r), Math.round(y - r)) &&
+      isWalkableTile(walkable, Math.round(x - r), Math.round(y + r)) &&
+      isWalkableTile(walkable, Math.round(x + r), Math.round(y + r))
+    );
+  }
+
+  private updateKeyboardMovement(
+    dt: number,
+    tileSpeed: number,
+    moveDir: { x: number; y: number },
+  ): void {
+    if (moveDir.x === 0 && moveDir.y === 0) {
+      this.player.moving = false;
+      return;
+    }
+
+    // 4 arah hadap sprite: untuk diagonal gunakan sumbu dominan
+    if (Math.abs(moveDir.x) >= Math.abs(moveDir.y)) {
+      this.player.facing = moveDir.x < 0 ? "left" : "right";
+    } else {
+      this.player.facing = moveDir.y < 0 ? "up" : "down";
+    }
+
+    // moveDir sudah ternormalisasi (panjang = 1), sehingga diagonal tidak lebih cepat dari lurus
+    const stepX = moveDir.x * tileSpeed * dt;
+    const stepY = moveDir.y * tileSpeed * dt;
+
+    const playerWalkable = buildWalkableForActor(
+      this.walkable,
+      this.seats,
+      "player",
+    );
+
+    // Proses sumbu X dan Y terpisah agar karakter mulus menyusur dinding/konter tanpa macet
+    let moved = false;
+    if (
+      stepX !== 0 &&
+      this.canPlayerOccupy(this.player.x + stepX, this.player.y, playerWalkable)
+    ) {
+      this.player.x += stepX;
+      moved = true;
+    }
+    if (
+      stepY !== 0 &&
+      this.canPlayerOccupy(this.player.x, this.player.y + stepY, playerWalkable)
+    ) {
+      this.player.y += stepY;
+      moved = true;
+    }
+    this.player.moving = moved;
+  }
+
+  private faceTowardsStation(station: RoomStation): void {
+    const centerCol = station.col + (station.widthTiles - 1) / 2;
+    const centerRow = station.row + (station.heightTiles - 1) / 2;
+    const dx = centerCol - this.player.x;
+    const dy = centerRow - this.player.y;
+    if (Math.abs(dy) >= Math.abs(dx)) {
+      this.player.facing = dy < 0 ? "up" : "down";
+    } else {
+      this.player.facing = dx < 0 ? "left" : "right";
+    }
+  }
+
+  private findStationAt(col: number, row: number): RoomStation | null {
+    for (const st of this.layout.stations) {
+      if (
+        col >= st.col &&
+        col < st.col + st.widthTiles &&
+        row >= st.row &&
+        row < st.row + st.heightTiles
+      ) {
+        return st;
+      }
+    }
+
+    // Ergonomi layar sentuh: ketukan tepat pada plakat nama di atas stasiun (row - 1)
+    const highlighted = new Set(this.targetSaatIni());
+    for (const st of this.layout.stations) {
+      const onLabelBand =
+        row === st.row - 1 && col >= st.col && col < st.col + st.widthTiles;
+      if (
+        onLabelBand &&
+        (!isWalkableTile(this.walkable, col, row) || highlighted.has(st.id))
+      ) {
+        return st;
+      }
+    }
+
+    return null;
+  }
+
+  private isTutorialInteractionAllowed(stationId: string): boolean {
+    if (!this.tutorial) return true;
+    if (this.tutorial.izinkanInteraksi(stationId)) return true;
+    this.showToast(ambilTeks(this.locale).tutorial.toastIkutiPetunjuk);
+    return false;
+  }
+
+  private interactWithStation(station: RoomStation): void {
+    if (!this.isTutorialInteractionAllowed(station.id)) return;
+    playGameSfx("pickup", this.getSfxVolume());
+
+    // Telepon berdering: angkat (animasi), lalu dialog muncul setelah gagang di telinga
+    if (station.id === this.phoneStation?.id && this.phone.status !== "diam") {
+      if (this.phone.status === "berdering") {
+        this.answerPhone();
+        this.emitTutorialEvent("interaksi", station.id);
+        this.emitHudSnapshot();
+      }
+      return;
+    }
+    if (station.id === "pantry") {
+      this.pantryModalOpen = true;
+      // Beritahu role controller (mis. Ruang Packing me-reset PPE saat masuk Pantri)
+      this.roleController.onStationInteract(
+        station.id,
+        station.labelKey,
+        this.controllerCallbacks,
+      );
+      this.emitHudSnapshot();
+      return;
+    }
+
+    this.roleController.onStationInteract(
+      station.id,
+      station.labelKey,
+      this.controllerCallbacks,
+    );
+    this.emitTutorialEvent("interaksi", station.id);
+    this.checkAndHandleGameOver();
+    this.emitHudSnapshot();
+  }
+
+  private speakerDisplayName(id: ChibiCharacterId): string {
+    const g = ambilTeks(this.locale).gameplay;
+    return isStaffCharacter(id) ? g.namaStaf[id] : g.namaPasien[id];
+  }
+
+  private resolveTopActiveModal(): ActiveGameplayModal {
+    if (this.activeRandomEvent) {
+      return {
+        kind: "random_event",
+        event: this.activeRandomEvent,
+        speakerId: this.activeEventSpeaker,
+        speakerName: this.speakerDisplayName(this.activeEventSpeaker),
+        remainingSeconds: Math.ceil(this.eventDecisionRemainingSeconds),
+        totalSeconds: this.eventDecisionTotalSeconds,
+      };
+    }
+    if (this.pantryModalOpen) {
+      return {
+        kind: "pantry",
+        cooldownRemainingSeconds: Math.ceil(this.pantryCooldownSeconds),
+      };
+    }
+    return this.roleController.getActiveModal();
+  }
+
+  private emitHudSnapshot(): void {
+    const carried = this.roleController.getCarriedItemBadge();
+    this.onHudSnapshot({
+      clockMinutes: Math.floor(this.clockMinutes),
+      tenaga: Math.round(this.stats.tenaga),
+      stamina: Math.round(this.stats.stamina),
+      moral: Math.round(this.stats.moral),
+      uang: Math.round(this.stats.uang),
+      kacau: Math.round(this.stats.kacau),
+      served: this.servedCount,
+      mistakes: this.mistakeCount,
+      queuedCount: this.roleController.getQueuedCount(),
+      currentTaskText:
+        this.phone.status === "berdering" && this.phone.sumber !== "peran"
+          ? ambilTeks(this.locale).telepon.tugasAngkat
+          : this.roleController.getCurrentTaskText(),
+      activeOrderChip: this.roleController.getActiveOrderChip(),
+      carriedItemLabel: carried ? carried.label : null,
+      activeModal: this.resolveTopActiveModal(),
+      toastText: this.toastText,
+      paused: this.paused,
+      recap: this.recapData,
+      tutorial:
+        this.tutorial && !this.tutorialEnded
+          ? this.tutorial.buatTampilan(ambilTeks(this.locale))
+          : null,
+    });
+  }
+
+  private drawAtlas(
+    ctx: CanvasRenderingContext2D,
+    key: AtlasSpriteKey,
+    dx: number,
+    dy: number,
+    dw: number,
+    dh: number,
+  ): void {
+    const reg = OWNER_SPRITE_ATLAS[key];
+    const dict = ambilTeks(this.locale);
+    drawAtlasRegionOrPlaceholder(
+      ctx,
+      this.assets,
+      reg.assetId,
+      reg.sx,
+      reg.sy,
+      reg.sw,
+      reg.sh,
+      dx,
+      dy,
+      dw,
+      dh,
+      formatTeks(dict.stations.missingAssetPlaceholder, { id: key }),
+    );
+  }
+
+  private isPhaseOnSeat(phase?: PatientPhase): boolean {
+    return phase === "sitting" || phase === "seated" || phase === "standing";
+  }
+
+  private collectAllShadows(
+    visualNpcs: readonly QueuedVisualNpc[],
+  ): ShadowSpec[] {
+    const { tileSize, gridOffsetY } = CANVAS_BALANCE;
+    const { lightOffsetX, lightOffsetY, radii } = SHADOW_BALANCE;
+    const list: ShadowSpec[] = [];
+
+    const pushShadow = (
+      anchorX: number,
+      anchorY: number,
+      rx: number,
+      ry: number,
+      tag?: string,
+    ): void => {
+      list.push({
+        x: Math.round(anchorX + lightOffsetX),
+        y: Math.round(anchorY + lightOffsetY),
+        rx,
+        ry,
+        anchorX: Math.round(anchorX),
+        anchorY: Math.round(anchorY),
+        tag,
+      });
+    };
+
+    // 1. Stasiun kerja per-unit tile agar proporsional di dasar perabot
+    for (const st of this.layout.stations) {
+      const baseFootY =
+        gridOffsetY + (st.row + st.heightTiles) * tileSize - 4;
+      const unitRad =
+        st.kind === "trolley" ? radii.trolley : radii.propUnit;
+      for (let dc = 0; dc < st.widthTiles; dc += 1) {
+        const cx = (st.col + dc + 0.5) * tileSize;
+        pushShadow(cx, baseFootY, unitRad.rx, unitRad.ry, `st:${st.id}`);
+      }
+    }
+
+    // 2. Perabot statis (props)
+    for (const prop of this.layout.props) {
+      const px = prop.col * tileSize;
+      const py = gridOffsetY + prop.row * tileSize + (prop.offsetY ?? 0);
+      const pw = prop.widthTiles * tileSize;
+      const ph = prop.heightTiles * tileSize;
+      const rx = Math.max(8, Math.min(34, Math.round(pw * 0.34)));
+      const ry = radii.propUnit.ry;
+      pushShadow(px + pw / 2, py + ph - 4, rx, ry, `prop:${prop.id}`);
+    }
+
+    // 3. Kursi tunggu (dudukan & bangku) — bayangan kontak berada tepat di bawah kaki kursi
+    for (const seat of this.seats) {
+      const cx = (seat.tile.col + 0.5) * tileSize;
+      const footY = gridOffsetY + seat.tile.row * tileSize + 40;
+      const isBenchHalf =
+        seat.style === "hospitalBenchRed" || seat.style === "hospitalBenchBlue";
+      const rad = isBenchHalf ? radii.benchHalf : radii.chairSingle;
+      pushShadow(cx, footY, rad.rx, rad.ry, `seat:${seat.id}`);
+    }
+
+    // 4. Staf tetap & mobil drive-thru
+    for (const sv of this.layout.staffAndVehicles) {
+      const baseX = sv.col * tileSize;
+      const baseY = gridOffsetY + sv.row * tileSize;
+      if (sv.assetId === "npc-drive-thru-car") {
+        pushShadow(
+          baseX + 24,
+          baseY + 42,
+          radii.car.rx,
+          radii.car.ry,
+          `car:${sv.id}`,
+        );
+      } else {
+        pushShadow(
+          baseX + tileSize / 2,
+          baseY + tileSize - 5,
+          radii.humanChibi.rx,
+          radii.humanChibi.ry,
+          `staff:${sv.id}`,
+        );
+      }
+    }
+
+    // 5. Pasien latar (ketika duduk, bayangan berada di bawah kursi, tidak melayang di samping kursi)
+    for (const pt of this.ambientPatients) {
+      const rad = radii.humanChibi;
+      if (
+        (pt.seatPhase === "seated" ||
+          pt.seatPhase === "sitting" ||
+          pt.seatPhase === "standing") &&
+        pt.seatRow !== null
+      ) {
+        const seatX = (Math.round(pt.x) + 0.5) * tileSize;
+        const underChairY = gridOffsetY + pt.seatRow * tileSize + 40;
+        pushShadow(seatX, underChairY, rad.rx, rad.ry, `amb-sit:${pt.id}`);
+      } else {
+        const cx = pt.x * tileSize + tileSize / 2;
+        const footY = gridOffsetY + pt.y * tileSize + tileSize - 5;
+        pushShadow(cx, footY, rad.rx, rad.ry, `amb:${pt.id}`);
+      }
+    }
+
+    // 6. Pasien antrean peran (ketika duduk, bayangan tetap di bawah kursi)
+    for (const qNpc of visualNpcs) {
+      const rad = radii.humanChibi;
+      if (this.isPhaseOnSeat(qNpc.phase) && qNpc.seatRow !== undefined) {
+        const seatX = (Math.round(qNpc.x) + 0.5) * tileSize;
+        const underChairY = gridOffsetY + qNpc.seatRow * tileSize + 40;
+        pushShadow(seatX, underChairY, rad.rx, rad.ry, `q-sit:${qNpc.id}`);
+      } else {
+        const cx = qNpc.x * tileSize + tileSize / 2;
+        const footY = gridOffsetY + qNpc.y * tileSize + tileSize - 5;
+        pushShadow(cx, footY, rad.rx, rad.ry, `q:${qNpc.id}`);
+      }
+    }
+
+    // 6b. Pemandu tutorial (apoteker senior)
+    if (this.tutorial && !this.tutorialEnded) {
+      pushShadow(
+        this.tutorialGuide.col * tileSize + tileSize / 2,
+        gridOffsetY + this.tutorialGuide.row * tileSize + tileSize - 5,
+        radii.humanChibi.rx,
+        radii.humanChibi.ry,
+        "tutorial-guide",
+      );
+    }
+
+    // 7. Pemain (Doc Susi) — elips kontak konstan di titik kaki, tidak berubah selama siklus jalan
+    const playerCx = this.player.x * tileSize + tileSize / 2;
+    const playerFootY =
+      gridOffsetY + this.player.y * tileSize + tileSize - 5;
+    pushShadow(
+      playerCx,
+      playerFootY,
+      radii.humanChibi.rx,
+      radii.humanChibi.ry,
+      "player",
+    );
+
+    return list;
+  }
+
+  private render(): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+
+    this.syncCanvasResolution();
+    ctx.setTransform(
+      this.dpr,
+      0,
+      0,
+      this.dpr,
+      this.dpr * this.viewOffsetX,
+      this.dpr * this.viewOffsetY,
+    );
+    ctx.imageSmoothingEnabled = false;
+
+    ctx.fillStyle = "#D5C9B1";
+    ctx.fillRect(
+      -this.viewOffsetX,
+      -this.viewOffsetY,
+      this.viewLogicalW,
+      this.viewLogicalH,
+    );
+
+    const visualNpcs = this.roleController.getVisualNpcs();
+    const { tileSize, gridCols, gridRows, gridOffsetY } = CANVAS_BALANCE;
+
+    // 1. Lantai dalam ruangan terlebih dahulu
+    this.renderRoomInteriorFloors(ctx);
+
+    // 2. Lintasan tunggal bayangan offscreen (setelah lantai, sebelum dinding/perabot/aktor)
+    const shadows = this.collectAllShadows(visualNpcs);
+    const floorClip: FloorClipBounds = {
+      x: tileSize,
+      y: gridOffsetY + 2 * tileSize,
+      width: (gridCols - 2) * tileSize,
+      height: (gridRows - 3) * tileSize,
+    };
+    renderShadows(
+      ctx,
+      this.shadowLayerCanvas,
+      shadows,
+      floorClip,
+      SHADOW_BALANCE.globalAlpha,
+    );
+
+    // 3. Dinding utara, bingkai ruangan luar, dan pintu masuk
+    this.renderRoomWallsAndBorders(ctx);
+
+    // 4. Sorotan lantai stasiun & jejak langkah
+    this.renderHighlightedStations(ctx);
+    this.renderTutorialMarker(ctx);
+    this.renderPathPreview(ctx);
+
+    // 5. Urutan-Y seluruh perabot, kursi terpisah (dudukan vs sandaran), NPC, dan pemain
+    interface RenderDrawable {
+      sortY: number;
+      draw: () => void;
+    }
+    const drawables: RenderDrawable[] = [];
+
+    for (const st of this.layout.stations) {
+      drawables.push({
+        sortY: (st.row + st.heightTiles) * tileSize,
+        draw: () => this.renderStation(ctx, st),
+      });
+    }
+
+    for (const prop of this.layout.props) {
+      drawables.push({
+        sortY: (prop.row + prop.heightTiles) * tileSize,
+        draw: () => this.renderProp(ctx, prop),
+      });
+    }
+
+    // Pecah setiap kursi tunggu menjadi 2 drawable: `dudukan` (selalu di bawah aktor duduk)
+    // dan `sandaran` (untuk `facing: "up"`, urutan-Y = tepi bawah kursi sehingga menutup punggung
+    // pasien duduk namun tetap berada di bawah NPC yang berjalan di selatannya!)
+    for (const seat of this.seats) {
+      drawables.push({
+        sortY: (seat.tile.row + 0.15) * tileSize,
+        draw: () => this.renderSeatDudukan(ctx, seat),
+      });
+
+      const sandaranSortOffset =
+        seat.facing === "up"
+          ? 0.96
+          : seat.facing === "down"
+            ? 0.08
+            : 0.12;
+      drawables.push({
+        sortY: (seat.tile.row + sandaranSortOffset) * tileSize,
+        draw: () => this.renderSeatSandaran(ctx, seat),
+      });
+    }
+
+    for (const sv of this.layout.staffAndVehicles) {
+      drawables.push({
+        sortY: (sv.row + 0.85) * tileSize,
+        draw: () => this.renderStaffOrVehicle(ctx, sv),
+      });
+    }
+
+    for (const pt of this.ambientPatients) {
+      const onSeat =
+        (pt.seatPhase === "sitting" ||
+          pt.seatPhase === "seated" ||
+          pt.seatPhase === "standing") &&
+        pt.seatRow !== null;
+      const sortY = onSeat
+        ? (pt.seatRow! + 0.55) * tileSize
+        : (pt.y + 0.88) * tileSize;
+      drawables.push({
+        sortY,
+        draw: () => this.renderAmbientPatient(ctx, pt),
+      });
+    }
+
+    for (const qNpc of visualNpcs) {
+      const onSeat =
+        this.isPhaseOnSeat(qNpc.phase) && qNpc.seatRow !== undefined;
+      const sortY = onSeat
+        ? (qNpc.seatRow! + 0.55) * tileSize
+        : (qNpc.y + 0.89) * tileSize;
+      drawables.push({
+        sortY,
+        draw: () => this.renderRoleQueueNpc(ctx, qNpc),
+      });
+    }
+
+    drawables.push({
+      sortY: (this.player.y + 0.9) * tileSize,
+      draw: () => this.renderPlayer(ctx),
+    });
+
+    if (this.tutorial && !this.tutorialEnded) {
+      const guide = this.tutorialGuide;
+      drawables.push({
+        sortY: (guide.row + 0.85) * tileSize,
+        draw: () => this.renderStaffOrVehicle(ctx, guide),
+      });
+    }
+
+    drawables.sort((a, b) => a.sortY - b.sortY);
+    for (const item of drawables) {
+      item.draw();
+    }
+
+    const dict = ambilTeks(this.locale);
+    const visualHintsOn = this.getVisualHintsEnabled();
+    const allowObjPulse = this.allowStationObjectivePulse();
+    const objectives = this.targetSaatIni();
+
+    this.renderPhoneRingWaves(ctx);
+    this.renderTutorialGuideBubble(ctx);
+    this.renderStationLabels(ctx);
+
+    // 6. Kilau bintang halus tingkat 1 pada objek interaktif & petunjuk tombol `[E]` saat pemain di dekatnya
+    this.hintSystem.renderSparkles(ctx, this.assets, visualHintsOn);
+    if (
+      !this.paused &&
+      !this.shiftEnded &&
+      !this.isExternalOverlayOpen() &&
+      this.resolveTopActiveModal().kind === "none"
+    ) {
+      this.hintSystem.renderNearbyKeyPrompt(
+        ctx,
+        this.nearbyInteractable,
+        dict.hud.interactKeyBadge,
+        this.worldAnimSeconds,
+        this.resolveKeyPromptAnchor(),
+      );
+    }
+
+    // 7. Overlay diagnostik `?debug=1` (anchor kaki, elips bayangan, status kursi, batas objek interaktif, & targetSaatIni)
+    if (this.debugMode) {
+      renderShadowAndSeatDebug(ctx, shadows, this.seats);
+      this.hintSystem.renderDebugOverlay(
+        ctx,
+        visualHintsOn,
+        allowObjPulse,
+        objectives,
+      );
+    }
+  }
+
+  private drawSplitAtlasChair(
+    ctx: CanvasRenderingContext2D,
+    key: AtlasSpriteKey,
+    dx: number,
+    dy: number,
+    dw: number,
+    dh: number,
+    topRatio: number,
+    part: "top" | "bottom",
+  ): void {
+    const reg = OWNER_SPRITE_ATLAS[key];
+    const dict = ambilTeks(this.locale);
+    const topSrcH = Math.max(1, Math.round(reg.sh * topRatio));
+    const topDstH = Math.max(1, Math.round(dh * (topSrcH / reg.sh)));
+
+    if (part === "top") {
+      drawAtlasRegionOrPlaceholder(
+        ctx,
+        this.assets,
+        reg.assetId,
+        reg.sx,
+        reg.sy,
+        reg.sw,
+        topSrcH,
+        Math.round(dx),
+        Math.round(dy),
+        Math.round(dw),
+        topDstH,
+        formatTeks(dict.stations.missingAssetPlaceholder, { id: key }),
+      );
+    } else {
+      drawAtlasRegionOrPlaceholder(
+        ctx,
+        this.assets,
+        reg.assetId,
+        reg.sx,
+        reg.sy + topSrcH,
+        reg.sw,
+        Math.max(1, reg.sh - topSrcH),
+        Math.round(dx),
+        Math.round(dy + topDstH),
+        Math.round(dw),
+        Math.max(1, Math.round(dh) - topDstH),
+        formatTeks(dict.stations.missingAssetPlaceholder, { id: key }),
+      );
+    }
+  }
+
+  private resolveSingleChairAtlasKey(seat: WaitingSeat): AtlasSpriteKey {
+    if (seat.facing === "up") {
+      if (seat.style === "woodGrey") return "chairWoodGreyUp";
+      if (seat.style === "clinicTeal" || seat.style === "armchairBlue") {
+        return "chairClinicTealUp";
+      }
+      if (seat.style === "armchairBrown") return "chairWoodWalnutUp";
+      return "chairWoodOakUp";
+    }
+    if (seat.facing === "down") {
+      if (seat.style === "armchairBlue") return "armchairBlueFront";
+      if (seat.style === "armchairBrown") return "armchairBrownFront";
+      if (seat.style === "clinicTeal") return "chairClinicTealDown";
+      if (seat.style === "woodGrey") return "chairWoodBluePad";
+      return "chairModernOak";
+    }
+    if (seat.facing === "left") {
+      if (seat.style === "armchairBlue") return "armchairBlueLeft";
+      if (seat.style === "armchairBrown") return "armchairBrownLeft";
+      return "chairWoodLeft";
+    }
+    if (seat.style === "armchairBlue") return "armchairBlueRight";
+    if (seat.style === "armchairBrown") return "armchairBrownRight";
+    return "chairWoodRight";
+  }
+
+  private renderSeatDudukan(
+    ctx: CanvasRenderingContext2D,
+    seat: WaitingSeat,
+  ): void {
+    const { tileSize, gridOffsetY } = CANVAS_BALANCE;
+    const dict = ambilTeks(this.locale);
+    const tx = seat.tile.col * tileSize;
+    const ty = gridOffsetY + seat.tile.row * tileSize;
+
+    // Bangku tunggu rumah sakit 2-dudukan (Merah / Biru)
+    if (
+      seat.style === "hospitalBenchRed" ||
+      seat.style === "hospitalBenchBlue"
+    ) {
+      if (seat.facing === "up") {
+        const colOffset = seat.style === "hospitalBenchBlue" ? 64 : 0;
+        const halfOffset = seat.benchPart === "rightHalf" ? 32 : 0;
+        const sw = seat.benchPart === "single" ? 64 : 32;
+        drawAtlasRegionOrPlaceholder(
+          ctx,
+          this.assets,
+          "item-benches-up",
+          colOffset + halfOffset,
+          0, // Row 0 = Dudukan + kaki depan
+          sw,
+          32,
+          tx,
+          ty + 4,
+          tileSize,
+          40,
+          formatTeks(dict.stations.missingAssetPlaceholder, {
+            id: "bench-up-seat",
+          }),
+        );
+        return;
+      }
+
+      // Bangku menghadap bawah (asli tiles-hospital)
+      const reg =
+        OWNER_SPRITE_ATLAS[
+          seat.style === "hospitalBenchBlue"
+            ? "benchHospitalBlue"
+            : "benchHospitalRed"
+        ];
+      const halfW = Math.floor(reg.sw / 2);
+      const sx =
+        reg.sx + (seat.benchPart === "rightHalf" ? halfW : 0);
+      const sw = seat.benchPart === "single" ? reg.sw : halfW;
+      const topH = 10;
+      drawAtlasRegionOrPlaceholder(
+        ctx,
+        this.assets,
+        reg.assetId,
+        sx,
+        reg.sy + topH,
+        sw,
+        reg.sh - topH,
+        tx,
+        ty + 22,
+        tileSize,
+        22,
+        formatTeks(dict.stations.missingAssetPlaceholder, {
+          id: "bench-down-seat",
+        }),
+      );
+      return;
+    }
+
+    const key = this.resolveSingleChairAtlasKey(seat);
+    const dx = tx + 4;
+    const dy = seat.facing === "left" || seat.facing === "right" ? ty - 6 : ty + 2;
+    const dw = 40;
+    const dh = seat.facing === "left" || seat.facing === "right" ? 50 : 44;
+
+    if (seat.facing === "up") {
+      // Menghadap atas: dudukan berada di belahan utara (top)
+      this.drawSplitAtlasChair(ctx, key, dx, dy, dw, dh, 0.43, "top");
+    } else {
+      // Menghadap bawah/kiri/kanan: dudukan & kaki berada di belahan bawah (bottom)
+      this.drawSplitAtlasChair(ctx, key, dx, dy, dw, dh, 0.45, "bottom");
+    }
+  }
+
+  private renderSeatSandaran(
+    ctx: CanvasRenderingContext2D,
+    seat: WaitingSeat,
+  ): void {
+    const { tileSize, gridOffsetY } = CANVAS_BALANCE;
+    const dict = ambilTeks(this.locale);
+    const tx = seat.tile.col * tileSize;
+    const ty = gridOffsetY + seat.tile.row * tileSize;
+
+    if (
+      seat.style === "hospitalBenchRed" ||
+      seat.style === "hospitalBenchBlue"
+    ) {
+      if (seat.facing === "up") {
+        const colOffset = seat.style === "hospitalBenchBlue" ? 64 : 0;
+        const halfOffset = seat.benchPart === "rightHalf" ? 32 : 0;
+        const sw = seat.benchPart === "single" ? 64 : 32;
+        drawAtlasRegionOrPlaceholder(
+          ctx,
+          this.assets,
+          "item-benches-up",
+          colOffset + halfOffset,
+          32, // Row 1 = Sandaran selatan (menutup punggung bawah pasien duduk!)
+          sw,
+          32,
+          tx,
+          ty + 12,
+          tileSize,
+          38,
+          formatTeks(dict.stations.missingAssetPlaceholder, {
+            id: "bench-up-back",
+          }),
+        );
+        return;
+      }
+
+      const reg =
+        OWNER_SPRITE_ATLAS[
+          seat.style === "hospitalBenchBlue"
+            ? "benchHospitalBlue"
+            : "benchHospitalRed"
+        ];
+      const halfW = Math.floor(reg.sw / 2);
+      const sx =
+        reg.sx + (seat.benchPart === "rightHalf" ? halfW : 0);
+      const sw = seat.benchPart === "single" ? reg.sw : halfW;
+      const topH = 10;
+      drawAtlasRegionOrPlaceholder(
+        ctx,
+        this.assets,
+        reg.assetId,
+        sx,
+        reg.sy,
+        sw,
+        topH,
+        tx,
+        ty + 6,
+        tileSize,
+        16,
+        formatTeks(dict.stations.missingAssetPlaceholder, {
+          id: "bench-down-back",
+        }),
+      );
+      return;
+    }
+
+    const key = this.resolveSingleChairAtlasKey(seat);
+    const dx = tx + 4;
+    const dy = seat.facing === "left" || seat.facing === "right" ? ty - 6 : ty + 2;
+    const dw = 40;
+    const dh = seat.facing === "left" || seat.facing === "right" ? 50 : 44;
+
+    if (seat.facing === "up") {
+      // Menghadap atas: sandaran kayu/klinis berada di sisi selatan (bottom)
+      this.drawSplitAtlasChair(ctx, key, dx, dy, dw, dh, 0.43, "bottom");
+    } else {
+      // Menghadap bawah/kiri/kanan: sandaran berada di belahan atas (top)
+      this.drawSplitAtlasChair(ctx, key, dx, dy, dw, dh, 0.45, "top");
+    }
+  }
+
+  private renderHighlightedStations(ctx: CanvasRenderingContext2D): void {
+    if (!this.getVisualHintsEnabled() || !this.allowStationObjectivePulse()) {
+      return;
+    }
+    const highlighted = this.targetSaatIni();
+    if (highlighted.length === 0) return;
+
+    const { tileSize, gridOffsetY } = CANVAS_BALANCE;
+    const alpha =
+      0.35 +
+      0.22 * (0.5 + 0.5 * Math.sin(2 * Math.PI * 1.4 * this.worldAnimSeconds));
+
+    ctx.save();
+    for (const stId of highlighted) {
+      const st = this.layout.stations.find((s) => s.id === stId);
+      if (!st) continue;
+
+      const ax = st.interactTile.col * tileSize;
+      const ay = gridOffsetY + st.interactTile.row * tileSize;
+      ctx.strokeStyle = `rgba(228, 176, 62, ${alpha.toFixed(2)})`;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(ax + 7, ay + 7, tileSize - 14, tileSize - 14);
+    }
+    ctx.restore();
+  }
+
+  private resolveTileFloorTheme(col: number, row: number): FloorTheme {
+    for (const zone of this.layout.zones) {
+      if (
+        col >= zone.col &&
+        col < zone.col + zone.widthTiles &&
+        row >= zone.row &&
+        row < zone.row + zone.heightTiles
+      ) {
+        return zone.theme;
+      }
+    }
+    return this.layout.defaultFloor;
+  }
+
+  private renderRoomInteriorFloors(ctx: CanvasRenderingContext2D): void {
+    const { tileSize, gridCols, gridRows, gridOffsetY } = CANVAS_BALANCE;
+    const padCols = Math.ceil(this.viewOffsetX / tileSize) + 2;
+    const padRows = Math.ceil((this.viewOffsetY + gridOffsetY) / tileSize) + 2;
+
+    for (let r = 2; r <= gridRows - 1 + padRows; r += 1) {
+      const sampleRow = Math.max(2, Math.min(gridRows - 2, r));
+      for (let c = -padCols; c <= gridCols - 1 + padCols; c += 1) {
+        const sampleCol = Math.max(1, Math.min(gridCols - 2, c));
+        const x = c * tileSize;
+        const y = gridOffsetY + r * tileSize;
+
+        const theme = this.resolveTileFloorTheme(sampleCol, sampleRow);
+        if (theme === "asphalt") {
+          ctx.fillStyle = (c + r) % 2 === 0 ? "#2D3648" : "#283040";
+          ctx.fillRect(x, y, tileSize, tileSize);
+          if (r === 8 && c >= 1 && c < gridCols - 1 && c % 2 === 0) {
+            ctx.fillStyle = "#F59E0B";
+            ctx.fillRect(x + 8, y + tileSize - 6, 28, 4);
+          }
+          continue;
+        }
+
+        const floorKey: AtlasSpriteKey =
+          theme === "wood"
+            ? "floorParquetWood"
+            : theme === "cream"
+              ? "floorCreamTile"
+              : theme === "sterile"
+                ? "floorSterileGrey"
+                : "floorAquaTile";
+
+        this.drawAtlas(ctx, floorKey, x, y, tileSize, tileSize);
+      }
+    }
+  }
+
+  private renderRoomWallsAndBorders(ctx: CanvasRenderingContext2D): void {
+    const { tileSize, gridCols, gridRows, gridOffsetY } = CANVAS_BALANCE;
+    const padCols = Math.ceil(this.viewOffsetX / tileSize) + 2;
+    const dict = ambilTeks(this.locale);
+
+    const drawWallUpperExtension = (key: AtlasSpriteKey, dx: number): void => {
+      const reg = OWNER_SPRITE_ATLAS[key];
+      const srcOffY = key === "wallRoomWood" ? 16 : 4;
+      const srcH = 20;
+      const stepH = 30;
+      for (
+        let ey = gridOffsetY + 18 - stepH;
+        ey > -this.viewOffsetY - stepH;
+        ey -= stepH
+      ) {
+        drawAtlasRegionOrPlaceholder(
+          ctx,
+          this.assets,
+          reg.assetId,
+          reg.sx,
+          reg.sy + srcOffY,
+          reg.sw,
+          srcH,
+          Math.round(dx),
+          Math.round(ey),
+          tileSize,
+          stepH,
+          formatTeks(dict.stations.missingAssetPlaceholder, { id: key }),
+        );
+      }
+    };
+
+    const mainWallExtKey: AtlasSpriteKey =
+      this.layout.wallStyle === "hospitalMint"
+        ? "wallHospitalMint"
+        : this.layout.wallStyle === "roomAqua"
+          ? "wallRoomAqua"
+          : "wallRoomSlate";
+
+    for (let c = -padCols; c <= gridCols - 1 + padCols; c += 1) {
+      const x = c * tileSize;
+      const y = gridOffsetY;
+      const isWoodWall = c <= 3;
+
+      if (isWoodWall) {
+        drawWallUpperExtension("wallRoomWood", x);
+        this.drawAtlas(ctx, "wallRoomWood", x, y, tileSize, tileSize * 2);
+      } else {
+        drawWallUpperExtension(mainWallExtKey, x);
+        if (this.layout.wallStyle === "hospitalMint") {
+          const key: AtlasSpriteKey =
+            c === 5 || c === 13 ? "wallHospitalWindowMint" : "wallHospitalMint";
+          this.drawAtlas(ctx, key, x, y, tileSize, tileSize * 2);
+        } else if (this.layout.wallStyle === "roomAqua") {
+          this.drawAtlas(ctx, "wallRoomAqua", x, y, tileSize, tileSize * 2);
+        } else {
+          this.drawAtlas(ctx, "wallRoomSlate", x, y, tileSize, tileSize * 2);
+        }
+      }
+    }
+
+    this.drawAtlas(
+      ctx,
+      "doorBrownWood",
+      2 * tileSize + 2,
+      gridOffsetY + 46,
+      44,
+      50,
+    );
+    this.drawAtlas(
+      ctx,
+      "signRedCross",
+      9 * tileSize + 6,
+      gridOffsetY + 14,
+      36,
+      36,
+    );
+    this.drawAtlas(
+      ctx,
+      "signHospitalH",
+      10 * tileSize + 6,
+      gridOffsetY + 14,
+      36,
+      36,
+    );
+    this.drawAtlas(
+      ctx,
+      "doorElevator",
+      18 * tileSize - 2,
+      gridOffsetY + 46,
+      44,
+      50,
+    );
+
+    // Lis lantai kayu tipis sebagai penanda area langkah dalam ruangan (tanpa pintu melayang di selatan)
+    ctx.save();
+    ctx.strokeStyle = "rgba(122, 78, 50, 0.35)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(
+      tileSize + 1,
+      gridOffsetY + 2 * tileSize + 1,
+      (gridCols - 2) * tileSize - 2,
+      (gridRows - 3) * tileSize - 2,
+    );
+    ctx.restore();
+  }
+
+  private renderPathPreview(ctx: CanvasRenderingContext2D): void {
+    const { tileSize, gridOffsetY } = CANVAS_BALANCE;
+
+    if (this.player.path.length > 0) {
+      for (const node of this.player.path) {
+        const cx = node.col * tileSize + tileSize / 2;
+        const cy = gridOffsetY + node.row * tileSize + tileSize / 2;
+        ctx.fillStyle = "rgba(253, 224, 71, 0.6)";
+        ctx.fillRect(Math.round(cx - 4), Math.round(cy - 4), 8, 8);
+      }
+    }
+
+    if (this.targetMarker) {
+      const tx = this.targetMarker.col * tileSize;
+      const ty = gridOffsetY + this.targetMarker.row * tileSize;
+      const inset = 4 + Math.round(Math.sin(this.targetMarker.pulse) * 2);
+      ctx.strokeStyle = "#FDE047";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(
+        tx + inset,
+        ty + inset,
+        tileSize - inset * 2,
+        tileSize - inset * 2,
+      );
+    }
+  }
+
+  private renderProp(
+    ctx: CanvasRenderingContext2D,
+    prop: RoomPropPlacement,
+  ): void {
+    const { tileSize, gridOffsetY } = CANVAS_BALANCE;
+    const x = prop.col * tileSize;
+    const y = gridOffsetY + prop.row * tileSize + (prop.offsetY ?? 0);
+    const w = prop.widthTiles * tileSize;
+    const h = prop.heightTiles * tileSize;
+
+    this.drawAtlas(ctx, prop.sprite, x, y, w, h);
+  }
+
+  private renderStation(
+    ctx: CanvasRenderingContext2D,
+    st: RoomStation,
+  ): void {
+    const { tileSize, gridOffsetY } = CANVAS_BALANCE;
+    const ix = st.interactTile.col * tileSize;
+    const iy = gridOffsetY + st.interactTile.row * tileSize;
+    ctx.fillStyle = "rgba(91, 179, 147, 0.20)";
+    ctx.fillRect(ix + 8, iy + 8, tileSize - 16, tileSize - 16);
+
+    this.renderStationSpriteOnly(ctx, st);
+
+    // Gambar overlay siluet bertepi piksel (Tingkat 2: kedip stasiun tujuan atau terang saat hover mouse)
+    this.hintSystem.renderEntityHighlightOverlay(
+      ctx,
+      st.id,
+      this.worldAnimSeconds,
+      this.getVisualHintsEnabled(),
+      this.allowStationObjectivePulse(),
+      this.targetSaatIni(),
+      this.hoveredEntityId,
+    );
+  }
+
+  private renderStationSpriteOnly(
+    ctx: CanvasRenderingContext2D,
+    st: RoomStation,
+  ): void {
+    const { tileSize, gridOffsetY } = CANVAS_BALANCE;
+    const dict = ambilTeks(this.locale);
+    const x = st.col * tileSize;
+    const y = gridOffsetY + st.row * tileSize;
+    const w = st.widthTiles * tileSize;
+    const h = st.heightTiles * tileSize;
+
+    if (st.kind === "counter" || st.kind === "window") {
+      const counterKey: AtlasSpriteKey =
+        st.id === "counter2" ? "counterWood" : "counterWhiteBlue";
+      this.drawAtlas(ctx, counterKey, x, y + 4, w, h - 2);
+      this.drawAtlas(ctx, "monitorDesktop", x + 16, y - 10, 32, 26);
+      if (w >= 140) {
+        this.drawAtlas(ctx, "phoneHospital", x + w - 44, y - 6, 26, 26);
+      }
+      return;
+    }
+
+    if (st.kind === "shelf") {
+      const halfW = Math.floor(w * 0.58);
+      this.drawAtlas(ctx, "shelfPharmacyWhite", x, y - 22, halfW, h + 22);
+      this.drawAtlas(
+        ctx,
+        "apothecaryDrawers",
+        x + halfW + 2,
+        y - 18,
+        w - halfW - 2,
+        h + 18,
+      );
+      return;
+    }
+
+    if (st.kind === "fridge") {
+      this.drawAtlas(ctx, "cabinetMedicineGlass", x + 2, y - 28, 46, 76);
+      this.drawAtlas(ctx, "fridgeHospitalTall", x + 50, y - 28, 46, 76);
+      if (w > 100) {
+        this.drawAtlas(ctx, "drawerMedicalGrey", x + 98, y - 18, 42, 66);
+      }
+      return;
+    }
+
+    if (st.kind === "pantry") {
+      this.drawAtlas(ctx, "tablePantryWood", x, y, w, h);
+      this.drawAtlas(ctx, "pantryCoffee", x + 14, y - 10, 32, 32);
+      this.drawAtlas(ctx, "pantrySnack", x + 56, y - 10, 32, 32);
+      if (w >= 130) {
+        this.drawAtlas(ctx, "crateWood", x + w - 38, y + 6, 34, 34);
+      }
+      return;
+    }
+
+    if (st.kind === "desk" || st.kind === "phone") {
+      const deskKey: AtlasSpriteKey =
+        st.kind === "phone" ? "deskWoodWarm" : "deskBlueClinical";
+      this.drawAtlas(ctx, deskKey, x, y + 4, w, h - 4);
+      if (st.kind === "phone") {
+        // Getar kecil ±1–2 px saat berdering (dibulatkan ke piksel logis)
+        this.drawAtlas(
+          ctx,
+          "phoneHospital",
+          Math.round(x + w / 2 - 14 + this.phoneShakeDx()),
+          Math.round(y - 8 + this.phoneShakeDy()),
+          28,
+          28,
+        );
+      } else {
+        this.drawAtlas(ctx, "monitorDesktop", x + 12, y - 10, 34, 26);
+        drawSpriteFrameOrPlaceholder(
+          ctx,
+          this.assets,
+          "item-rx-slip",
+          0,
+          0,
+          x + w - 42,
+          y + 2,
+          28,
+          28,
+          formatTeks(dict.stations.missingAssetPlaceholder, { id: "rx" }),
+        );
+      }
+      return;
+    }
+
+    if (st.kind === "trolley") {
+      const count = Math.max(1, Math.floor(w / 52));
+      for (let i = 0; i < count; i += 1) {
+        this.drawAtlas(
+          ctx,
+          "cartMedicineBlue",
+          x + 6 + i * 50,
+          y - 18,
+          42,
+          66,
+        );
+      }
+      return;
+    }
+
+    if (st.kind === "sink") {
+      this.drawAtlas(ctx, "deskBlueClinical", x, y + 8, w, h - 8);
+      this.drawAtlas(ctx, "sinkHospital", x + 10, y - 8, 36, 36);
+      for (let i = 0; i < 3; i += 1) {
+        drawSpriteFrameOrPlaceholder(
+          ctx,
+          this.assets,
+          "item-ppe-kit",
+          i,
+          0,
+          x + 56 + i * 38,
+          y + 2,
+          30,
+          30,
+          formatTeks(dict.stations.missingAssetPlaceholder, { id: "ppe" }),
+        );
+      }
+      return;
+    }
+
+    if (st.kind === "dock" || st.kind === "pallets") {
+      this.drawAtlas(ctx, "tablePantryWood", x, y + 6, w, h - 6);
+      const count = Math.max(1, Math.floor(w / 46));
+      for (let i = 0; i < count; i += 1) {
+        this.drawAtlas(ctx, "crateWood", x + 6 + i * 44, y - 8, 36, 36);
+      }
+      return;
+    }
+
+    if (st.kind === "waiting") {
+      this.drawAtlas(ctx, "benchHospitalRed", x, y + 6, w / 2 - 4, h - 8);
+      this.drawAtlas(
+        ctx,
+        "benchHospitalBlue",
+        x + w / 2 + 4,
+        y + 6,
+        w / 2 - 4,
+        h - 8,
+      );
+    }
+  }
+
+  private resolveSeatedSheetCol(
+    pose: SeatedActionKind,
+    animTime: number,
+  ): number {
+    if (pose === "half_sit") return 0;
+    if (pose === "turn_left") return 3;
+    if (pose === "turn_right") return 4;
+    if (pose === "phone") return 5 + (Math.floor(animTime * 3.5) % 2);
+    if (pose === "fidget") return 7 + (Math.floor(animTime * 6.0) % 2);
+    return 1 + (Math.floor(animTime * 2.2) % 2);
+  }
+
+  private drawPatientCharacterSprite(
+    ctx: CanvasRenderingContext2D,
+    patientId: ChibiCharacterId,
+    xTile: number,
+    yTile: number,
+    facing: FacingDirection,
+    moving: boolean,
+    animTime: number,
+    idlePose: "idle" | "phone" | "sit3",
+    seatedPose?: SeatedActionKind,
+  ): { topY: number; centerX: number } {
+    const { tileSize, gridOffsetY, npcAnimFps, playerWalkAnimFps } =
+      CANVAS_BALANCE;
+    const dict = ambilTeks(this.locale);
+    const px = xTile * tileSize;
+    const py = gridOffsetY + yTile * tileSize;
+    const centerX = px + tileSize / 2;
+
+    // Seluruh pasien memakai sprite chibi milik pemilik (8 frame 176px + sheet duduk 9×4)
+    const renderSize = 66;
+    const drawX = Math.round(px + (tileSize - renderSize) / 2);
+
+    if (seatedPose !== undefined) {
+      const sitRow =
+        facing === "up"
+          ? 0
+          : facing === "down"
+            ? 1
+            : facing === "left"
+              ? 2
+              : 3;
+      const sitCol = this.resolveSeatedSheetCol(seatedPose, animTime);
+      const drawY = Math.round(py + tileSize - renderSize - 1);
+
+      drawSpriteFrameOrPlaceholder(
+        ctx,
+        this.assets,
+        `patient-${patientId}-sit`,
+        sitCol,
+        sitRow,
+        drawX,
+        drawY,
+        renderSize,
+        renderSize,
+        formatTeks(dict.stations.missingAssetPlaceholder, {
+          id: `${patientId}-sit`,
+        }),
+      );
+      return { topY: drawY + 4, centerX };
+    }
+
+    const assetId = getChibiPatientAssetId(patientId, facing, moving);
+    const fps = moving ? playerWalkAnimFps * 0.85 : npcAnimFps;
+    // Diam menghadap atas/samping (mis. ke arah apoteker) = frame berdiri statis
+    const frameIndex =
+      !moving && facing !== "down" ? 0 : Math.floor(animTime * fps) % 8;
+    const idleBob = moving ? 0 : Math.round(Math.sin(animTime * 4.5) * 1);
+    const drawY = Math.round(py + tileSize - renderSize + 3 + idleBob);
+
+    drawSpriteFrameOrPlaceholder(
+      ctx,
+      this.assets,
+      assetId,
+      frameIndex,
+      0,
+      drawX,
+      drawY,
+      renderSize,
+      renderSize,
+      formatTeks(dict.stations.missingAssetPlaceholder, {
+        id: patientId,
+      }),
+    );
+    return { topY: drawY + 2, centerX };
+  }
+
+  private renderAmbientPatient(
+    ctx: CanvasRenderingContext2D,
+    pt: MutableAmbientPatient,
+  ): void {
+    const onSeat =
+      pt.seatPhase === "sitting" ||
+      pt.seatPhase === "seated" ||
+      pt.seatPhase === "standing";
+    this.drawPatientCharacterSprite(
+      ctx,
+      pt.patientId,
+      pt.x,
+      pt.y,
+      pt.facing,
+      pt.moving,
+      pt.animTime,
+      pt.idlePose,
+      onSeat ? pt.seatedPose : undefined,
+    );
+  }
+
+  private renderRoleQueueNpc(
+    ctx: CanvasRenderingContext2D,
+    qNpc: QueuedVisualNpc,
+  ): void {
+    const { topY, centerX } = this.drawPatientCharacterSprite(
+      ctx,
+      qNpc.patientId,
+      qNpc.x,
+      qNpc.y,
+      qNpc.facing,
+      qNpc.moving,
+      qNpc.animTime,
+      "idle",
+      qNpc.seatedPose,
+    );
+
+    // Bar kesabaran pasien di atas kepala
+    if (qNpc.patienceRatio >= 0) {
+      const ratio = Math.max(0, Math.min(1, qNpc.patienceRatio));
+      const barW = 30;
+      const barH = 5;
+      const bx = Math.round(centerX - barW / 2);
+      const by = Math.round(topY - 8);
+
+      ctx.fillStyle = "#121526";
+      ctx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
+      ctx.fillStyle =
+        ratio > 0.5 ? "#5BB393" : ratio > 0.25 ? "#E4B03E" : "#C83E37";
+      ctx.fillRect(bx, by, Math.round(barW * ratio), barH);
+    }
+
+    // Badge aksi mengambang (mis. Rx-101 / DISPENS!)
+    if (qNpc.overheadBadge) {
+      const bounce = Math.round(Math.sin(this.worldAnimSeconds * 6) * 2);
+      const pixelFont =
+        getComputedStyle(document.body).fontFamily || "monospace";
+      ctx.save();
+      ctx.font = `bold 10px ${pixelFont}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      const tw = Math.ceil(ctx.measureText(qNpc.overheadBadge).width + 10);
+      const bx = Math.round(centerX - tw / 2);
+      const by = Math.round(topY - 24 + bounce);
+
+      ctx.fillStyle = "#121526";
+      ctx.fillRect(bx, by, tw, 14);
+      ctx.strokeStyle = qNpc.overheadColorHex;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(bx + 1, by + 1, tw - 2, 12);
+      ctx.fillStyle = "#F2F4F7";
+      ctx.fillText(qNpc.overheadBadge, centerX, by + 7);
+      ctx.restore();
+    }
+  }
+
+  private renderStaffOrVehicle(
+    ctx: CanvasRenderingContext2D,
+    sv: StaffOrVehiclePlacement,
+  ): void {
+    const { tileSize, gridOffsetY } = CANVAS_BALANCE;
+    const dict = ambilTeks(this.locale);
+    const baseX = sv.col * tileSize;
+    const baseY = gridOffsetY + sv.row * tileSize;
+
+    if (sv.assetId === "npc-drive-thru-car") {
+      drawSpriteFrameOrPlaceholder(
+        ctx,
+        this.assets,
+        sv.assetId,
+        sv.variantCol ?? 0,
+        0,
+        baseX - 16,
+        baseY - 4,
+        80,
+        60,
+        formatTeks(dict.stations.missingAssetPlaceholder, { id: "car" }),
+      );
+      return;
+    }
+
+    // Staf bernama (Doc Don, Doc Towa, Suster Ciel & Sooda, Kurir Ezra) — sprite chibi pemilik
+    this.renderChibiStaff(
+      ctx,
+      sv,
+      sv === this.tutorialGuide && this.tutorialGuideMoving,
+    );
+  }
+
+  /** Staf chibi bernama — strip 8 frame milik pemilik (idle menghadap depan + jalan 4 arah). */
+  private renderChibiStaff(
+    ctx: CanvasRenderingContext2D,
+    sv: StaffOrVehiclePlacement,
+    moving: boolean,
+  ): void {
+    const { tileSize, gridOffsetY, playerWalkAnimFps, playerIdleAnimFps } =
+      CANVAS_BALANCE;
+    const facing: FacingDirection =
+      sv.facingRow === 1
+        ? "left"
+        : sv.facingRow === 2
+          ? "right"
+          : sv.facingRow === 3
+            ? "up"
+            : "down";
+    const t = this.worldAnimSeconds;
+    // Diam menghadap depan = animasi idle; diam menghadap arah lain = frame berdiri sheet jalan
+    const base = sv.assetId;
+    const assetId =
+      !moving && facing === "down" ? `${base}-idle` : `${base}-${facing}`;
+    const frame = moving
+      ? Math.floor(t * playerWalkAnimFps) % 8
+      : facing === "down"
+        ? Math.floor(t * playerIdleAnimFps) % 8
+        : 0;
+    const renderSize = 68;
+    const px = sv.col * tileSize;
+    const py = gridOffsetY + sv.row * tileSize;
+    const bob = moving ? 0 : Math.round(Math.sin(t * 4.2) * 1);
+    drawSpriteFrameOrPlaceholder(
+      ctx,
+      this.assets,
+      assetId,
+      frame,
+      0,
+      Math.round(px + (tileSize - renderSize) / 2),
+      Math.round(py + tileSize - renderSize + 3 + bob),
+      renderSize,
+      renderSize,
+      formatTeks(ambilTeks(this.locale).stations.missingAssetPlaceholder, {
+        id: sv.id,
+      }),
+    );
+  }
+
+  private renderPlayer(ctx: CanvasRenderingContext2D): void {
+    const { tileSize, gridOffsetY, playerWalkAnimFps, playerIdleAnimFps } =
+      CANVAS_BALANCE;
+    const dict = ambilTeks(this.locale);
+
+    const px = this.player.x * tileSize;
+    const py = gridOffsetY + this.player.y * tileSize;
+
+    const assetId = getCharacterAssetId(
+      this.character,
+      this.player.facing,
+      this.player.moving,
+    );
+    const fps = this.player.moving ? playerWalkAnimFps : playerIdleAnimFps;
+    const frameIndex = Math.floor(this.player.animTime * fps) % 8;
+    const idleBob = this.player.moving
+      ? 0
+      : Math.round(Math.sin(this.player.animTime * 5) * 1);
+
+    const renderSize = 68;
+    const drawX = Math.round(px + (tileSize - renderSize) / 2);
+    const drawY = Math.round(py + tileSize - renderSize + 3 + idleBob);
+
+    drawSpriteFrameOrPlaceholder(
+      ctx,
+      this.assets,
+      assetId,
+      frameIndex,
+      0,
+      drawX,
+      drawY,
+      renderSize,
+      renderSize,
+      formatTeks(dict.stations.missingAssetPlaceholder, {
+        id: this.character,
+      }),
+    );
+
+    // Gagang telepon: tangan → telinga (angkat), di telinga (bicara), telinga → tangan (menaruh)
+    if (this.phone.gagangDiangkat) {
+      const p = this.phone.progresGagang();
+      const { drawSizePx, handAnchor, earAnchor } = PHONE_BALANCE.handset;
+      const ax = handAnchor.x + (earAnchor.x - handAnchor.x) * p;
+      const ay = handAnchor.y + (earAnchor.y - handAnchor.y) * p;
+      const frame = p < 0.34 ? 0 : p < 0.67 ? 1 : 2;
+      drawSpriteFrameOrPlaceholder(
+        ctx,
+        this.assets,
+        "item-phone-handset",
+        frame,
+        0,
+        Math.round(drawX + renderSize * ax - drawSizePx / 2),
+        Math.round(drawY + renderSize * ay - drawSizePx / 2),
+        drawSizePx,
+        drawSizePx,
+        "tel",
+      );
+    }
+
+    // Indikator kotak obat yang sedang dibawa Doc Susi
+    const carried = this.roleController.getCarriedItemBadge();
+    if (carried) {
+      const cx = px + tileSize / 2;
+      const by = drawY - 12;
+      const pixelFont =
+        getComputedStyle(document.body).fontFamily || "monospace";
+      ctx.save();
+      ctx.font = `bold 10px ${pixelFont}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      const pillW = Math.ceil(ctx.measureText(carried.label).width + 14);
+      const bx = Math.round(cx - pillW / 2);
+
+      ctx.fillStyle = "#F2F4F7";
+      ctx.fillRect(bx, by, pillW, 15);
+      ctx.fillStyle = carried.colorHex;
+      ctx.fillRect(bx, by, pillW, 4);
+      ctx.strokeStyle = "#121526";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(bx + 1, by + 1, pillW - 2, 13);
+      ctx.fillStyle = "#121526";
+      ctx.fillText(carried.label, cx, by + 9);
+      ctx.restore();
+    }
+  }
+
+  /** Kotak kepala-badan sprite pemain dalam koordinat logis (untuk menghindari tumpang-tindih UI kanvas). */
+  private playerBodyRect(): { x0: number; y0: number; x1: number; y1: number } {
+    const { tileSize, gridOffsetY } = CANVAS_BALANCE;
+    const drawX = this.player.x * tileSize + (tileSize - 68) / 2;
+    const drawY = gridOffsetY + this.player.y * tileSize + tileSize - 68 + 3;
+    return { x0: drawX + 14, y0: drawY + 4, x1: drawX + 54, y1: drawY + 64 };
+  }
+
+  /**
+   * Bila pemain berdiri di belakang (utara) objek, petunjuk [E] dipindah ke samping kepala pemain
+   * supaya tidak menimpa wajah karakter.
+   */
+  private resolveKeyPromptAnchor(): { x: number; y: number } | null {
+    const near = this.nearbyInteractable;
+    if (!near) return null;
+    if (this.player.y + 0.5 >= near.tileBounds.row) return null;
+    const { tileSize, gridOffsetY } = CANVAS_BALANCE;
+    const drawY = gridOffsetY + this.player.y * tileSize + tileSize - 68 + 3;
+    this.promptAnchorScratch.x = Math.round(this.player.x * tileSize + tileSize / 2 + 30);
+    this.promptAnchorScratch.y = Math.round(drawY + 16);
+    return this.promptAnchorScratch;
+  }
+
+  private renderStationLabels(ctx: CanvasRenderingContext2D): void {
+    const { tileSize, gridOffsetY } = CANVAS_BALANCE;
+    const dict = ambilTeks(this.locale);
+    const showObjectivePlaque =
+      this.getVisualHintsEnabled() && this.allowStationObjectivePulse();
+    const highlighted = new Set(this.targetSaatIni());
+    const pixelFont =
+      getComputedStyle(document.body).fontFamily || "monospace";
+    const body = this.playerBodyRect();
+
+    ctx.save();
+    ctx.font = `bold 11px ${pixelFont}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+
+    for (const st of this.layout.stations) {
+      const text = dict.stations[st.labelKey];
+      const cx = (st.col + st.widthTiles / 2) * tileSize;
+      const cy = gridOffsetY + st.row * tileSize - 10;
+      const metrics = ctx.measureText(text);
+      const pillW = Math.ceil(metrics.width + 14);
+      const pillH = 17;
+      const px = Math.round(cx - pillW / 2);
+      const py = Math.round(cy - pillH / 2);
+      const isTarget = showObjectivePlaque && highlighted.has(st.id);
+      // Plakat memudar saat menimpa karakter (pemain atau staf yang berdiri di belakang loket)
+      const overlapsPlayer =
+        px < body.x1 && px + pillW > body.x0 && py < body.y1 && py + pillH > body.y0;
+      let overlapsStaff = false;
+      for (const sv of this.layout.staffAndVehicles) {
+        if (sv.assetId === "npc-drive-thru-car") continue;
+        const sx0 = sv.col * tileSize + (tileSize - 68) / 2 + 14;
+        const sy0 = gridOffsetY + sv.row * tileSize + tileSize - 68 + 7;
+        if (px < sx0 + 40 && px + pillW > sx0 && py < sy0 + 60 && py + pillH > sy0) {
+          overlapsStaff = true;
+          break;
+        }
+      }
+      ctx.globalAlpha = overlapsPlayer || overlapsStaff ? 0.28 : 1;
+
+      ctx.fillStyle = isTarget ? "#121526" : "#214056";
+      ctx.fillRect(px, py, pillW, pillH);
+      ctx.strokeStyle = isTarget ? "#E4B03E" : st.accentHex;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(px + 1, py + 1, pillW - 2, pillH - 2);
+      ctx.fillStyle = isTarget ? "#F4C76B" : "#F2F4F7";
+      ctx.fillText(text, cx, cy + 0.5);
+    }
+
+    ctx.restore();
+  }
+}

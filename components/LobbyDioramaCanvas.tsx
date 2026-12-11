@@ -1,0 +1,877 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import { CANVAS_BALANCE, SHADOW_BALANCE } from "@/lib/game/balance";
+import { renderShadows, type ShadowSpec } from "@/lib/game/shadows";
+import {
+  type AtlasSpriteKey,
+  OWNER_SPRITE_ATLAS,
+} from "@/lib/game/sprites-atlas";
+
+export type DioramaFocusMode = "splash" | "menu" | "setup";
+
+interface LobbyDioramaCanvasProps {
+  mode: DioramaFocusMode;
+  className?: string;
+}
+
+const IMAGE_CACHE = new Map<string, HTMLImageElement>();
+
+const ASSET_URL_BY_ID: Readonly<Record<string, string>> = {
+  "tiles-hospital": "/assets/tiles/hospital-tileset.png",
+  "tiles-pharmacy-extras": "/assets/tiles/pharmacy-extras.png",
+  "item-benches-up": "/assets/items/hospital-benches-up.png",
+  "item-drug-boxes": "/assets/items/drug-boxes.png",
+  "item-rx-slip": "/assets/items/prescription-slip.png",
+  "item-parcel-box": "/assets/items/parcel-box.png",
+  "ui-hint-sparkle": "/assets/ui/hint-sparkle.png",
+};
+
+function getCachedImage(src: string): HTMLImageElement | null {
+  if (typeof window === "undefined") return null;
+  const existing = IMAGE_CACHE.get(src);
+  if (existing) {
+    return existing.complete && existing.naturalWidth > 0 ? existing : null;
+  }
+  const img = new window.Image();
+  img.decoding = "async";
+  img.src = src;
+  IMAGE_CACHE.set(src, img);
+  return null;
+}
+
+interface PatrolWalker {
+  id: string;
+  charId: string;
+  waypoints: readonly {
+    x: number;
+    y: number;
+    holdSec: number;
+    holdFacing: "up" | "down" | "left" | "right";
+    badge?: string;
+    badgeHex?: string;
+  }[];
+  speed: number;
+  wpIndex: number;
+  x: number;
+  y: number;
+  facing: "up" | "down" | "left" | "right";
+  moving: boolean;
+  holdTimer: number;
+  animTime: number;
+}
+
+interface SeatedLobbyActor {
+  charId: "kahoca" | "rime" | "haru" | "koko";
+  col: number;
+  row: number;
+  phaseOffset: number;
+}
+
+const SEATED_WAITING_ACTORS: readonly SeatedLobbyActor[] = [
+  { charId: "kahoca", col: 5, row: 7, phaseOffset: 0.2 },
+  { charId: "rime", col: 6, row: 7, phaseOffset: 1.9 },
+  { charId: "haru", col: 10, row: 7, phaseOffset: 3.4 },
+  { charId: "koko", col: 11, row: 7, phaseOffset: 5.1 },
+];
+
+const SPARKLE_SPOTS: readonly { x: number; y: number; period: number; phase: number }[] = [
+  { x: 342, y: 108, period: 3.4, phase: 0.2 },
+  { x: 470, y: 114, period: 3.9, phase: 1.5 },
+  { x: 560, y: 106, period: 3.6, phase: 2.3 },
+  { x: 454, y: 242, period: 3.2, phase: 0.9 },
+  { x: 262, y: 244, period: 4.1, phase: 2.9 },
+  { x: 112, y: 118, period: 3.8, phase: 1.8 },
+];
+
+function createInitialWalkers(): PatrolWalker[] {
+  // Seluruh rute berada di zona terbuka cols 1.8..12.8 & rows 3.1..6.4
+  // sehingga TIDAK PERNAH tertutup panel menu kanan maupun bar bawah Splash Screen!
+  return [
+    {
+      id: "susi-pharmacist",
+      charId: "susi",
+      speed: 2.1,
+      wpIndex: 1,
+      x: 9.5,
+      y: 4.1,
+      facing: "down",
+      moving: false,
+      holdTimer: 2.4,
+      animTime: 0.1,
+      waypoints: [
+        { x: 8.4, y: 3.15, holdSec: 2.0, holdFacing: "up", badge: "LASA OK", badgeHex: "#31A2F2" },
+        { x: 9.5, y: 4.15, holdSec: 3.2, holdFacing: "down", badge: "Rx-101", badgeHex: "#5BB393" },
+        { x: 10.6, y: 3.15, holdSec: 1.8, holdFacing: "up", badge: "FEFO OK", badgeHex: "#5BB393" },
+        { x: 9.5, y: 4.15, holdSec: 3.0, holdFacing: "down", badge: "COUNSEL", badgeHex: "#E4B03E" },
+      ],
+    },
+    {
+      id: "don-doctor",
+      charId: "don",
+      speed: 1.75,
+      wpIndex: 0,
+      x: 5.3,
+      y: 4.15,
+      facing: "down",
+      moving: false,
+      holdTimer: 2.8,
+      animTime: 0.8,
+      waypoints: [
+        { x: 5.3, y: 4.15, holdSec: 3.1, holdFacing: "down", badge: "STAT Rx", badgeHex: "#E4B03E" },
+        { x: 6.7, y: 3.2, holdSec: 2.4, holdFacing: "up" },
+      ],
+    },
+    {
+      id: "towa-doctor",
+      charId: "towa",
+      speed: 1.75,
+      wpIndex: 0,
+      x: 10.7,
+      y: 4.15,
+      facing: "down",
+      moving: false,
+      holdTimer: 1.9,
+      animTime: 1.4,
+      waypoints: [
+        { x: 10.7, y: 4.15, holdSec: 3.2, holdFacing: "down" },
+        { x: 11.2, y: 3.2, holdSec: 2.5, holdFacing: "up" },
+      ],
+    },
+    {
+      id: "ciel-nurse",
+      charId: "ciel",
+      speed: 2.0,
+      wpIndex: 0,
+      x: 3.2,
+      y: 5.8,
+      facing: "left",
+      moving: false,
+      holdTimer: 1.6,
+      animTime: 2.1,
+      waypoints: [
+        { x: 3.2, y: 5.8, holdSec: 2.6, holdFacing: "left", badge: "UNIT DOSE", badgeHex: "#5BB393" },
+        { x: 4.9, y: 5.9, holdSec: 2.4, holdFacing: "up" },
+      ],
+    },
+    {
+      id: "sooda-pantry",
+      charId: "sooda",
+      speed: 1.5,
+      wpIndex: 0,
+      x: 2.1,
+      y: 3.25,
+      facing: "up",
+      moving: false,
+      holdTimer: 3.4,
+      animTime: 0.5,
+      waypoints: [
+        { x: 2.1, y: 3.25, holdSec: 3.5, holdFacing: "up" },
+        { x: 3.3, y: 3.5, holdSec: 2.5, holdFacing: "down" },
+      ],
+    },
+    {
+      id: "ezra-courier",
+      charId: "ezra",
+      speed: 2.0,
+      wpIndex: 0,
+      x: 11.7,
+      y: 3.7,
+      facing: "left",
+      moving: false,
+      holdTimer: 1.4,
+      animTime: 1.7,
+      waypoints: [
+        { x: 11.7, y: 3.7, holdSec: 2.5, holdFacing: "down", badge: "FEFO", badgeHex: "#B68952" },
+        { x: 11.1, y: 3.35, holdSec: 2.1, holdFacing: "up" },
+      ],
+    },
+    {
+      id: "miko-counter-patient",
+      charId: "miko",
+      speed: 1.8,
+      wpIndex: 0,
+      x: 9.2,
+      y: 5.95,
+      facing: "up",
+      moving: false,
+      holdTimer: 4.0,
+      animTime: 0.9,
+      waypoints: [
+        { x: 9.2, y: 5.95, holdSec: 4.5, holdFacing: "up" },
+        { x: 10.1, y: 5.95, holdSec: 2.4, holdFacing: "up" },
+      ],
+    },
+    {
+      id: "kaf-corridor",
+      charId: "kaf",
+      speed: 1.7,
+      wpIndex: 0,
+      x: 4.6,
+      y: 6.25,
+      facing: "right",
+      moving: true,
+      holdTimer: 0,
+      animTime: 2.6,
+      waypoints: [
+        { x: 7.5, y: 6.25, holdSec: 2.4, holdFacing: "up" },
+        { x: 4.4, y: 6.25, holdSec: 2.6, holdFacing: "up" },
+      ],
+    },
+    {
+      id: "sekai-corridor",
+      charId: "sekai",
+      speed: 1.6,
+      wpIndex: 0,
+      x: 8.2,
+      y: 6.3,
+      facing: "right",
+      moving: true,
+      holdTimer: 0,
+      animTime: 1.2,
+      waypoints: [
+        { x: 9.8, y: 6.3, holdSec: 2.6, holdFacing: "up" },
+        { x: 7.9, y: 6.3, holdSec: 2.8, holdFacing: "up" },
+      ],
+    },
+  ];
+}
+
+/**
+ * Kanvas Diorama Instalasi Farmasi Rumah Sakit 60fps yang hidup di latar Splash Screen,
+ * Menu Lobi/Dashboard, dan Persiapan Shift — memaksimalkan seluruh aset karakter & tileset pemilik.
+ */
+export function LobbyDioramaCanvas({
+  mode,
+  className = "",
+}: LobbyDioramaCanvasProps) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const modeRef = useRef<DioramaFocusMode>(mode);
+
+  useEffect(() => {
+    modeRef.current = mode;
+  }, [mode]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    // Pre-warm gambar utama diorama secara asinkron
+    for (const url of Object.values(ASSET_URL_BY_ID)) {
+      getCachedImage(url);
+    }
+    for (const ch of [
+      "susi",
+      "don",
+      "towa",
+      "ciel",
+      "sooda",
+      "ezra",
+      "miko",
+      "kaf",
+      "sekai",
+    ]) {
+      getCachedImage(`/assets/characters/${ch}-idle.png`);
+      getCachedImage(`/assets/characters/${ch}-walk-up.png`);
+      getCachedImage(`/assets/characters/${ch}-walk-down.png`);
+      getCachedImage(`/assets/characters/${ch}-walk-left.png`);
+      getCachedImage(`/assets/characters/${ch}-walk-right.png`);
+    }
+    for (const seated of SEATED_WAITING_ACTORS) {
+      getCachedImage(`/assets/characters/${seated.charId}-sit.png`);
+    }
+
+    const shadowLayer = document.createElement("canvas");
+    shadowLayer.width = CANVAS_BALANCE.logicalWidth;
+    shadowLayer.height = CANVAS_BALANCE.logicalHeight;
+
+    const walkers = createInitialWalkers();
+    const reducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+    let dpr = 1;
+    let viewLogicalW: number = CANVAS_BALANCE.logicalWidth;
+    let viewLogicalH: number = CANVAS_BALANCE.logicalHeight;
+    let viewOffsetX = 0;
+    let viewOffsetY = 0;
+
+    const syncResolution = () => {
+      dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+      const rect = canvas.getBoundingClientRect();
+      const cssW = Math.max(
+        1,
+        rect.width || window.innerWidth || CANVAS_BALANCE.logicalWidth,
+      );
+      const cssH = Math.max(
+        1,
+        rect.height || window.innerHeight || CANVAS_BALANCE.logicalHeight,
+      );
+      const cssScale = Math.min(
+        cssW / CANVAS_BALANCE.logicalWidth,
+        cssH / CANVAS_BALANCE.logicalHeight,
+      );
+      viewLogicalW = Math.max(
+        CANVAS_BALANCE.logicalWidth,
+        Math.ceil(cssW / cssScale),
+      );
+      viewLogicalH = Math.max(
+        CANVAS_BALANCE.logicalHeight,
+        Math.ceil(cssH / cssScale),
+      );
+      viewOffsetX = Math.round(
+        (viewLogicalW - CANVAS_BALANCE.logicalWidth) / 2,
+      );
+      viewOffsetY = Math.round(
+        (viewLogicalH - CANVAS_BALANCE.logicalHeight) / 2,
+      );
+      const targetW = Math.round(viewLogicalW * dpr);
+      const targetH = Math.round(viewLogicalH * dpr);
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+    };
+    syncResolution();
+    window.addEventListener("resize", syncResolution);
+
+    const drawAtlas = (
+      key: AtlasSpriteKey,
+      dx: number,
+      dy: number,
+      dw: number,
+      dh: number,
+    ) => {
+      const reg = OWNER_SPRITE_ATLAS[key];
+      const url = ASSET_URL_BY_ID[reg.assetId];
+      const img = url ? getCachedImage(url) : null;
+      if (!img) return;
+      ctx.drawImage(
+        img,
+        reg.sx,
+        reg.sy,
+        reg.sw,
+        reg.sh,
+        Math.round(dx),
+        Math.round(dy),
+        Math.round(dw),
+        Math.round(dh),
+      );
+    };
+
+    const drawBenchHalf = (
+      col: number,
+      row: number,
+      isBlue: boolean,
+      isRightHalf: boolean,
+      part: "dudukan" | "sandaran",
+    ) => {
+      const img = getCachedImage(ASSET_URL_BY_ID["item-benches-up"]!);
+      if (!img) return;
+      const { tileSize, gridOffsetY } = CANVAS_BALANCE;
+      const tx = col * tileSize;
+      const ty = gridOffsetY + row * tileSize;
+      const sx = (isBlue ? 64 : 0) + (isRightHalf ? 32 : 0);
+      if (part === "dudukan") {
+        ctx.drawImage(img, sx, 0, 32, 32, tx, ty + 4, tileSize, 40);
+      } else {
+        ctx.drawImage(img, sx, 32, 32, 32, tx, ty + 12, tileSize, 38);
+      }
+    };
+
+    const drawSingleUpChairPart = (
+      key: AtlasSpriteKey,
+      col: number,
+      row: number,
+      part: "dudukan" | "sandaran",
+    ) => {
+      const reg = OWNER_SPRITE_ATLAS[key];
+      const url = ASSET_URL_BY_ID[reg.assetId];
+      const img = url ? getCachedImage(url) : null;
+      if (!img) return;
+      const { tileSize, gridOffsetY } = CANVAS_BALANCE;
+      const dx = col * tileSize + 4;
+      const dy = gridOffsetY + row * tileSize + 2;
+      const dw = 40;
+      const dh = 44;
+      const topSrcH = Math.max(1, Math.round(reg.sh * 0.43));
+      const topDstH = Math.max(1, Math.round(dh * (topSrcH / reg.sh)));
+      if (part === "dudukan") {
+        ctx.drawImage(img, reg.sx, reg.sy, reg.sw, topSrcH, dx, dy, dw, topDstH);
+      } else {
+        ctx.drawImage(
+          img,
+          reg.sx,
+          reg.sy + topSrcH,
+          reg.sw,
+          reg.sh - topSrcH,
+          dx,
+          dy + topDstH,
+          dw,
+          dh - topDstH,
+        );
+      }
+    };
+
+    let rafId = 0;
+    let lastTs: number | null = null;
+    let worldTime = 0;
+
+    const stepWalkers = (dt: number) => {
+      if (reducedMotion) return;
+      for (const w of walkers) {
+        w.animTime += dt;
+        const target = w.waypoints[w.wpIndex];
+        if (!target) continue;
+
+        const dx = target.x - w.x;
+        const dy = target.y - w.y;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist <= 0.04) {
+          w.x = target.x;
+          w.y = target.y;
+          w.moving = false;
+          w.facing = target.holdFacing;
+          w.holdTimer -= dt;
+          if (w.holdTimer <= 0) {
+            w.wpIndex = (w.wpIndex + 1) % w.waypoints.length;
+            const nextWp = w.waypoints[w.wpIndex];
+            w.holdTimer = nextWp ? nextWp.holdSec : 2.0;
+          }
+          continue;
+        }
+
+        w.moving = true;
+        if (Math.abs(dx) >= Math.abs(dy)) {
+          w.facing = dx < 0 ? "left" : "right";
+        } else {
+          w.facing = dy < 0 ? "up" : "down";
+        }
+        const step = w.speed * dt;
+        if (dist <= step) {
+          w.x = target.x;
+          w.y = target.y;
+          w.moving = false;
+          w.facing = target.holdFacing;
+          w.holdTimer = target.holdSec;
+        } else {
+          w.x += (dx / dist) * step;
+          w.y += (dy / dist) * step;
+        }
+      }
+    };
+
+    const renderScene = () => {
+      syncResolution();
+      const { tileSize, gridCols, gridRows, gridOffsetY } = CANVAS_BALANCE;
+      const padCols = Math.ceil(viewOffsetX / tileSize) + 2;
+      const padRows = Math.ceil((viewOffsetY + gridOffsetY) / tileSize) + 2;
+
+      ctx.setTransform(
+        dpr,
+        0,
+        0,
+        dpr,
+        dpr * viewOffsetX,
+        dpr * viewOffsetY,
+      );
+      ctx.imageSmoothingEnabled = false;
+
+      // Latar dasar krem lantai hangat (tanpa ruang biru gelap)
+      ctx.fillStyle = "#D5C9B1";
+      ctx.fillRect(-viewOffsetX, -viewOffsetY, viewLogicalW, viewLogicalH);
+
+      // 1. Lantai interior instalasi farmasi penuh sampai tepi layar (tanpa bingkai kotak biru)
+      for (let r = 2; r <= gridRows - 1 + padRows; r += 1) {
+        for (let c = -padCols; c <= gridCols - 1 + padCols; c += 1) {
+          const x = c * tileSize;
+          const y = gridOffsetY + r * tileSize;
+          const floorKey: AtlasSpriteKey =
+            c <= 3 && r <= 4
+              ? "floorParquetWood"
+              : r >= 6
+                ? "floorCreamTile"
+                : "floorAquaTile";
+          drawAtlas(floorKey, x, y, tileSize, tileSize);
+        }
+      }
+
+      // 2. Lintasan tunggal bayangan kontak piksel tegas
+      const shadows: ShadowSpec[] = [];
+      const pushSh = (ax: number, ay: number, rx: number, ry: number) => {
+        shadows.push({
+          x: Math.round(ax + SHADOW_BALANCE.lightOffsetX),
+          y: Math.round(ay + SHADOW_BALANCE.lightOffsetY),
+          rx,
+          ry,
+          anchorX: Math.round(ax),
+          anchorY: Math.round(ay),
+        });
+      };
+
+      // Bayangan perabot utama & kursi tunggu
+      for (const c of [1, 2, 3, 6, 7, 8, 9, 10, 11, 12, 15, 16, 17]) {
+        pushSh((c + 0.5) * tileSize, gridOffsetY + 3 * tileSize - 4, 15, 5);
+      }
+      for (const c of [4, 5, 6, 8, 9, 10, 11, 13, 14, 15, 16]) {
+        pushSh((c + 0.5) * tileSize, gridOffsetY + 6 * tileSize - 4, 16, 5);
+      }
+      for (const c of [3, 5, 6, 10, 11, 12]) {
+        pushSh(
+          (c + 0.5) * tileSize,
+          gridOffsetY + 7 * tileSize + 40,
+          c === 3 || c === 12 ? 13 : 22,
+          6,
+        );
+      }
+      for (const w of walkers) {
+        pushSh(
+          w.x * tileSize + tileSize / 2,
+          gridOffsetY + w.y * tileSize + tileSize - 5,
+          13,
+          5,
+        );
+      }
+      renderShadows(
+        ctx,
+        shadowLayer,
+        shadows,
+        {
+          x: tileSize,
+          y: gridOffsetY + 2 * tileSize,
+          width: (gridCols - 2) * tileSize,
+          height: (gridRows - 3) * tileSize,
+        },
+        SHADOW_BALANCE.globalAlpha,
+      );
+
+      // 3. Dinding Utara RS membentang mulus sampai tepi atas layar tanpa mengulang lis hijau & tanpa pintu melayang di bawah
+      const drawWallUpperExtension = (key: AtlasSpriteKey, dx: number) => {
+        const reg = OWNER_SPRITE_ATLAS[key];
+        const url = ASSET_URL_BY_ID[reg.assetId];
+        const img = url ? getCachedImage(url) : null;
+        if (!img) return;
+        const srcOffY = key === "wallRoomWood" ? 16 : 4;
+        const srcH = 20;
+        const stepH = 30;
+        for (
+          let ey = gridOffsetY + 18 - stepH;
+          ey > -viewOffsetY - stepH;
+          ey -= stepH
+        ) {
+          ctx.drawImage(
+            img,
+            reg.sx,
+            reg.sy + srcOffY,
+            reg.sw,
+            srcH,
+            Math.round(dx),
+            Math.round(ey),
+            tileSize,
+            stepH,
+          );
+        }
+      };
+
+      for (let c = -padCols; c <= gridCols - 1 + padCols; c += 1) {
+        const x = c * tileSize;
+        if (c <= 3) {
+          drawWallUpperExtension("wallRoomWood", x);
+          drawAtlas("wallRoomWood", x, gridOffsetY, tileSize, tileSize * 2);
+        } else {
+          drawWallUpperExtension("wallHospitalMint", x);
+          const isWin = c === 5 || c === 13 || c === 16;
+          drawAtlas(
+            isWin ? "wallHospitalWindowMint" : "wallHospitalMint",
+            x,
+            gridOffsetY,
+            tileSize,
+            tileSize * 2,
+          );
+        }
+      }
+      drawAtlas("doorBrownWood", 2 * tileSize + 2, gridOffsetY + 46, 44, 50);
+      drawAtlas("signRedCross", 9 * tileSize + 6, gridOffsetY + 14, 36, 36);
+      drawAtlas("signHospitalH", 10 * tileSize + 6, gridOffsetY + 14, 36, 36);
+      drawAtlas("doorElevator", 18 * tileSize - 2, gridOffsetY + 46, 44, 50);
+
+      // 4. Y-Sorted Perabot Farmasi, Kursi Tunggu Terpisah (Dudukan/Sandaran), & 13 Karakter Chibi
+      interface DrawItem {
+        sortY: number;
+        draw: () => void;
+      }
+      const items: DrawItem[] = [];
+
+      // Baris 2: Pantri, Rak Obat Lengkap, Lemari Kaca & Kulkas Cold Chain
+      items.push({
+        sortY: 3 * tileSize,
+        draw: () => {
+          const y = gridOffsetY + 2 * tileSize;
+          // Pantri Staf
+          drawAtlas("tablePantryWood", 1 * tileSize, y, 3 * tileSize, tileSize);
+          drawAtlas("pantryCoffee", 1 * tileSize + 14, y - 10, 32, 32);
+          drawAtlas("pantrySnack", 1 * tileSize + 56, y - 10, 32, 32);
+          drawAtlas("crateWood", 3 * tileSize + 6, y + 6, 34, 34);
+
+          // Drug Shelf & Apothecary Drawers
+          drawAtlas("shelfPharmacyWhite", 6 * tileSize, y - 22, 192, 70);
+          drawAtlas("apothecaryDrawers", 10 * tileSize + 2, y - 18, 142, 66);
+
+          // Cold Chain 2-8C & Glass Medicine Cabinets
+          drawAtlas("cabinetMedicineGlass", 15 * tileSize + 2, y - 28, 46, 76);
+          drawAtlas("fridgeHospitalTall", 16 * tileSize + 2, y - 28, 46, 76);
+          drawAtlas("drawerMedicalGrey", 17 * tileSize + 4, y - 18, 42, 66);
+        },
+      });
+
+      // Baris 5: Troli Bangsal, Meja Screening, Konter Utama Dispensing 1 & Konter Konsultasi 2
+      items.push({
+        sortY: 6 * tileSize,
+        draw: () => {
+          const y = gridOffsetY + 5 * tileSize;
+          const rxImg = getCachedImage(ASSET_URL_BY_ID["item-rx-slip"]!);
+          const boxImg = getCachedImage(ASSET_URL_BY_ID["item-drug-boxes"]!);
+
+          // Ward Trolley di sayap kiri
+          drawAtlas("cartMedicineBlue", 2 * tileSize + 4, y - 16, 42, 66);
+
+          // Meja Rx Screening & Telepon Klinis
+          drawAtlas("deskBlueClinical", 4 * tileSize, y + 4, 3 * tileSize, tileSize - 4);
+          drawAtlas("monitorDesktop", 4 * tileSize + 14, y - 10, 34, 26);
+          drawAtlas("phoneHospital", 5 * tileSize + 16, y - 8, 26, 26);
+          if (rxImg) ctx.drawImage(rxImg, 0, 0, 32, 32, 6 * tileSize + 8, y + 2, 28, 28);
+
+          // Tanaman pemisah
+          drawAtlas("plantTall", 7 * tileSize + 4, y + 2, 40, 44);
+
+          // Konter Utama Dispensing 1
+          drawAtlas("counterWhiteBlue", 8 * tileSize, y + 4, 4 * tileSize, tileSize - 2);
+          drawAtlas("monitorDesktop", 8 * tileSize + 16, y - 10, 32, 26);
+          if (boxImg) {
+            ctx.drawImage(boxImg, 0, 0, 32, 32, 9 * tileSize + 22, y - 6, 26, 26);
+            ctx.drawImage(boxImg, 64, 0, 32, 32, 10 * tileSize + 4, y - 6, 26, 26);
+          }
+          drawAtlas("phoneHospital", 11 * tileSize + 4, y - 6, 26, 26);
+
+          // Bonsai & Konter Kayu Layanan VAS / Konseling
+          drawAtlas("plantBonsai", 12 * tileSize + 4, y + 2, 40, 44);
+          drawAtlas("counterWood", 13 * tileSize, y + 4, 4 * tileSize, tileSize - 2);
+          drawAtlas("monitorDesktop", 13 * tileSize + 16, y - 10, 32, 26);
+          if (rxImg) ctx.drawImage(rxImg, 0, 0, 32, 32, 15 * tileSize + 6, y - 2, 26, 26);
+          drawAtlas("plantFlowers", 17 * tileSize + 8, y + 6, 36, 38);
+        },
+      });
+
+      // Perabot sudut ruang tunggu farmasi (sofa cokelat RS, kursi roda, tanaman, & kursi kayu)
+      items.push({
+        sortY: 9.2 * tileSize,
+        draw: () => {
+          drawAtlas(
+            "sofaBrownHospital",
+            1 * tileSize + 2,
+            gridOffsetY + 7 * tileSize + 4,
+            88,
+            44,
+          );
+          drawAtlas(
+            "wheelchairHospital",
+            1 * tileSize + 8,
+            gridOffsetY + 8 * tileSize + 6,
+            42,
+            40,
+          );
+          drawAtlas(
+            "plantTall",
+            17 * tileSize + 4,
+            gridOffsetY + 7 * tileSize + 2,
+            40,
+            44,
+          );
+        },
+      });
+
+      // Kursi Tunggu Menghadap Atas (baris 7, cols 3..12 agar 100% bebas dari panel menu kanan termasuk layar 4:3)
+      for (const seatCol of [3, 12]) {
+        const key: AtlasSpriteKey =
+          seatCol === 3 ? "chairClinicTealUp" : "chairWoodOakUp";
+        items.push({
+          sortY: 7.15 * tileSize,
+          draw: () => drawSingleUpChairPart(key, seatCol, 7, "dudukan"),
+        });
+        items.push({
+          sortY: 7.96 * tileSize,
+          draw: () => drawSingleUpChairPart(key, seatCol, 7, "sandaran"),
+        });
+      }
+      for (const b of [
+        { col: 5, blue: false, right: false },
+        { col: 6, blue: false, right: true },
+        { col: 10, blue: true, right: false },
+        { col: 11, blue: true, right: true },
+      ]) {
+        items.push({
+          sortY: 7.15 * tileSize,
+          draw: () => drawBenchHalf(b.col, 7, b.blue, b.right, "dudukan"),
+        });
+        items.push({
+          sortY: 7.96 * tileSize,
+          draw: () => drawBenchHalf(b.col, 7, b.blue, b.right, "sandaran"),
+        });
+      }
+
+      // 4 Pasien Duduk Menghadap Atas (Kahoca, Rime, Haru, Koko)
+      for (const s of SEATED_WAITING_ACTORS) {
+        items.push({
+          sortY: (s.row + 0.55) * tileSize,
+          draw: () => {
+            const img = getCachedImage(`/assets/characters/${s.charId}-sit.png`);
+            if (!img) return;
+            const localT = worldTime + s.phaseOffset;
+            const cycle = localT % 7.5;
+            // Variasi gerakan duduk alami: bernapas, melihat ponsel, atau menoleh
+            const colFrame = reducedMotion
+              ? 1
+              : cycle > 5.8
+                ? 5 + (Math.floor(localT * 3) % 2)
+                : cycle > 4.6
+                  ? 3 + (Math.floor(s.phaseOffset) % 2)
+                  : 1 + (Math.floor(localT * 2.2) % 2);
+            const renderSize = 66;
+            const px = s.col * tileSize;
+            const py = gridOffsetY + s.row * tileSize - 10;
+            const dx = Math.round(px + (tileSize - renderSize) / 2);
+            const dy = Math.round(py + tileSize - renderSize - 1);
+            ctx.drawImage(
+              img,
+              colFrame * 176,
+              0, // Row 0 = menghadap atas (punggung)
+              176,
+              176,
+              dx,
+              dy,
+              renderSize,
+              renderSize,
+            );
+          },
+        });
+      }
+
+      // 9 Staf & Pasien Berjalan / Bertugas
+      for (const w of walkers) {
+        items.push({
+          sortY: (w.y + 0.89) * tileSize,
+          draw: () => {
+            const sheetUrl = w.moving
+              ? `/assets/characters/${w.charId}-walk-${w.facing}.png`
+              : `/assets/characters/${w.charId}-idle.png`;
+            const img = getCachedImage(sheetUrl);
+            if (!img) return;
+            const fps = w.moving ? 9.5 : 6.2;
+            const frame = reducedMotion
+              ? 0
+              : Math.floor(w.animTime * fps) % 8;
+            const bob =
+              w.moving || reducedMotion
+                ? 0
+                : Math.round(Math.sin(w.animTime * 4.8) * 1);
+            const renderSize = w.charId === "susi" ? 68 : 66;
+            const px = w.x * tileSize;
+            const py = gridOffsetY + w.y * tileSize;
+            const dx = Math.round(px + (tileSize - renderSize) / 2);
+            const dy = Math.round(py + tileSize - renderSize + 3 + bob);
+
+            ctx.drawImage(
+              img,
+              frame * 176,
+              0,
+              176,
+              176,
+              dx,
+              dy,
+              renderSize,
+              renderSize,
+            );
+
+            // Badge status kecil saat staf berhenti melayani stasiun (hanya di Splash / Menu)
+            const wp = w.waypoints[w.wpIndex];
+            if (!w.moving && wp?.badge && modeRef.current !== "setup") {
+              const cx = Math.round(px + tileSize / 2);
+              const by = dy - 10;
+              ctx.save();
+              ctx.font = "bold 9px monospace";
+              ctx.textAlign = "center";
+              ctx.textBaseline = "middle";
+              const tw = Math.ceil(ctx.measureText(wp.badge).width + 10);
+              const bx = Math.round(cx - tw / 2);
+              ctx.fillStyle = "#121526";
+              ctx.fillRect(bx, by, tw, 13);
+              ctx.strokeStyle = wp.badgeHex ?? "#5BB393";
+              ctx.lineWidth = 1.5;
+              ctx.strokeRect(bx + 1, by + 1, tw - 2, 11);
+              ctx.fillStyle = "#F2F4F7";
+              ctx.fillText(wp.badge, cx, by + 6.5);
+              ctx.restore();
+            }
+          },
+        });
+      }
+
+      items.sort((a, b) => a.sortY - b.sortY);
+      for (const it of items) {
+        it.draw();
+      }
+
+      // 5. Kilau bintang piksel halus pada rak obat & konter
+      const sparkleImg = getCachedImage(ASSET_URL_BY_ID["ui-hint-sparkle"]!);
+      if (sparkleImg && !reducedMotion) {
+        ctx.save();
+        for (const sp of SPARKLE_SPOTS) {
+          const cycle = (worldTime + sp.phase) % sp.period;
+          if (cycle > 0.85) continue;
+          const p = cycle / 0.85;
+          const alpha = Math.sin(Math.PI * p) * 0.88;
+          const frame = Math.min(3, Math.floor(p * 4));
+          ctx.globalAlpha = alpha;
+          ctx.drawImage(sparkleImg, frame * 16, 0, 16, 16, sp.x - 8, sp.y - 8, 16, 16);
+        }
+        ctx.restore();
+      }
+
+      // 6. Penyesuaian kontras ringan hanya pada layar Persiapan Shift (Splash & Menu terang penuh)
+      const activeMode = modeRef.current;
+      if (activeMode === "setup") {
+        ctx.fillStyle = "rgba(24, 24, 24, 0.22)";
+        ctx.fillRect(-viewOffsetX, -viewOffsetY, viewLogicalW, viewLogicalH);
+      }
+    };
+
+    const tick = (ts: number) => {
+      if (lastTs === null) lastTs = ts;
+      const dt = Math.min(0.05, Math.max(0, (ts - lastTs) / 1000));
+      lastTs = ts;
+      worldTime += dt;
+
+      stepWalkers(dt);
+      renderScene();
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", syncResolution);
+    };
+  }, []);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      aria-hidden="true"
+      className={`pixel-art pointer-events-none absolute inset-0 block h-full w-full ${className}`}
+    />
+  );
+}
