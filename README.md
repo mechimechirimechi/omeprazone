@@ -1,42 +1,94 @@
 # OmepraZone
 
+**Mainkan Langsung (Live):** https://www.dakusaido.web.id  
+*(Domain cadangan Vercel: https://omeprazone.vercel.app)*
+
 > **Pernyataan Edukasi**: Seluruh nama sediaan obat, aturan pakai (*Signa*), skenario *Look-Alike Sound-Alike (LASA)*, dan kuis *Patient Counseling* di dalam aplikasi ini disusun semata-mata untuk tujuan edukasi & simulasi permainan, bukan pedoman klinis maupun nasihat medis.
 
-Game web simulasi pelayanan instalasi farmasi rumah sakit 2D *top-down pixel-art* yang dibangun menggunakan **Next.js (App Router)**, **TypeScript (`strict`)**, **HTML5 Canvas 2D**, **Tailwind CSS**, **Framer Motion** (khusus transisi UI), **Zustand**, **Web Audio API**, dan **Supabase** (dengan *fallback* otomatis ke `localStorage`).
+Game web simulasi pelayanan instalasi farmasi rumah sakit 2D *top-down pixel-art* (`08:00–17:00` waktu game) yang dapat dimainkan di PC maupun perangkat seluler (*landscape*).
 
 ---
 
-## 1. Fitur Utama (Tahap 1)
+## 1. Teknologi, Bahasa Pemrograman, & Database
+
+| Lapisan | Teknologi yang Digunakan | Keterangan |
+|---|---|---|
+| **Bahasa Pemrograman** | **TypeScript `6.0.3`** (`strict` mode), **SQL (PostgreSQL)**, **CSS3 / HTML5** | Tipe data ketat di seluruh engine kanvas, state UI, dan API server |
+| **Framework Web** | **Next.js `16.5.1`** (App Router & Route Handlers) + **React `19.3.1`** | SSR/static shell untuk UI + endpoint server `/api/scores` (`runtime = "nodejs"`) |
+| **Engine Grafis & Audio** | **HTML5 Canvas 2D** + **Web Audio API** | Loop `requestAnimationFrame` *pixel-perfect* (`imageSmoothingEnabled = false`), *A\* pathfinding*, sintesis BGM & SFX |
+| **Styling & Animasi UI** | **Tailwind CSS `v4`** (`@tailwindcss/postcss`) + **Framer Motion `^15.0.2`** | Panel & tombol 9-slice pixel-art kustom + transisi stepped & buku panduan 3D |
+| **State Management** | **Zustand `^5.1.0`** | Sinkronisasi *snapshot* HUD ter-*throttle* tanpa `setState` per frame |
+| **Database & Keamanan** | **Supabase (PostgreSQL + RLS)** via `@supabase/supabase-js ^2.120.0` | Papan Peringkat Top 20 daring dengan *fallback* otomatis ke `localStorage` |
+| **Hosting & PWA** | **Vercel** + **Web App Manifest & Service Worker** (`public/sw.js`) | *Auto-deploy* dari GitHub, sertifikat HTTPS, dan cache aset offline |
+
+---
+
+## 2. Metode Pengembangan
+
+Proyek ini dikembangkan menggunakan pendekatan **Iterative & Incremental Phased Development** (pengembangan bertahap dan berulang):
+
+1. **Fase 1 — Fondasi Engine & Art Direction**: Perancangan *game loop* terpisah (*decoupled*) dengan `requestAnimationFrame` + *clamped delta-time*, pra-pemuatan aset 2-tahap, *pathfinding* `A*`, dan sistem UI 9-slice terpadu.
+2. **Fase 2 — Mekanik Inti (*Kasir / Outpatient Dispensing*)**: Implementasi penuh antrean pasien dengan mesin status duduk 8-fase, pembacaan *Rx*, rak obat 3×3 + *Cold Chain*, jebakan **LASA**, dan *Patient Counseling*.
+3. **Fase 3 — Ekspansi Modular 4 Unit Lain**: Pembangunan unit *Gudang*, *Rawat Inap*, *Unit VAS*, dan *Ruang Packing* yang memakai ulang engine, sistem stat, event acak, dan rumus skor yang sama (**Data-Driven Design** lewat `balance.ts`, `drugs.ts`, dan `events.ts`).
+4. **Fase 4 — Persistensi & Keamanan Papan Peringkat**: Integrasi PostgreSQL Supabase dengan validasi batas kewajaran skor di server, token sesi bertanda tangan **HMAC-SHA256**, dan pembatas laju berbasis database.
+5. **Fase 5 — Polish, Audio, Kontrol Ganda, & Rilis Produksi**: Dukungan penuh keyboard PC + sentuh mobile, sintesis Web Audio, optimasi kompresi PNG, dan deploy Vercel + custom domain.
+
+---
+
+## 3. Arsitektur Sistem & Entity Relationship Diagram (ERD)
+
+### 3.1 Alur Data & Arsitektur Aplikasi
+
+```mermaid
+flowchart LR
+  Player["Pemain (PC / Mobile)"] -->|"Input Keyboard & Sentuh"| Engine["Canvas 2D Engine (lib/game/engine.ts)"]
+  Engine -->|"Snapshot HUD (~6.6 Hz)"| Store["Zustand Store (lib/store/game-store.ts)"]
+  Store -->|"Render HUD & Modal"| UI["React + Tailwind 9-Slice UI"]
+  UI -->|"GET /api/scores?session=1 & POST /api/scores"| API["Next.js Route Handler (app/api/scores/route.ts)"]
+  API -->|"Validasi HMAC, Plausibility, & Rate Limit"| DB["Supabase PostgreSQL (public.scores)"]
+  UI -.->|"Fallback Offline / Tanpa Env"| Local["Browser localStorage"]
+```
+
+### 3.2 ERD Database Supabase (`public.scores`)
+
+Database menggunakan **PostgreSQL (Supabase)** dengan tabel utama `public.scores` yang diproteksi **Row Level Security (RLS)**: publik hanya memiliki izin `SELECT` melalui policy `"public read scores"`, sedangkan operasi `INSERT` hanya diizinkan dari sisi server Next.js memakai `SUPABASE_SERVICE_ROLE_KEY`.
+
+```mermaid
+erDiagram
+  PUBLIC_SCORES {
+    uuid id PK "gen_random_uuid()"
+    text player_name "NOT NULL, 1..20 chars"
+    text character_id "NOT NULL (e.g. susi)"
+    text role "CHECK: kasir | gudang | rawat_inap | vas | packing"
+    text difficulty "CHECK: mudah | sedang | sulit"
+    text shift_length "CHECK: pendek | sedang | penuh"
+    integer score "NOT NULL, CHECK: 0..1000000"
+    integer served "NOT NULL, DEFAULT 0, >= 0"
+    integer mistakes "NOT NULL, DEFAULT 0, >= 0"
+    timestamptz created_at "NOT NULL, DEFAULT now()"
+  }
+```
+
+- **Indeks Komposit**: `(role, difficulty, shift_length, score DESC)` untuk pengambilan Top 20 tercepat per kategori shift.
+
+---
+
+## 4. Fitur Utama
 
 - **5 Unit Pelayanan Farmasi Playable (`08:00–17:00` Waktu Game)**:
-  1. **Kasir (*Outpatient Dispensing* — Mode Lengkap)**: Antrean pasien dinamis dengan indikator kesabaran, pembacaan *Prescription (Rx)*, pengambilan obat pada rak 3×3 (*Drug Shelf* & kulkas *Cold Chain 2–8°C*) dengan jebakan obat nama/kemasan mirip (**LASA**), penyerahan obat, serta kuis *Patient Counseling* 3 opsi berbatas waktu.
-  2. **Gudang (*Medical Store & FEFO*)**: Penerimaan kiriman kardus stok di *Receiving Dock*, seleksi batch berdasarkan prinsip **FEFO (*First Expired, First Out*)**, pemantauan *Buffer Stock PC*, dan pengantaran troli indent ke *Unit Dispatch*.
-  3. **Rawat Inap (*Inpatient & Unit Dose*)**: Penanganan slip order bangsal & **STAT Order** prioritas tinggi, konsultasi dosis via *Telepon Klinis*, pengambilan sediaan *Unit Dose* 24 jam, dan pengisian *Ward Trolley*.
-  4. **Unit VAS (*Drive-Thru & Mail Rx*)**: Penyiapan obat disertai verifikasi kecocokan identitas pengambil di jendela *Drive-Thru* serta penapisan keamanan suhu untuk mencegah pengiriman sediaan *Cold Chain* lewat paket pos reguler.
-  5. **Ruang Packing (*Pre-Packing & PPE*)**: Prosedur wajib *Handwash & PPE* (otomatis di-reset setiap kali masuk ruang istirahat *Pantri*), pengambilan stok curah, penghitungan presisi unit tablet di *Packing Table*, dan penyerahan ke *Ready Tray*.
-- **Manajemen 5 Indikator & Game Over Dini**:
-  - `Tenaga`, `Stamina`, `Moral`, `Uang`, dan `Kacau` (pemulihan di stasiun **PANTRI**).
-  - *Game Over* dini aktif apabila `Tenaga = 0`, `Moral = 0`, atau `Kacau = 100`.
+  1. **Kasir (*Outpatient Dispensing*)**: Antrean pasien & kursi tunggu, pembacaan *Prescription (Rx)*, rak obat 3×3 (*Drug Shelf* & *Cold Chain 2–8°C*) dengan jebakan obat nama/kemasan mirip (**LASA**), penyerahan obat, serta kuis *Patient Counseling* 3 opsi berbatas waktu.
+  2. **Gudang (*Medical Store & FEFO*)**: Penerimaan kiriman stok di *Receiving Dock*, seleksi batch berdasarkan prinsip **FEFO (*First Expired, First Out*)**, pemantauan *Buffer Stock PC*, dan pengantaran ke *Unit Dispatch*.
+  3. **Rawat Inap (*Inpatient & Unit Dose*)**: Penanganan slip order bangsal & **STAT Order**, konsultasi dosis via *Telepon Klinis*, pengambilan *Unit Dose* 24 jam, dan pengisian *Ward Trolley*.
+  4. **Unit VAS (*Drive-Thru & Mail Rx*)**: Verifikasi kecocokan identitas pengambil di *Drive-Thru* serta penapisan keamanan suhu untuk mencegah pengiriman sediaan *Cold Chain* lewat paket pos reguler.
+  5. **Ruang Packing (*Pre-Packing & PPE*)**: Prosedur wajib *Handwash & PPE* (otomatis di-reset setiap kali masuk ruang *Pantri*), pengambilan stok curah, penghitungan tablet, dan penyerahan ke *Ready Tray*.
+- **Manajemen 5 Indikator & Game Over Dini**: `Tenaga`, `Stamina`, `Moral`, `Uang`, dan `Kacau` (*Game Over* dini aktif bila `Tenaga = 0`, `Moral = 0`, atau `Kacau = 100`).
 - **24 Data Obat Nyata (12 Pasangan LASA)** di `lib/game/drugs.ts` & **10 Event Random Rumah Sakit** di `lib/game/events.ts`.
-- **8 Lencana Pencapaian**, **Rincian Skor & Bintang (0–3)**, serta **Papan Peringkat Top 20** per kombinasi `(unit + kesulitan + durasi shift)` melalui Supabase atau *fallback* `localStorage`.
-- **Art Direction Pixel-Art 9-Slice Terpadu, Audio Sintetis Web Audio API (BGM + SFX), Kontrol Sentuh Mobile Landscape, & PWA Berversi**.
+- **8 Lencana Pencapaian**, **Rincian Skor & Bintang (0–3)**, **Tutorial Interaktif**, **Buku Panduan Cara Main**, serta **Papan Peringkat Top 20**.
+- **Kontrol PC & Mobile**: Gerak `W/A/S/D` atau `Panah`, interaksi `E`/`Spasi`/`Enter`, navigasi modal `1–9`/`Panah`, jeda `Esc`/`P`, buku panduan `H`, suara `M`, serta ketuk layar sentuh di mode *landscape*.
 
 ---
 
-## 2. Arsitektur & Cara Kustomisasi Cepat
-
-Seluruh parameter dirancang terpisah agar mudah dimodifikasi tanpa menyentuh logika engine:
-
-- **Mengganti Judul Game**: Ubah satu konstanta `GAME_TITLE` di `lib/config.ts` (otomatis memperbarui layar Loading, Menu Utama, metadata HTML, dan PWA manifest).
-- **Mengubah Angka Balance, Durasi Shift, & Rumus Skor**: Seluruh angka kecepatan jam, kesabaran pasien, kurva stat, peluang event, dan poin berada di satu tempat: `lib/game/balance.ts`.
-- **Menambah / Mengubah Obat & Kuis Counseling**: Edit array `DRUGS` di `lib/game/drugs.ts`.
-- **Menambah / Mengubah Event Random**: Edit array `RANDOM_EVENTS` di `lib/game/events.ts`.
-- **Mengubah Teks Antarmuka**: Edit kamus terpusat di `lib/i18n/id.ts`.
-- **Catatan Performa Game Loop**: Dunia game berjalan di objek *mutable* di dalam `lib/game/engine.ts` menggunakan `requestAnimationFrame` + *clamped delta-time* dan pencarian jalur `A*` (`lib/game/pathfinding.ts`). Zustand hanya menerima *snapshot* HUD secara *throttled* (~6,6×/detik — tanpa `setState` React tiap frame).
-
----
-
-## 3. Persiapan Lokal
+## 5. Persiapan Lokal
 
 Prasyarat: **Node.js `>= 20.9`**.
 
@@ -59,10 +111,10 @@ npm run build
 
 ---
 
-## 4. Konfigurasi Database Supabase (Opsional untuk Papan Peringkat Online)
+## 6. Konfigurasi Database Supabase
 
-### 4.1 Jalankan Migrasi SQL
-Buat proyek baru di [Supabase](https://supabase.com/), buka **SQL Editor**, lalu jalankan skrip dari `supabase/migrations/0001_scores.sql` berikut:
+### 6.1 Jalankan Migrasi SQL
+Buat proyek baru di [Supabase](https://supabase.com/), buka **SQL Editor**, lalu jalankan skrip dari `supabase/migrations/0001_scores.sql`:
 
 ```sql
 create table public.scores (
@@ -83,63 +135,61 @@ create policy "public read scores" on public.scores for select using (true);
 grant usage on schema public to anon, authenticated, service_role;
 grant select on table public.scores to anon, authenticated, service_role;
 grant all on table public.scores to service_role;
--- Tanpa policy insert/update/delete untuk anon: hanya service_role (server) yang bisa menulis.
 ```
 
-### 4.2 Variabel Lingkungan (`.env.local`)
+### 6.2 Variabel Lingkungan (`.env.local`)
 Salin `.env.example` menjadi `.env.local` dan isi kredensial dari **Supabase Dashboard -> Project Settings -> API**:
 
 ```env
 SUPABASE_URL=https://xxxx.supabase.co
-SUPABASE_SERVICE_ROLE_KEY=eyJhbGciOi...
+SUPABASE_SERVICE_ROLE_KEY=sb_secret_...
 ```
 
-**Catatan Keamanan Penting**:
+**Catatan Keamanan**:
 1. **Jangan pernah** menambahkan awalan `NEXT_PUBLIC_` pada `SUPABASE_SERVICE_ROLE_KEY`. Kunci ini hanya dibaca di sisi server (`lib/supabase/server.ts` & `app/api/scores/route.ts`).
 2. Endpoint `POST /api/scores` memvalidasi tipe/enum, menyaring nama pemain (`1–20` karakter), mewajibkan token sesi shift bertanda tangan HMAC-SHA256 beserta durasi minimal bermain, memeriksa batas kewajaran skor & jumlah layanan berdasarkan `computeMaxPlausibleMetrics` di `lib/game/balance.ts`, serta menerapkan pembatas laju dan deteksi duplikat berbasis database Supabase lintas-*instance*.
 
 ---
 
-## 5. Langkah Deploy ke Vercel
+## 7. Langkah Deploy ke Vercel
 
-1. Buat project di **Supabase** dan jalankan SQL pada Bagian 4.1 di **SQL Editor**.
+1. Buat project di **Supabase** dan jalankan SQL pada Bagian 6.1 di **SQL Editor**.
 2. Uji terlebih dahulu secara lokal dengan mengisi `.env.local` lalu memastikan `npm run build` lulus tanpa error maupun warning.
-3. *Push* repositori proyek ke **GitHub** (pastikan `.env*` dan folder sumber mentah `FARM ASSET/` tetap tercantum di `.gitignore`).
+3. *Push* repositori proyek ke **GitHub** (pastikan `.env*` tercantum di `.gitignore`).
 4. Masuk ke [Vercel](https://vercel.com/), klik **Add New... -> Project**, lalu **Import** repositori GitHub tersebut.
-5. Pada halaman konfigurasi Vercel (**Project Settings -> Environment Variables**), tambahkan variabel berikut untuk environment *Production* (dan *Preview* bila diperlukan):
-   - `SUPABASE_URL`
-   - `SUPABASE_SERVICE_ROLE_KEY`
-6. Klik **Deploy**. Setelah *deployment* selesai, aplikasi siap dimainkan di desktop maupun ponsel (termasuk dukungan instalasi **PWA Landscape** dan *Service Worker* berversi `public/sw.js` yang aktif khusus di *production*).
+5. Pada halaman **Project Settings -> Environment Variables**, tambahkan `SUPABASE_URL` dan `SUPABASE_SERVICE_ROLE_KEY`.
+6. Klik **Deploy**. Aplikasi aktif otomatis lengkap dengan dukungan **PWA Landscape** dan *Service Worker* berversi (`public/sw.js`).
 
 ---
 
-## 6. Struktur Folder & Catatan Aset
+## 8. Struktur Folder
 
 ```text
 app/
-  layout.tsx                 # Font pixel, metadata, & ikon PWA
+  layout.tsx                 # Font pixel, metadata, & ikon tab/PWA
   manifest.ts                # Web App Manifest landscape dinamis
   page.tsx                   # Entry halaman game (client)
-  api/scores/route.ts        # GET Top 20 & POST skor tervalidasi (runtime nodejs)
+  api/scores/route.ts        # GET Top 20 / token sesi & POST skor tervalidasi (nodejs)
 components/
-  ui/PixelUI.tsx             # Primitif tombol 9-slice 5-state, ikon pixel, bar, & kontrol volume
+  ui/PixelUI.tsx             # Primitif tombol 9-slice 5-state, ikon pixel, bar, & volume
+  AnimatedBrowserIcon.tsx    # Animasi kedip 8-frame favicon tab browser
   GameClientApp.tsx          # Preloader, BGM sync, & registrasi SW production
   GameStage.tsx  GameHud.tsx  GameplayModals.tsx  ShiftRecapModal.tsx
-  LoadingScreen.tsx  MainMenu.tsx  MenuModals.tsx  OrientationGuard.tsx  ShiftSetup.tsx
+  LoadingScreen.tsx  LobbyDioramaCanvas.tsx  MainMenu.tsx  MenuModals.tsx
+  OrientationGuard.tsx  ShiftSetup.tsx  HowToPlayBook.tsx  TutorialPanel.tsx
+  EventCutscene.tsx  TalkingBust.tsx
 lib/
-  config.ts                  # GAME_TITLE
-  i18n/                      # Kamus teks terpusat
+  config.ts                  # GAME_TITLE ("OmepraZone")
+  teks.ts  i18n/             # Kamus teks terpusat
   store/game-store.ts        # State UI, pengaturan audio, lencana, & snapshot HUD
   supabase/server.ts         # Klien Supabase service-role khusus server
   game/
     assets.ts  sprites-atlas.ts  balance.ts  pathfinding.ts  audio.ts
-    engine.ts  stats.ts  drugs.ts  events.ts  scoring.ts  badges.ts
-    leaderboard-client.ts
+    engine.ts  hints.ts  input.ts  phone.ts  shadows.ts  tutorial.ts
+    stats.ts  drugs.ts  events.ts  scoring.ts  badges.ts  leaderboard-client.ts
     roles/ (index.ts, types.ts, kasir.ts, gudang.ts, rawat-inap.ts, vas.ts, packing.ts)
 public/
-  sw.js                      # Service worker cache berversi
-  assets/                    # Sprite karakter, NPC, tileset, item, & UI 9-slice
+  favicon.ico  sw.js
+  assets/                    # Sprite karakter, potret talk, tileset, item, & UI 9-slice
 supabase/migrations/0001_scores.sql
 ```
-
-- **Aset & Lisensi**: Daftar lengkap seluruh aset asli vs. sprite pelengkap yang digenerate (`generated: true`) tercatat di `docs/ASSETS.md`. Paket pihak ketiga `Modern_Interiors_Free_v2.2` (LimeZu) memiliki lisensi *Non-Commercial Free Version* — aman untuk edukasi/prototipe Tahap 1, namun perlu diganti atau dilisensikan apabila game dirilis secara komersial.
