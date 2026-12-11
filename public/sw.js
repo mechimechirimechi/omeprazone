@@ -1,5 +1,5 @@
 // Service Worker berversi untuk caching aset statis PWA (didaftarkan khusus di production)
-const CACHE_VERSION = "farmasi-pwa-v2";
+const CACHE_VERSION = "farmasi-pwa-v3";
 const PRECACHE_URLS = [
   "/",
   "/manifest.webmanifest",

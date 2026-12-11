@@ -633,48 +633,82 @@ export function getChibiPatientAssetId(
   return `${prefix}-${patientId}-${facing}`;
 }
 
+function isCriticalAsset(def: AssetDefinition): boolean {
+  if (def.category === "tiles" || def.category === "items") return true;
+  if (def.id.startsWith("char-")) return true;
+  if (
+    def.id === "portrait-susi-talk" ||
+    def.id === "ui-game-icon-strip" ||
+    def.id === "ui-hint-sparkle" ||
+    def.id === "ui-stat-icons" ||
+    def.id === "ui-icons-sheet" ||
+    def.id === "ui-phone-ring-waves" ||
+    def.id === "npc-drive-thru-car"
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function loadAssetIntoRegistry(
+  def: AssetDefinition,
+  registry: AssetRegistry,
+): Promise<void> {
+  return new Promise<void>((resolve) => {
+    const img = new window.Image();
+    img.decoding = "async";
+
+    const finish = (
+      status: "loaded" | "error",
+      loadedImg: HTMLImageElement | null,
+    ) => {
+      registry.set(def.id, {
+        def,
+        image: loadedImg,
+        status,
+      });
+      resolve();
+    };
+
+    img.onload = () => finish("loaded", img);
+    img.onerror = () => finish("error", null);
+    img.src = def.src;
+  });
+}
+
 export async function preloadAllAssets(
   onProgress?: (percent: number, loadedCount: number, totalCount: number) => void,
 ): Promise<AssetRegistry> {
   const registry: AssetRegistry = new Map();
-  const total = ASSET_MANIFEST.length;
-
-  if (total === 0 || typeof window === "undefined") {
-    onProgress?.(100, total, total);
+  if (ASSET_MANIFEST.length === 0 || typeof window === "undefined") {
+    onProgress?.(100, ASSET_MANIFEST.length, ASSET_MANIFEST.length);
     return registry;
   }
 
+  const critical = ASSET_MANIFEST.filter(isCriticalAsset);
+  const deferred = ASSET_MANIFEST.filter((def) => !isCriticalAsset(def));
+  const criticalTotal = critical.length;
+
   let completed = 0;
-  onProgress?.(0, 0, total);
+  onProgress?.(0, 0, criticalTotal);
 
+  // Tahap 1: Muat aset inti (< 1 MB total) agar tombol "SAYA SUDAH SIAP!" muncul seketika
   await Promise.all(
-    ASSET_MANIFEST.map(
-      (def) =>
-        new Promise<void>((resolve) => {
-          const img = new window.Image();
-          img.decoding = "async";
-
-          const finish = (
-            status: "loaded" | "error",
-            loadedImg: HTMLImageElement | null,
-          ) => {
-            registry.set(def.id, {
-              def,
-              image: loadedImg,
-              status,
-            });
-            completed += 1;
-            const pct = Math.min(100, Math.round((completed / total) * 100));
-            onProgress?.(pct, completed, total);
-            resolve();
-          };
-
-          img.onload = () => finish("loaded", img);
-          img.onerror = () => finish("error", null);
-          img.src = def.src;
-        }),
+    critical.map((def) =>
+      loadAssetIntoRegistry(def, registry).then(() => {
+        completed += 1;
+        const pct = Math.min(100, Math.round((completed / criticalTotal) * 100));
+        onProgress?.(pct, completed, criticalTotal);
+      }),
     ),
   );
+
+  // Tahap 2: Lanjutkan sisa sprite pasien, staf, & potret talk secara senyap di latar belakang
+  if (deferred.length > 0) {
+    void Promise.all(
+      deferred.map((def) => loadAssetIntoRegistry(def, registry)),
+    );
+  }
 
   return registry;
 }
