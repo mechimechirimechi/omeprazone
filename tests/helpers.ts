@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 
 export interface OmzState {
-  x: number; y: number; moving: boolean; clock: number;
+  x: number; y: number; moving: boolean; analog: boolean; clock: number;
   stats: { tenaga: number; stamina: number; moral: number; uang: number; kacau: number };
   served: number; mistakes: number; queued: number; ended: boolean; paused: boolean;
   modal: string; task: string; score: number | null; earlyReason: string | null;

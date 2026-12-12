@@ -99,8 +99,9 @@ test("multitouch: tombol aksi bekerja sambil joystick ditahan", async ({ page })
   await sentuh("touchEnd", [{ x: ox, y: oy - 50, id: 1 }]);
   const n = await page.evaluate(() => (window as unknown as { __omz: { __n?: number } }).__omz.__n);
   expect(n).toBe(1);
-  // Joystick tetap aktif setelah tombol aksi, kecuali aksi membuka modal (kontrol disembunyikan & joystick dilepas)
+  // Joystick tetap aktif setelah tombol aksi, kecuali aksi membuka modal (kontrol disembunyikan & joystick dilepas).
+  // Karakter bisa saja tertahan dinding (moving=false), jadi yang diperiksa adalah vektor joystick-nya.
   const s = await state(page);
-  expect(s.moving || s.modal !== "none").toBe(true);
+  expect(s.analog || s.moving || s.modal !== "none").toBe(true);
   await sentuh("touchEnd", []);
 });

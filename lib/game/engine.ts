@@ -945,6 +945,7 @@ export class PharmacyGameEngine {
     x: number;
     y: number;
     moving: boolean;
+    analog: boolean;
     clock: number;
     stats: { tenaga: number; stamina: number; moral: number; uang: number; kacau: number };
     served: number;
@@ -961,6 +962,7 @@ export class PharmacyGameEngine {
       x: this.player.x,
       y: this.player.y,
       moving: this.player.moving,
+      analog: this.inputGerak.analogAktif,
       clock: this.clockMinutes,
       stats: { ...this.stats },
       served: this.servedCount,
