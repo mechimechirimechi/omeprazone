@@ -50,7 +50,9 @@ export type StationVisualKind =
   | "pallets"
   | "trolley"
   | "window"
-  | "sink";
+  | "sink"
+  | "lab"
+  | "library";
 
 export type StationLabelKey = keyof Pick<
   Dictionary["stations"],
@@ -73,6 +75,8 @@ export type StationLabelKey = keyof Pick<
   | "sinkPpe"
   | "packTable"
   | "readyTray"
+  | "labRacik"
+  | "perpustakaan"
 >;
 
 export interface RoomStation {

@@ -75,6 +75,16 @@ import {
   type StaffOrVehiclePlacement,
   type WaitingSeat,
 } from "./roles";
+import { nilaiRacik, type RingkasanRacik } from "./racik";
+import { ambilResep } from "./recipes";
+import {
+  catatPeristiwaResep,
+  type PeristiwaResep,
+  progresKosong,
+  type ProgresResep,
+  resepTerbuka,
+  resepTerbukaUntuk,
+} from "./resep-progress";
 import { calculateShiftScoreBreakdown } from "./scoring";
 import {
   type FloorClipBounds,
@@ -127,6 +137,10 @@ export interface EngineInitOptions {
     newBadges: readonly BadgeId[],
   ) => boolean;
   onHudSnapshot: (snapshot: HudSnapshot) => void;
+  /** Progres buku resep (pencapaian Lab Racik) saat shift dimulai. */
+  progresResep?: ProgresResep;
+  /** Dipanggil setiap kali progres buku resep berubah (pencapaian baru). */
+  onProgresResep?: (progres: ProgresResep) => void;
 }
 
 interface MutablePlayer {
@@ -228,6 +242,23 @@ export class PharmacyGameEngine {
 
   // Modal tingkat engine (Pantri & Random Event)
   private pantryModalOpen = false;
+  /** Mini-game Lab Racik yang sedang terbuka (modal tingkat engine). */
+  private labRacik: {
+    kode: string;
+    resepId: string;
+    pemesan: string;
+    sesi: number;
+    mulaiDetik: number;
+  } | null = null;
+  private sesiLab = 0;
+  /** Buku resep saku (R / tombol HUD) atau lengkap (Perpustakaan) yang sedang terbuka. */
+  private bukuResep: { mode: "saku" | "lengkap" } | null = null;
+  private progresResep: ProgresResep = progresKosong();
+  private readonly onProgresResep?: (progres: ProgresResep) => void;
+  private readonly peristiwaResepTertunda: PeristiwaResep[] = [];
+  private resepBaruBelumDilihat = false;
+  /** Detik permainan berjalan (tanpa jeda), dipakai mengukur lama meracik. */
+  private detikBermain = 0;
   private pantryCooldownSeconds = 0;
 
   private activeRandomEvent: RandomGameEvent | null = null;
@@ -257,6 +288,8 @@ export class PharmacyGameEngine {
   private viewOffsetY = 0;
 
   private readonly controllerCallbacks: RoleControllerCallbacks;
+  /** Kotak plakat nama stasiun yang sudah digambar pada frame ini (x, y, w, h berurutan), dipakai ulang tiap frame. */
+  private readonly plakatTerpasang: number[] = [];
 
   // Mode tutorial (mesin langkah hidup di dalam engine; React hanya menerima tampilan langkah aktif)
   private tutorial: TutorialDirector | null = null;
@@ -298,6 +331,8 @@ export class PharmacyGameEngine {
     this.onTutorialFinished = options.onTutorialFinished;
     this.onPersistOutcome = options.onPersistOutcome;
     this.onHudSnapshot = options.onHudSnapshot;
+    this.progresResep = options.progresResep ?? progresKosong();
+    this.onProgresResep = options.onProgresResep;
 
     this.layout = getRoleRoomLayout(this.role);
     this.walkable = buildWalkableMatrix(this.layout);
@@ -400,6 +435,7 @@ export class PharmacyGameEngine {
       },
       recordServed: () => {
         this.servedCount += 1;
+        this.peristiwaResepTertunda.push({ jenis: "dilayani" });
         playGameSfx("dispense", this.getSfxVolume());
       },
       recordMistake: (isLasaTrap = false) => {
@@ -415,6 +451,7 @@ export class PharmacyGameEngine {
       },
       recordCounselingResult: (correct) => {
         this.totalCounselingCount += 1;
+        this.peristiwaResepTertunda.push({ jenis: "jawaban", benar: correct });
         if (correct) {
           this.correctCounselingCount += 1;
           this.currentCounselingStreak += 1;
@@ -1030,10 +1067,113 @@ export class PharmacyGameEngine {
       return;
     }
 
-    // 3. Delegasikan ke RoleController
+    // 3. Lab Racik & buku resep (modal tingkat engine)
+    if (this.tanganiAksiLab(action)) {
+      this.prosesPeristiwaResep();
+      this.checkAndHandleGameOver();
+      this.emitHudSnapshot();
+      return;
+    }
+
+    // 4. Delegasikan ke RoleController
     this.roleController.handleModalAction(action, this.controllerCallbacks);
+    this.prosesPeristiwaResep();
     this.checkAndHandleGameOver();
     this.emitHudSnapshot();
+  }
+
+  /** Aksi modal Lab Racik & buku resep. Mengembalikan true bila aksi sudah ditangani di sini. */
+  private tanganiAksiLab(action: GameplayModalAction): boolean {
+    const dict = ambilTeks(this.locale);
+
+    if (action.type === "buka_buku_resep") {
+      if (this.resolveTopActiveModal().kind !== "none" && !this.labRacik) return true;
+      if (this.labRacik) return true; // di dalam lab, buku saku tampil sebagai panel samping (UI)
+      this.bukuResep = { mode: "saku" };
+      this.resepBaruBelumDilihat = false;
+      return true;
+    }
+
+    if (this.bukuResep && action.type === "close_modal") {
+      this.bukuResep = null;
+      return true;
+    }
+
+    if (!this.labRacik) {
+      return action.type === "selesai_racik" || action.type === "tinggalkan_racik";
+    }
+
+    if (action.type === "tinggalkan_racik" || action.type === "close_modal") {
+      this.labRacik = null;
+      this.showToast(dict.lab.toastRacikDitinggalkan);
+      return true;
+    }
+
+    if (action.type === "selesai_racik") {
+      const lab = this.labRacik;
+      const ringkasan: RingkasanRacik = {
+        ...action.ringkasan,
+        resepId: lab.resepId,
+        // Lama meracik diukur engine sendiri, bukan dipercaya dari UI
+        detik: Math.max(0, this.detikBermain - lab.mulaiDetik),
+      };
+      const hasil = nilaiRacik(ringkasan, this.difficulty);
+      this.labRacik = null;
+      this.roleController.onRacikSelesai?.(
+        { kode: lab.kode, resepId: lab.resepId, bintang: hasil.bintang },
+        this.controllerCallbacks,
+      );
+      playGameSfx(hasil.bintang === 3 ? "counseling_ok" : "pickup", this.getSfxVolume());
+      const tujuan =
+        this.role === "packing" ? dict.lab.tujuanTray : dict.lab.tujuanLoket;
+      this.showToast(
+        formatTeks(dict.lab.toastRacikSiap, {
+          nama: ambilResep(lab.resepId)?.nama ?? lab.resepId,
+          bintang: hasil.bintang,
+          tujuan,
+        }),
+      );
+      if (!this.tutorial) {
+        this.peristiwaResepTertunda.push({ jenis: "racik", bintang: hasil.bintang });
+      }
+      this.emitTutorialEvent("interaksi", "labRacik");
+      return true;
+    }
+
+    return false;
+  }
+
+  /** Evaluasi pencapaian buku resep dari peristiwa yang terkumpul (setelah seluruh efek aksi diterapkan). */
+  private prosesPeristiwaResep(): void {
+    if (this.peristiwaResepTertunda.length === 0) return;
+    if (this.tutorial) {
+      this.peristiwaResepTertunda.length = 0;
+      return;
+    }
+    const dict = ambilTeks(this.locale);
+    let berubah = false;
+    const namaBaru: string[] = [];
+    for (const peristiwa of this.peristiwaResepTertunda) {
+      const { progres, baru } = catatPeristiwaResep(this.progresResep, peristiwa, {
+        difficulty: this.difficulty,
+        servedShift: this.servedCount,
+        mistakesShift: this.mistakeCount,
+        walkoutsShift: this.walkoutCount,
+      });
+      if (progres !== this.progresResep) berubah = true;
+      this.progresResep = progres;
+      for (const id of baru) {
+        for (const resepId of resepTerbukaUntuk(id)) {
+          namaBaru.push(ambilResep(resepId)?.nama ?? resepId);
+        }
+      }
+    }
+    this.peristiwaResepTertunda.length = 0;
+    if (namaBaru.length > 0) {
+      this.resepBaruBelumDilihat = true;
+      this.showToast(formatTeks(dict.lab.toastResepBaru, { nama: namaBaru.join(", ") }));
+    }
+    if (berubah) this.onProgresResep?.(this.progresResep);
   }
 
   public syncCanvasResolution(): void {
@@ -1333,6 +1473,10 @@ export class PharmacyGameEngine {
       if (this.onModalKeyCode?.(code, event)) {
         return true;
       }
+      if (code === "KeyR" && topModal.kind === "buku_resep") {
+        this.dispatchModalAction({ type: "close_modal" });
+        return true;
+      }
       if (code === "Escape") {
         // Modal berbatas waktu (counseling & random_event) wajib dijawab; modal lain bisa ditutup dengan Esc
         if (
@@ -1344,6 +1488,12 @@ export class PharmacyGameEngine {
         return true;
       }
       // Blokir semua tombol gerak agar karakter tidak berjalan di belakang modal
+      return true;
+    }
+
+    // 5b. Pintasan R: buku resep saku (hanya di ruangan yang punya Lab Racik)
+    if (code === "KeyR" && this.layout.stations.some((s) => s.kind === "lab")) {
+      this.dispatchModalAction({ type: "buka_buku_resep" });
       return true;
     }
 
@@ -1405,6 +1555,7 @@ export class PharmacyGameEngine {
 
   private update(dt: number): void {
     this.worldAnimSeconds += dt;
+    this.detikBermain += dt;
 
     // 1. Jam shift 08:00 -> 17:00 (tutorial: jam berhenti)
     const clockRate =
@@ -1506,6 +1657,15 @@ export class PharmacyGameEngine {
       this.controllerCallbacks,
       this.seats,
     );
+    // Pesanan racikan batal (pasien pergi / order kedaluwarsa) saat lab terbuka -> tutup lab
+    if (this.labRacik) {
+      const masih = this.roleController.getPermintaanRacik?.() ?? null;
+      if (!masih || masih.kode !== this.labRacik.kode) {
+        this.labRacik = null;
+        this.forceNextHudSync = true;
+      }
+    }
+    this.prosesPeristiwaResep();
     if (this.shiftEnded) return;
     this.updatePhone(dt);
     if (this.shiftEnded) return;
@@ -2134,6 +2294,28 @@ export class PharmacyGameEngine {
       }
       return;
     }
+    if (station.kind === "lab") {
+      const permintaan = this.roleController.getPermintaanRacik?.() ?? null;
+      if (!permintaan) {
+        this.showToast(ambilTeks(this.locale).lab.toastTidakAdaRacikan);
+      } else {
+        this.sesiLab += 1;
+        this.labRacik = {
+          ...permintaan,
+          sesi: this.sesiLab,
+          mulaiDetik: this.detikBermain,
+        };
+      }
+      this.emitTutorialEvent("interaksi", station.id);
+      this.emitHudSnapshot();
+      return;
+    }
+    if (station.kind === "library") {
+      this.bukuResep = { mode: "lengkap" };
+      this.emitTutorialEvent("interaksi", station.id);
+      this.emitHudSnapshot();
+      return;
+    }
     if (station.id === "pantry") {
       this.pantryModalOpen = true;
       // Beritahu role controller (mis. Ruang Packing me-reset PPE saat masuk Pantri)
@@ -2152,6 +2334,7 @@ export class PharmacyGameEngine {
       this.controllerCallbacks,
     );
     this.emitTutorialEvent("interaksi", station.id);
+    this.prosesPeristiwaResep();
     this.checkAndHandleGameOver();
     this.emitHudSnapshot();
   }
@@ -2176,6 +2359,24 @@ export class PharmacyGameEngine {
       return {
         kind: "pantry",
         cooldownRemainingSeconds: Math.ceil(this.pantryCooldownSeconds),
+      };
+    }
+    if (this.labRacik) {
+      return {
+        kind: "lab_racik",
+        kode: this.labRacik.kode,
+        resepId: this.labRacik.resepId,
+        pemesan: this.labRacik.pemesan,
+        sesi: this.labRacik.sesi,
+        resepTerbuka: resepTerbuka(this.progresResep),
+      };
+    }
+    if (this.bukuResep) {
+      return {
+        kind: "buku_resep",
+        mode: this.bukuResep.mode,
+        resepTerbuka: resepTerbuka(this.progresResep),
+        resepAktif: this.roleController.getPermintaanRacik?.()?.resepId ?? null,
       };
     }
     return this.roleController.getActiveModal();
@@ -2203,6 +2404,8 @@ export class PharmacyGameEngine {
       toastText: this.toastText,
       paused: this.paused,
       recap: this.recapData,
+      adaLabRacik: this.layout.stations.some((s) => s.kind === "lab"),
+      resepBaru: this.resepBaruBelumDilihat,
       tutorial:
         this.tutorial && !this.tutorialEnded
           ? this.tutorial.buatTampilan(ambilTeks(this.locale))
@@ -3232,6 +3435,31 @@ export class PharmacyGameEngine {
       return;
     }
 
+    if (st.kind === "lab") {
+      // Lab Racik: rak bahan di belakang, meja klinis dengan wadah racikan di depan (sprite atlas pemilik)
+      this.drawAtlas(ctx, "rackPharmacySingle", x + 2, y - 26, 42, 52);
+      this.drawAtlas(ctx, "deskBlueClinical", x, y + 6, w, h - 6);
+      drawSpriteFrameOrPlaceholder(
+        ctx,
+        this.assets,
+        "item-drug-boxes",
+        0,
+        0,
+        x + w - 40,
+        y - 4,
+        30,
+        30,
+        formatTeks(dict.stations.missingAssetPlaceholder, { id: "lab" }),
+      );
+      return;
+    }
+
+    if (st.kind === "library") {
+      // Perpustakaan: lemari buku kayu penuh (sprite atlas pemilik)
+      this.drawAtlas(ctx, "shelfStockedWoodA", x, y - 30, w, h + 30);
+      return;
+    }
+
     if (st.kind === "waiting") {
       this.drawAtlas(ctx, "benchHospitalRed", x, y + 6, w / 2 - 4, h - 8);
       this.drawAtlas(
@@ -3605,6 +3833,7 @@ export class PharmacyGameEngine {
     ctx.font = fontKanvas(12);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
+    this.plakatTerpasang.length = 0;
 
     for (const st of this.layout.stations) {
       const text = dict.stations[st.labelKey];
@@ -3614,7 +3843,24 @@ export class PharmacyGameEngine {
       const pillW = Math.ceil(metrics.width + 14);
       const pillH = 17;
       const px = Math.round(cx - pillW / 2);
-      const py = Math.round(cy - pillH / 2);
+      let py = Math.round(cy - pillH / 2);
+      // Plakat yang bertumpuk dengan plakat lain digeser ke atas supaya tidak saling menimpa
+      for (let coba = 0; coba < 3; coba += 1) {
+        let tabrak = false;
+        for (let i = 0; i < this.plakatTerpasang.length; i += 4) {
+          const ox = this.plakatTerpasang[i] ?? 0;
+          const oy = this.plakatTerpasang[i + 1] ?? 0;
+          const ow = this.plakatTerpasang[i + 2] ?? 0;
+          const oh = this.plakatTerpasang[i + 3] ?? 0;
+          if (px < ox + ow + 2 && px + pillW + 2 > ox && py < oy + oh && py + pillH > oy) {
+            tabrak = true;
+            break;
+          }
+        }
+        if (!tabrak) break;
+        py -= pillH + 2;
+      }
+      this.plakatTerpasang.push(px, py, pillW, pillH);
       const isTarget = showObjectivePlaque && highlighted.has(st.id);
       // Plakat memudar saat menimpa karakter (pemain atau staf yang berdiri di belakang loket)
       const overlapsPlayer =

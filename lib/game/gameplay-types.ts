@@ -8,6 +8,8 @@ import type {
 } from "./balance";
 import type { DrugEntry } from "./drugs";
 import type { RandomGameEvent } from "./events";
+import type { RingkasanRacik } from "./racik";
+import type { BentukSediaan } from "./recipes";
 import type { GridPoint } from "./pathfinding";
 import type { StationLabelKey, WaitingSeat } from "./roles/types";
 import type { ScoreBreakdown } from "./scoring";
@@ -76,6 +78,8 @@ export type ActiveGameplayModal =
       patientName: string;
       drug: DrugEntry;
       queueCount: number;
+      /** Diisi bila resep ini racikan: obat diganti sediaan yang harus dibuat di Lab Racik. */
+      racikan?: { resepId: string; nama: string; bentuk: BentukSediaan } | null;
     }
   | {
       kind: "shelf";
@@ -144,6 +148,22 @@ export type ActiveGameplayModal =
       targetCount: number;
       currentCount: number;
       errorBanner: string | null;
+    }
+  | {
+      kind: "lab_racik";
+      kode: string;
+      resepId: string;
+      pemesan: string;
+      /** Bertambah tiap kali lab dibuka; dipakai UI untuk me-reset mini-game. */
+      sesi: number;
+      resepTerbuka: readonly string[];
+    }
+  | {
+      kind: "buku_resep";
+      mode: "saku" | "lengkap";
+      resepTerbuka: readonly string[];
+      /** Resep pesanan racikan yang sedang dikerjakan (untuk dibuka pertama), bila ada. */
+      resepAktif: string | null;
     };
 
 export type GameplayModalAction =
@@ -160,7 +180,17 @@ export type GameplayModalAction =
       decision: "approve_handover" | "flag_issue";
     }
   | { type: "adjust_packing_count"; delta: number }
-  | { type: "submit_packing_pouch" };
+  | { type: "submit_packing_pouch" }
+  | { type: "selesai_racik"; ringkasan: RingkasanRacik }
+  | { type: "tinggalkan_racik" }
+  | { type: "buka_buku_resep" };
+
+/** Pesanan racikan yang sedang menunggu dibuat di Lab Racik. */
+export interface PermintaanRacik {
+  kode: string;
+  resepId: string;
+  pemesan: string;
+}
 
 export interface ActiveOrderHudChip {
   code: string;
@@ -233,4 +263,11 @@ export interface RoleSessionController {
   isPhoneCallPending?(): boolean;
   /** Opsional: telepon peran tidak diangkat sampai batas waktu. */
   onPhoneCallMissed?(callbacks: RoleControllerCallbacks): void;
+  /** Opsional (Kasir & Packing): pesanan racikan yang menunggu dibuat di Lab Racik. */
+  getPermintaanRacik?(): PermintaanRacik | null;
+  /** Opsional: racikan selesai di Lab Racik dan dibawa pemain. */
+  onRacikSelesai?(
+    hasil: { kode: string; resepId: string; bintang: 1 | 2 | 3 },
+    callbacks: RoleControllerCallbacks,
+  ): void;
 }
