@@ -1,5 +1,7 @@
 "use client";
 
+import { domAnimation, LazyMotion } from "framer-motion";
+import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { type AssetRegistry, preloadAllAssets } from "@/lib/game/assets";
 import { syncBackgroundMusic, unlockWebAudio } from "@/lib/game/audio";
@@ -9,13 +11,15 @@ import {
 } from "@/lib/game/input";
 import { useGameStore } from "@/lib/store/game-store";
 import { AnimatedBrowserIcon } from "./AnimatedBrowserIcon";
-import { GameStage } from "./GameStage";
 import { LoadingScreen } from "./LoadingScreen";
 import { LobbyDioramaCanvas } from "./LobbyDioramaCanvas";
 import { MainMenu } from "./MainMenu";
-import { MenuModals } from "./MenuModals";
 import { OrientationGuard } from "./OrientationGuard";
-import { ShiftSetup } from "./ShiftSetup";
+
+// Dimuat malas: hanya layar loading & menu yang masuk JS awal
+const GameStage = dynamic(() => import("./GameStage").then((x) => x.GameStage), { ssr: false });
+const MenuModals = dynamic(() => import("./MenuModals").then((x) => x.MenuModals), { ssr: false });
+const ShiftSetup = dynamic(() => import("./ShiftSetup").then((x) => x.ShiftSetup), { ssr: false });
 
 export function GameClientApp() {
   const screen = useGameStore((s) => s.screen);
@@ -125,6 +129,7 @@ export function GameClientApp() {
     screen === "loading" ? "splash" : screen === "menu" ? "menu" : "setup";
 
   return (
+    <LazyMotion features={domAnimation} strict>
     <div className="relative h-dvh w-screen overflow-hidden bg-[#D5C9B1]">
       <AnimatedBrowserIcon />
       <OrientationGuard />
@@ -136,7 +141,8 @@ export function GameClientApp() {
       {screen === "menu" && <MainMenu />}
       {screen === "setup" && <ShiftSetup />}
       {screen === "playing" && <GameStage assetRegistry={assetRegistry} />}
-      {screen !== "loading" && <MenuModals />}
+      {screen !== "loading" && activeModal !== "none" && <MenuModals />}
     </div>
+    </LazyMotion>
   );
 }

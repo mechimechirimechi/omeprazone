@@ -1,3 +1,4 @@
+import { fontKanvas } from "./font-kanvas";
 import { CANVAS_BALANCE, SHADOW_BALANCE } from "./balance";
 import type { WaitingSeat } from "./roles/types";
 
@@ -119,7 +120,7 @@ export function renderShadowAndSeatDebug(
   }
 
   // 2. Titik duduk & status kursi (free / reserved / occupied)
-  ctx.font = "bold 9px monospace";
+  ctx.font = fontKanvas(12);
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { type MutableRefObject, useEffect, useState } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { m, useReducedMotion } from "framer-motion";
 import type { ActiveGameplayModal } from "@/lib/game/gameplay-types";
 import type { TutorialHudView } from "@/lib/game/tutorial";
 import { ambilTeks, formatTeks } from "@/lib/teks";
@@ -78,7 +78,7 @@ export function EventCutscene({
   const urgent = modal.remainingSeconds <= 5;
 
   return (
-    <motion.div
+    <m.div
       key="event-cutscene"
       role="dialog"
       aria-modal="true"
@@ -87,17 +87,18 @@ export function EventCutscene({
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: reduceMotion ? 0 : 0.18 }}
-      className="fixed inset-0 z-30 overflow-hidden bg-[#121526]/55"
+      data-ui-modal="true"
+          className="fixed inset-0 z-(--z-modal) overflow-hidden bg-[#121526]/55"
     >
       {/* Letterbox sinematik */}
-      <motion.div
+      <m.div
         aria-hidden="true"
         initial={reduceMotion ? false : { y: "-100%" }}
         animate={{ y: 0 }}
         transition={{ duration: 0.22 }}
         className="absolute inset-x-0 top-0 h-[7vh] bg-[#0B0D18]"
       />
-      <motion.div
+      <m.div
         aria-hidden="true"
         initial={reduceMotion ? false : { y: "100%" }}
         animate={{ y: 0 }}
@@ -136,7 +137,7 @@ export function EventCutscene({
 
       <div className="absolute inset-x-2 bottom-[calc(7vh+8px)] mx-auto max-w-[1000px]">
         {/* Pembicara setengah badan */}
-        <motion.div
+        <m.div
           initial={reduceMotion ? false : { x: -60, opacity: 0 }}
           animate={{ x: 0, opacity: 1 }}
           transition={{ duration: 0.26 }}
@@ -154,11 +155,11 @@ export function EventCutscene({
             talking={!done}
             className="sm:hidden"
           />
-        </motion.div>
+        </m.div>
 
         {/* Pilihan muncul setelah kalimat selesai */}
         {done ? (
-          <motion.div
+          <m.div
             initial={reduceMotion ? false : { opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.16 }}
@@ -180,7 +181,7 @@ export function EventCutscene({
                 <span className="leading-snug">{ch.label}</span>
               </PixelButton>
             ))}
-          </motion.div>
+          </m.div>
         ) : null}
 
         {/* Kotak dialog */}
@@ -192,7 +193,7 @@ export function EventCutscene({
             <span className="border-2 border-[#121526] bg-[#E4B03E] px-2 py-0.5 text-xs font-bold text-[#121526] shadow-[2px_2px_0_#121526]">
               {modal.speakerName}
             </span>
-            <span className="border-2 border-[#121526] bg-[#962823] px-1.5 py-0.5 text-[10px] font-bold text-[#F4C76B]">
+            <span className="border-2 border-[#121526] bg-[#962823] px-1.5 py-0.5 text-xs font-bold text-[#F4C76B]">
               {modal.event.badge}
             </span>
           </div>
@@ -201,7 +202,7 @@ export function EventCutscene({
               {modal.event.title}
             </h2>
             <p
-              className="mt-1 min-h-[3.2em] text-xs leading-relaxed text-[#F2F4F7] sm:text-sm"
+              className="mt-1 min-h-[3.2em] text-sm leading-relaxed text-[#F2F4F7] sm:text-sm"
               aria-label={fullText}
             >
               {fullText.slice(0, shown)}
@@ -214,12 +215,12 @@ export function EventCutscene({
                 </span>
               ) : null}
             </p>
-            <p className="mt-1 text-right text-[10px] font-bold text-[#C3CCD6]">
+            <p className="mt-1 text-right text-sm font-bold text-[#C3CCD6]">
               {done ? dict.gameplay.eventChoiceHint : dict.tutorial.klikUntukLanjut}
             </p>
           </div>
         </div>
       </div>
-    </motion.div>
+    </m.div>
   );
 }

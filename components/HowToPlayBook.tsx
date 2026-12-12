@@ -9,7 +9,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, m, useReducedMotion } from "framer-motion";
 import { GAME_TITLE } from "@/lib/config";
 import { getDrugById } from "@/lib/game/drugs";
 import { hasBrowserShortcutModifier } from "@/lib/game/input";
@@ -121,7 +121,7 @@ function BookPage({ index, side, onJump, onStartTutorial }: BookPageProps) {
             {GAME_TITLE}
           </div>
         </div>
-        <h3 className="mb-2 text-sm font-bold text-[#214056] uppercase">
+        <h3 className="mb-2 text-sm font-bold text-[#214056]">
           {p.daftarIsi}
         </h3>
         <ol className="space-y-1">
@@ -163,7 +163,7 @@ function BookPage({ index, side, onJump, onStartTutorial }: BookPageProps) {
         ) : null}
 
         {teks.pembuka ? (
-          <p className="mb-2 text-xs leading-relaxed text-[#273043]">
+          <p className="mb-2 text-sm leading-relaxed text-[#273043]">
             {teks.pembuka}
           </p>
         ) : null}
@@ -171,7 +171,7 @@ function BookPage({ index, side, onJump, onStartTutorial }: BookPageProps) {
         {halaman.ilustrasi === "kilau" ? (
           <div className="mb-2 flex items-center gap-2">
             <SparkleStrip />
-            <span className="border-2 border-[#121526] bg-[#121526] px-1.5 py-0.5 text-[10px] font-bold text-[#F4C76B] outline-2 outline-[#E4B03E]">
+            <span className="border-2 border-[#121526] bg-[#121526] px-1.5 py-0.5 text-xs font-bold text-[#F4C76B] outline-2 outline-[#E4B03E]">
               {dict.hud.interactKeyBadge}
             </span>
           </div>
@@ -203,7 +203,7 @@ function BookPage({ index, side, onJump, onStartTutorial }: BookPageProps) {
                     <PixelIcon name={ikon} size={20} />
                   ) : null}
                   <span className="min-w-0 flex-1 text-xs leading-snug">
-                    <span className="font-pixel-num mr-1 inline-block border border-[#121526] bg-[#DDE3EA] px-1 text-[10px] font-bold text-[#121526]">
+                    <span className="font-pixel-num mr-1 inline-block border border-[#121526] bg-[#DDE3EA] px-1 text-xs font-bold text-[#121526]">
                       {row.label}
                     </span>
                     <span className="text-[#273043]">{row.isi}</span>
@@ -215,7 +215,7 @@ function BookPage({ index, side, onJump, onStartTutorial }: BookPageProps) {
         ) : null}
 
         {teks.penutup ? (
-          <p className="mt-2 border-l-4 border-[#E4B03E] bg-[#F4C76B]/25 px-2 py-1 text-xs leading-relaxed font-bold text-[#214056]">
+          <p className="mt-2 border-l-4 border-[#E4B03E] bg-[#F4C76B]/25 px-2 py-1 text-sm leading-relaxed font-bold text-[#214056]">
             {teks.penutup}
           </p>
         ) : null}
@@ -244,7 +244,7 @@ function BookPage({ index, side, onJump, onStartTutorial }: BookPageProps) {
   return (
     <div className={`px-book-page px-book-page-${side} relative h-full w-full`}>
       <div className="h-full overflow-y-auto px-4 pt-4 pb-7 sm:px-5">{body}</div>
-      <span className="font-pixel-num pointer-events-none absolute bottom-1.5 left-0 w-full text-center text-[10px] font-bold text-[#6B7888]">
+      <span className="font-pixel-num pointer-events-none absolute bottom-1.5 left-0 w-full text-center text-xs font-bold text-[#6B7888]">
         {index + 1}
       </span>
       <span
@@ -385,7 +385,7 @@ export function HowToPlayBook({ onClose, onStartTutorial }: HowToPlayBookProps) 
         leftIdx = flip.from;
         rightIdx = flip.from + 3;
         leaf = (
-          <motion.div
+          <m.div
             key={`leaf-${flip.from}-f`}
             className="absolute top-0 left-1/2 h-full w-1/2"
             style={{ transformOrigin: "left center", transformStyle: "preserve-3d" }}
@@ -400,13 +400,13 @@ export function HowToPlayBook({ onClose, onStartTutorial }: HowToPlayBookProps) 
             <div className="px-book-face px-book-face-back absolute inset-0">
               {renderPage(flip.from + 2, "left")}
             </div>
-          </motion.div>
+          </m.div>
         );
       } else {
         leftIdx = flip.from - 2;
         rightIdx = flip.from + 1;
         leaf = (
-          <motion.div
+          <m.div
             key={`leaf-${flip.from}-b`}
             className="absolute top-0 left-0 h-full w-1/2"
             style={{ transformOrigin: "right center", transformStyle: "preserve-3d" }}
@@ -421,7 +421,7 @@ export function HowToPlayBook({ onClose, onStartTutorial }: HowToPlayBookProps) 
             <div className="px-book-face px-book-face-back absolute inset-0">
               {renderPage(flip.from - 1, "right")}
             </div>
-          </motion.div>
+          </m.div>
         );
       }
     }
@@ -447,7 +447,7 @@ export function HowToPlayBook({ onClose, onStartTutorial }: HowToPlayBookProps) 
 
     pagesContent = reduceMotion ? (
       <AnimatePresence initial={false}>
-        <motion.div
+        <m.div
           key={`spread-${pos}`}
           className="absolute inset-0"
           initial={{ opacity: 0 }}
@@ -456,7 +456,7 @@ export function HowToPlayBook({ onClose, onStartTutorial }: HowToPlayBookProps) 
           transition={{ duration: 0.18 }}
         >
           {staticSpread}
-        </motion.div>
+        </m.div>
       </AnimatePresence>
     ) : (
       <>
@@ -472,7 +472,7 @@ export function HowToPlayBook({ onClose, onStartTutorial }: HowToPlayBookProps) 
       staticIdx = flip.dir === 1 ? flip.from + 1 : flip.from;
       const leafIdx = flip.dir === 1 ? flip.from : flip.from - 1;
       leaf = (
-        <motion.div
+        <m.div
           key={`leaf-single-${flip.from}-${flip.dir}`}
           className="absolute inset-0"
           style={{ transformOrigin: "left center", transformStyle: "preserve-3d" }}
@@ -485,7 +485,7 @@ export function HowToPlayBook({ onClose, onStartTutorial }: HowToPlayBookProps) 
             {renderPage(leafIdx, "single")}
           </div>
           <div className="px-book-face px-book-face-back px-book-page absolute inset-0" />
-        </motion.div>
+        </m.div>
       );
     }
 
@@ -503,7 +503,7 @@ export function HowToPlayBook({ onClose, onStartTutorial }: HowToPlayBookProps) 
 
     pagesContent = reduceMotion ? (
       <AnimatePresence initial={false}>
-        <motion.div
+        <m.div
           key={`single-${pos}`}
           className="absolute inset-0"
           initial={{ opacity: 0 }}
@@ -512,7 +512,7 @@ export function HowToPlayBook({ onClose, onStartTutorial }: HowToPlayBookProps) 
           transition={{ duration: 0.18 }}
         >
           {staticSingle}
-        </motion.div>
+        </m.div>
       </AnimatePresence>
     ) : (
       <>
@@ -523,13 +523,14 @@ export function HowToPlayBook({ onClose, onStartTutorial }: HowToPlayBookProps) 
   }
 
   return (
-    <motion.div
+    <m.div
       key="how-to-play-book"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={PIXEL_STEP_TRANSITION}
-      className="px-safe-pad fixed inset-0 z-40 flex items-center justify-center bg-[#121526]/85 p-2 sm:p-4"
+      data-ui-modal="true"
+          className="px-safe-pad fixed inset-0 z-(--z-buku) flex items-center justify-center bg-[#121526]/85 p-2 sm:p-4"
       onClick={onClose}
     >
       <div
@@ -555,7 +556,7 @@ export function HowToPlayBook({ onClose, onStartTutorial }: HowToPlayBookProps) 
                   type="button"
                   onClick={() => jump(halamanPertamaBab(bab))}
                   aria-current={active ? "page" : undefined}
-                  className={`border-2 border-b-0 border-[#121526] px-2 text-[11px] font-bold text-[#121526] transition-[padding] focus-visible:outline-2 focus-visible:outline-[#F4C76B] ${
+                  className={`border-2 border-b-0 border-[#121526] px-2 text-xs font-bold text-[#121526] transition-[padding] focus-visible:outline-2 focus-visible:outline-[#F4C76B] ${
                     active ? "pt-2 pb-1.5" : "pt-1 pb-0.5 opacity-85 hover:pt-1.5"
                   }`}
                   style={{ backgroundColor: BAB_WARNA[bab] }}
@@ -614,7 +615,7 @@ export function HowToPlayBook({ onClose, onStartTutorial }: HowToPlayBookProps) 
             >
               {formatTeks(p.halamanDari, { n: pageLabel, total })}
             </span>
-            <span className="mt-0.5 hidden text-[10px] font-bold text-[#C3CCD6] md:block">
+            <span className="mt-0.5 hidden text-xs font-bold text-[#C3CCD6] md:block">
               {p.petunjukBalik}
             </span>
           </div>
@@ -631,6 +632,6 @@ export function HowToPlayBook({ onClose, onStartTutorial }: HowToPlayBookProps) 
           </PixelButton>
         </div>
       </div>
-    </motion.div>
+    </m.div>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m } from "framer-motion";
 import { getDictionary } from "@/lib/i18n";
 import { useGameStore } from "@/lib/store/game-store";
 import {
@@ -39,13 +39,14 @@ export function OrientationGuard() {
   return (
     <AnimatePresence>
       {visible ? (
-        <motion.div
+        <m.div
           key="orientation-guard"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={PIXEL_STEP_TRANSITION}
-          className="px-bg-lobby px-safe-pad fixed inset-0 z-50 flex items-center justify-center p-4"
+          data-ui-modal="true"
+          className="px-bg-lobby px-safe-pad fixed inset-0 z-(--z-orientasi) flex items-center justify-center p-4"
         >
           <div className="px-panel-slate w-full max-w-sm p-3 text-left text-[#F2F4F7]">
             <div className="mb-3 flex items-center gap-3 border-b-2 border-[#121526] pb-2.5">
@@ -57,7 +58,7 @@ export function OrientationGuard() {
               </h2>
             </div>
 
-            <p className="mb-4 text-xs leading-relaxed text-[#DDE3EA]">
+            <p className="mb-4 text-sm leading-relaxed text-[#DDE3EA]">
               {dict.orientation.description}
             </p>
 
@@ -70,7 +71,7 @@ export function OrientationGuard() {
               <span>{dict.orientation.continueAnyway}</span>
             </PixelButton>
           </div>
-        </motion.div>
+        </m.div>
       ) : null}
     </AnimatePresence>
   );

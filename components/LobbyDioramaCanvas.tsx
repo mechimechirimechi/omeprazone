@@ -1,5 +1,6 @@
 "use client";
 
+import { fontKanvas } from "@/lib/game/font-kanvas";
 import { useEffect, useRef } from "react";
 import { CANVAS_BALANCE, SHADOW_BALANCE } from "@/lib/game/balance";
 import { renderShadows, type ShadowSpec } from "@/lib/game/shadows";
@@ -801,7 +802,7 @@ export function LobbyDioramaCanvas({
               const cx = Math.round(px + tileSize / 2);
               const by = dy - 10;
               ctx.save();
-              ctx.font = "bold 9px monospace";
+              ctx.font = fontKanvas(12);
               ctx.textAlign = "center";
               ctx.textBaseline = "middle";
               const tw = Math.ceil(ctx.measureText(wp.badge).width + 10);
