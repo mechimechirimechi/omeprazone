@@ -1,3 +1,4 @@
+import { isE2eMode } from "./e2e";
 import type {
   CharacterId,
   DifficultyId,
@@ -247,7 +248,8 @@ export async function submitLeaderboardScore(
     created_at: new Date().toISOString(),
   };
 
-  if (!sudahMasuk || !activeShiftSessionToken) {
+  // Sesi tes otomatis (`?e2e=1`) bisa mempercepat waktu: skornya hanya disimpan lokal.
+  if (!sudahMasuk || !activeShiftSessionToken || isE2eMode()) {
     insertLocalEntry(localRecord);
     return { ok: true, mode: "local", perluMasuk: !sudahMasuk };
   }

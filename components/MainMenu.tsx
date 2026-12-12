@@ -34,17 +34,17 @@ export function MainMenu() {
   );
 
   return (
-    <div className="px-safe-pad relative z-10 flex h-full w-full flex-col justify-between overflow-y-auto p-3 sm:p-5">
+    <div className="px-safe-pad relative z-10 flex h-full w-full flex-col justify-between overflow-y-auto p-2.5 sm:p-3">
       {/* ======================================================================
           1. BARIS ATAS RINGKAS: Plakat Judul di Kiri Atas + Utilitas Kanan Atas
              (Hanya berada di atas dinding utara sehingga tidak menutupi karakter)
          ====================================================================== */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <m.header
           initial={{ opacity: 0, y: -6 }}
           animate={{ opacity: 1, y: 0 }}
           transition={PIXEL_STEP_TRANSITION}
-          className="px-panel-slate flex items-center gap-3 px-3.5 py-2 text-left text-[var(--px-paper)]"
+          className="px-panel-slate flex items-center gap-2 px-3.5 py-2 text-left text-[var(--px-paper)]"
         >
           <div className="flex items-center border-2 border-[var(--px-ink)] bg-[var(--px-ink-dark)] px-1 pt-0.5 shadow-[inset_0_0_0_2px_var(--px-gold)]">
             <GameIconBadge size={40} />

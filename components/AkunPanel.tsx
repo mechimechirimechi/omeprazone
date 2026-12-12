@@ -11,15 +11,29 @@ import {
   type AlasanPassword,
   type AlasanUsername,
 } from "@/lib/auth/aturan";
-import { daftarAkun, gantiPasswordAkun, type HasilAkun, masukAkun } from "@/lib/auth/klien";
+import {
+  daftarAkun,
+  gantiPasswordAkun,
+  type HasilAkun,
+  masukAkun,
+} from "@/lib/auth/klien";
 import { useGameStore } from "@/lib/store/game-store";
 import { ambilTeks, formatTeks } from "@/lib/teks";
 import { PixelButton, PixelIcon, PixelSegmentedBar } from "./ui/PixelUI";
 
 type Tab = "masuk" | "daftar";
-const WARNA_KEKUATAN = ["var(--px-red)", "#E07B39", "var(--px-gold)", "var(--px-mint)", "#3F8F6F"] as const;
+const WARNA_KEKUATAN = [
+  "var(--px-red)",
+  "#E07B39",
+  "var(--px-gold)",
+  "var(--px-mint)",
+  "#3F8F6F",
+] as const;
 
-function pesanUsername(a: AlasanUsername, g: ReturnType<typeof ambilTeks>["akun"]["galat"]): string {
+function pesanUsername(
+  a: AlasanUsername,
+  g: ReturnType<typeof ambilTeks>["akun"]["galat"],
+): string {
   return {
     kosong: g.usernameKosong,
     pendek: g.usernamePendek,
@@ -30,7 +44,10 @@ function pesanUsername(a: AlasanUsername, g: ReturnType<typeof ambilTeks>["akun"
   }[a];
 }
 
-function pesanPassword(a: AlasanPassword, g: ReturnType<typeof ambilTeks>["akun"]["galat"]): string {
+function pesanPassword(
+  a: AlasanPassword,
+  g: ReturnType<typeof ambilTeks>["akun"]["galat"],
+): string {
   return {
     pendek: g.passwordPendek,
     panjang: g.passwordPanjang,
@@ -40,7 +57,10 @@ function pesanPassword(a: AlasanPassword, g: ReturnType<typeof ambilTeks>["akun"
   }[a];
 }
 
-function pesanServer(h: Extract<HasilAkun, { ok: false }>, g: ReturnType<typeof ambilTeks>["akun"]["galat"]): string {
+function pesanServer(
+  h: Extract<HasilAkun, { ok: false }>,
+  g: ReturnType<typeof ambilTeks>["akun"]["galat"],
+): string {
   if (h.status === 0) return g.jaringan;
   return h.pesan ?? g.layananSibuk;
 }
@@ -49,14 +69,17 @@ function Kolom({
   label,
   ui,
   ...props
-}: React.InputHTMLAttributes<HTMLInputElement> & { label: string; ui: string }) {
+}: React.InputHTMLAttributes<HTMLInputElement> & {
+  label: string;
+  ui: string;
+}) {
   return (
     <label className="block text-xs font-bold text-[var(--px-ink)]">
-      <span className="mb-1 block">{label}</span>
+      <span className="mb-0.5 block">{label}</span>
       <input
         {...props}
         data-ui={ui}
-        className="px-inset w-full px-2 py-2 text-sm font-normal text-[var(--px-ink)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--px-gold)]"
+        className="px-inset w-full bg-[var(--px-white)] px-2 py-1.5 text-sm font-normal text-[var(--px-ink)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--px-gold)]"
       />
     </label>
   );
@@ -74,7 +97,10 @@ function MeterKekuatan({ nilai }: { nilai: number }) {
         fillHex={WARNA_KEKUATAN[nilai] ?? WARNA_KEKUATAN[0]}
         hiHex="var(--px-paper)"
       />
-      <p className="text-xs font-bold text-[var(--px-ink-muted)]" aria-live="polite">
+      <p
+        className="text-xs font-bold text-[var(--px-ink-muted)]"
+        aria-live="polite"
+      >
         {formatTeks(dict.akun.kekuatanLabel, { nilai: label })}
       </p>
     </div>
@@ -125,7 +151,8 @@ export function AkunPanel() {
       return setGalat(t.galat.kredensial);
     }
     setSibuk(true);
-    const h = tab === "daftar" ? await daftarAkun(nama, pw) : await masukAkun(nama, pw);
+    const h =
+      tab === "daftar" ? await daftarAkun(nama, pw) : await masukAkun(nama, pw);
     setSibuk(false);
     if (!h.ok) {
       setPw("");
@@ -134,7 +161,11 @@ export function AkunPanel() {
     }
     bersihkanPassword();
     const akhir = h.username ?? nama;
-    setInfo(formatTeks(tab === "daftar" ? t.berhasilDaftar : t.berhasilMasuk, { username: akhir }));
+    setInfo(
+      formatTeks(tab === "daftar" ? t.berhasilDaftar : t.berhasilMasuk, {
+        username: akhir,
+      }),
+    );
     await setAkunMasuk(akhir);
   };
 
@@ -165,12 +196,20 @@ export function AkunPanel() {
   const pesan = (
     <>
       {galat && (
-        <p role="alert" data-ui="galat-akun" className="border-2 border-[var(--px-red)] bg-[#FBE3E1] px-2 py-1.5 text-sm font-bold text-[#8E2620]">
+        <p
+          role="alert"
+          data-ui="galat-akun"
+          className="border-2 border-[var(--px-red)] bg-[#FBE3E1] px-2 py-1.5 text-sm font-bold text-[#8E2620]"
+        >
           {galat}
         </p>
       )}
       {info && (
-        <p role="status" data-ui="info-akun" className="border-2 border-[var(--px-mint-shad)] bg-[#E2F4EC] px-2 py-1.5 text-sm font-bold text-[#1F5A45]">
+        <p
+          role="status"
+          data-ui="info-akun"
+          className="border-2 border-[var(--px-mint-shad)] bg-[#E2F4EC] px-2 py-1.5 text-sm font-bold text-[#1F5A45]"
+        >
           {info}
         </p>
       )}
@@ -179,103 +218,205 @@ export function AkunPanel() {
 
   if (statusAkun === "masuk" && username) {
     return (
-      <div data-ui="panel-akun" data-status="masuk" className="space-y-3">
-        <div className="px-panel-rx flex items-center gap-2 p-3">
-          <PixelIcon name="lock" size={24} />
-          <span className="text-sm font-bold" data-ui="username-aktif">
-            {formatTeks(t.masukSebagai, { username })}
-          </span>
+      <div
+        data-ui="panel-akun"
+        data-status="masuk"
+        className="grid gap-2.5 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:items-start"
+      >
+        <div className="space-y-2">
+          <div className="px-panel-rx flex items-center gap-2 p-2.5">
+            <PixelIcon name="lock" size={24} />
+            <span className="text-sm font-bold" data-ui="username-aktif">
+              {formatTeks(t.masukSebagai, { username })}
+            </span>
+          </div>
+          {pesan}
+          <PixelButton
+            variant="warn"
+            sfxCue="click"
+            onClick={() => void keluar()}
+            disabled={sibuk}
+            data-ui="tombol-keluar"
+            className="w-full text-sm"
+          >
+            {t.tombolKeluar}
+          </PixelButton>
         </div>
-        {pesan}
-        <form onSubmit={ganti} className="px-inset space-y-2.5 p-3" data-ui="form-ganti-password">
+        <form
+          onSubmit={ganti}
+          className="px-inset space-y-2 bg-[var(--px-sterile)] p-2.5"
+          data-ui="form-ganti-password"
+        >
           <p className="text-sm font-bold">{t.tombolGanti}</p>
-          <Kolom label={t.passwordLama} ui="password-lama" type="password" autoComplete="current-password" value={lama} onChange={(e) => setLama(e.target.value)} maxLength={200} required />
-          <Kolom label={t.passwordBaru} ui="password-baru" type="password" autoComplete="new-password" value={baru} onChange={(e) => setBaru(e.target.value)} maxLength={200} minLength={PASSWORD_MIN} required />
+          <Kolom
+            label={t.passwordLama}
+            ui="password-lama"
+            type="password"
+            autoComplete="current-password"
+            value={lama}
+            onChange={(e) => setLama(e.target.value)}
+            maxLength={200}
+            required
+          />
+          <Kolom
+            label={t.passwordBaru}
+            ui="password-baru"
+            type="password"
+            autoComplete="new-password"
+            value={baru}
+            onChange={(e) => setBaru(e.target.value)}
+            maxLength={200}
+            minLength={PASSWORD_MIN}
+            required
+          />
           {baru && <MeterKekuatan nilai={kekuatanPassword(baru, username)} />}
-          <Kolom label={t.passwordUlang} ui="password-baru-ulang" type="password" autoComplete="new-password" value={baru2} onChange={(e) => setBaru2(e.target.value)} maxLength={200} required />
-          <PixelButton type="submit" variant="secondary" sfxCue="confirm" disabled={sibuk} className="w-full text-sm">
+          <Kolom
+            label={t.passwordUlang}
+            ui="password-baru-ulang"
+            type="password"
+            autoComplete="new-password"
+            value={baru2}
+            onChange={(e) => setBaru2(e.target.value)}
+            maxLength={200}
+            required
+          />
+          <PixelButton
+            type="submit"
+            variant="secondary"
+            sfxCue="confirm"
+            disabled={sibuk}
+            className="w-full text-sm"
+          >
             {sibuk ? t.memproses : t.tombolSimpanPassword}
           </PixelButton>
-          <p className="text-xs text-[var(--px-ink-muted)]">{t.peringatanLupa}</p>
+          <p className="text-xs text-[var(--px-ink-muted)]">
+            {t.peringatanLupa}
+          </p>
         </form>
-        <PixelButton variant="warn" sfxCue="click" onClick={() => void keluar()} disabled={sibuk} data-ui="tombol-keluar" className="w-full text-sm">
-          {t.tombolKeluar}
-        </PixelButton>
       </div>
     );
   }
 
   return (
-    <div data-ui="panel-akun" data-status={statusAkun} className="space-y-3">
-      <p className="text-sm leading-snug text-[var(--px-ink-muted)]">{t.tamuInfo}</p>
-      <p className="text-sm leading-snug font-bold text-[var(--px-slate-shad)]">{t.keuntungan}</p>
-      <div className="grid grid-cols-2 gap-2" role="tablist">
-        {(["masuk", "daftar"] as const).map((x) => (
-          <PixelButton
-            key={x}
-            role="tab"
-            aria-selected={tab === x}
-            variant={tab === x ? "primary" : "slate"}
-            sfxCue="click"
-            data-ui={`tab-${x}`}
-            onClick={() => {
-              setTab(x);
-              setGalat(null);
-              setInfo(null);
-            }}
-            className="text-sm"
-          >
-            {x === "masuk" ? t.tabMasuk : t.tabDaftar}
-          </PixelButton>
-        ))}
-      </div>
-      {pesan}
-      <form onSubmit={kirim} className="px-inset space-y-2.5 p-3" data-ui={`form-${tab}`} noValidate>
-        <Kolom
-          label={t.username}
-          ui="input-username"
-          type="text"
-          autoComplete="username"
-          autoCapitalize="none"
-          spellCheck={false}
-          inputMode="text"
-          value={u}
-          onChange={(e) => setU(e.target.value.toLowerCase())}
-          maxLength={USERNAME_MAKS}
-          required
-        />
-        {tab === "daftar" && <p className="text-xs text-[var(--px-ink-muted)]">{t.petunjukUsername}</p>}
-        <Kolom
-          label={t.password}
-          ui="input-password"
-          type="password"
-          autoComplete={tab === "daftar" ? "new-password" : "current-password"}
-          value={pw}
-          onChange={(e) => setPw(e.target.value)}
-          maxLength={200}
-          required
-        />
+    <div
+      data-ui="panel-akun"
+      data-status={statusAkun}
+      className="grid gap-2.5 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:items-start"
+    >
+      <div className="space-y-2">
+        <p className="text-sm leading-snug text-[var(--px-ink-muted)]">
+          {t.tamuInfo}
+        </p>
+        <p className="text-sm leading-snug font-bold text-[var(--px-slate-shad)]">
+          {t.keuntungan}
+        </p>
+        <div className="grid grid-cols-2 gap-2" role="tablist">
+          {(["masuk", "daftar"] as const).map((x) => (
+            <PixelButton
+              key={x}
+              role="tab"
+              aria-selected={tab === x}
+              variant={tab === x ? "primary" : "slate"}
+              sfxCue="click"
+              data-ui={`tab-${x}`}
+              onClick={() => {
+                setTab(x);
+                setGalat(null);
+                setInfo(null);
+              }}
+              className="text-sm"
+            >
+              {x === "masuk" ? t.tabMasuk : t.tabDaftar}
+            </PixelButton>
+          ))}
+        </div>
         {tab === "daftar" && (
-          <>
-            <p className="text-xs text-[var(--px-ink-muted)]">{t.petunjukPassword}</p>
-            {pw && <MeterKekuatan nilai={kekuatanPassword(pw, normalisasiUsername(u))} />}
-            <Kolom
-              label={t.passwordUlang}
-              ui="input-password-ulang"
-              type="password"
-              autoComplete="new-password"
-              value={pw2}
-              onChange={(e) => setPw2(e.target.value)}
-              maxLength={200}
-              required
-            />
-          </>
+          <ul className="list-inside list-disc space-y-0.5 text-xs leading-snug text-[var(--px-ink-muted)]">
+            <li id="petunjuk-username">{t.petunjukUsername}</li>
+            <li id="petunjuk-password">{t.petunjukPassword}</li>
+          </ul>
         )}
-        <PixelButton type="submit" variant="primary" sfxCue="confirm" disabled={sibuk} data-ui="tombol-kirim-akun" className="w-full text-sm">
-          {sibuk ? t.memproses : tab === "daftar" ? t.tombolDaftar : t.tombolMasuk}
-        </PixelButton>
-        <p className="text-xs text-[#8E2620]" data-ui="peringatan-lupa">{t.peringatanLupa}</p>
-      </form>
+        <p
+          className="text-xs leading-snug text-[#8E2620]"
+          data-ui="peringatan-lupa"
+        >
+          {t.peringatanLupa}
+        </p>
+      </div>
+      <div className="space-y-2">
+        {pesan}
+        <form
+          onSubmit={kirim}
+          className="px-inset space-y-2 bg-[var(--px-sterile)] p-2.5"
+          data-ui={`form-${tab}`}
+          noValidate
+        >
+          <Kolom
+            label={t.username}
+            ui="input-username"
+            type="text"
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            inputMode="text"
+            value={u}
+            onChange={(e) => setU(e.target.value.toLowerCase())}
+            maxLength={USERNAME_MAKS}
+            aria-describedby={
+              tab === "daftar" ? "petunjuk-username" : undefined
+            }
+            required
+          />
+          <Kolom
+            label={t.password}
+            ui="input-password"
+            type="password"
+            autoComplete={
+              tab === "daftar" ? "new-password" : "current-password"
+            }
+            aria-describedby={
+              tab === "daftar" ? "petunjuk-password" : undefined
+            }
+            value={pw}
+            onChange={(e) => setPw(e.target.value)}
+            maxLength={200}
+            required
+          />
+          {tab === "daftar" && (
+            <>
+              {pw && (
+                <MeterKekuatan
+                  nilai={kekuatanPassword(pw, normalisasiUsername(u))}
+                />
+              )}
+              <Kolom
+                label={t.passwordUlang}
+                ui="input-password-ulang"
+                type="password"
+                autoComplete="new-password"
+                value={pw2}
+                onChange={(e) => setPw2(e.target.value)}
+                maxLength={200}
+                required
+              />
+            </>
+          )}
+          <PixelButton
+            type="submit"
+            variant="primary"
+            sfxCue="confirm"
+            disabled={sibuk}
+            data-ui="tombol-kirim-akun"
+            className="w-full text-sm"
+          >
+            {sibuk
+              ? t.memproses
+              : tab === "daftar"
+                ? t.tombolDaftar
+                : t.tombolMasuk}
+          </PixelButton>
+        </form>
+      </div>
     </div>
   );
 }

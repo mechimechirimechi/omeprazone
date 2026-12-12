@@ -421,7 +421,7 @@ export function GameplayModals({
           exit={{ opacity: 0 }}
           transition={PIXEL_STEP_TRANSITION}
           data-ui-modal="true"
-          className="px-safe-pad fixed inset-0 z-(--z-modal) flex items-center justify-center bg-[var(--px-ink)]/85 p-3 sm:p-5"
+          className="px-safe-pad fixed inset-0 z-(--z-modal) flex items-center justify-center bg-[var(--px-ink)]/85 p-2 sm:p-3"
         >
           <m.div
             key={modal.kind}
@@ -429,7 +429,7 @@ export function GameplayModals({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 6 }}
             transition={PIXEL_STEP_TRANSITION}
-            className={`${panelClass} ${tutorialPanelSorot} flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden text-left`}
+            className={`${panelClass} ${tutorialPanelSorot} flex max-h-full w-full max-w-2xl flex-col overflow-hidden text-left`}
           >
             {/* Strip langkah tutorial (hanya di mode tutorial) */}
             {tutorial ? (
@@ -457,7 +457,7 @@ export function GameplayModals({
             {/* 1. PRESCRIPTION (RX) SLIP — Papan Klip Kayu Asimetris */}
             {modal.kind === "prescription" && (
               <>
-                <div className="flex items-center justify-between gap-2 border-b-2 border-[var(--px-wood)] bg-[var(--px-slate-shad)] px-3 py-2 text-[var(--px-paper)]">
+                <div className="px-titlebar">
                   <div className="flex items-center gap-2">
                     <PixelIcon name="rx" size={24} />
                     <span className="text-xs font-bold tracking-wider text-[var(--px-mint-hi)]">
@@ -469,7 +469,7 @@ export function GameplayModals({
                       {modal.ticketCode}
                     </span>
                     <PixelButton
-                      variant="slate"
+                      variant="secondary"
                       sfxCue="panel_close"
                       aria-label={dict.common.close}
                       onClick={() => onAction({ type: "close_modal" })}
@@ -479,8 +479,8 @@ export function GameplayModals({
                   </div>
                 </div>
 
-                <div className="space-y-3 overflow-y-auto p-3 sm:p-4">
-                  <div className="grid gap-3 sm:grid-cols-12">
+                <div className="space-y-2 overflow-y-auto p-2.5 sm:p-3">
+                  <div className="grid gap-2 sm:grid-cols-12">
                     {/* Kolom Kiri (4): Identitas Pasien & Antrean */}
                     <div className="px-inset flex flex-col justify-between p-2.5 sm:col-span-4">
                       <div>
@@ -685,7 +685,7 @@ export function GameplayModals({
             {/* 3. PATIENT COUNSELING / KONSULTASI TELEPON DOSIS (3 OPSI BERWAKTU) */}
             {modal.kind === "counseling" && (
               <>
-                <div className="flex items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] bg-[var(--px-slate-shad)] px-3 py-2 text-[var(--px-paper)]">
+                <div className="px-titlebar">
                   <div className="flex items-center gap-2">
                     <PixelIcon name="moral" size={24} />
                     <span className="text-xs font-bold tracking-wider text-[var(--px-mint-hi)]">
@@ -699,7 +699,7 @@ export function GameplayModals({
                   </span>
                 </div>
 
-                <div className="space-y-3 overflow-y-auto p-3 sm:p-4">
+                <div className="space-y-2 overflow-y-auto p-2.5 sm:p-3">
                   <PixelSegmentedBar
                     value={modal.remainingSeconds}
                     max={Math.max(1, modal.totalSeconds)}
@@ -710,7 +710,7 @@ export function GameplayModals({
                     heightPx={8}
                   />
 
-                  <div className="px-panel-rx flex items-start gap-3 p-2.5">
+                  <div className="px-panel-rx flex items-start gap-2 p-2.5">
                     <DrugBoxSprite
                       colorIndex={modal.drug.boxColorIndex}
                       size={32}
@@ -755,7 +755,7 @@ export function GameplayModals({
             {/* 4. MODAL PANTRI & ISTIRAHAT */}
             {modal.kind === "pantry" && (
               <>
-                <div className="flex items-center justify-between gap-2 border-b-2 border-[var(--px-wood)] bg-[var(--px-slate-shad)] px-3 py-2 text-[var(--px-paper)]">
+                <div className="px-titlebar">
                   <div className="flex items-center gap-2">
                     <PixelIcon name="coffee" size={24} />
                     <span className="text-xs font-bold tracking-wider text-[var(--px-gold-hi)]">
@@ -763,7 +763,7 @@ export function GameplayModals({
                     </span>
                   </div>
                   <PixelButton
-                    variant="slate"
+                    variant="secondary"
                     sfxCue="panel_close"
                     aria-label={dict.common.close}
                     onClick={() => onAction({ type: "close_modal" })}
@@ -772,7 +772,7 @@ export function GameplayModals({
                   </PixelButton>
                 </div>
 
-                <div className="space-y-3 p-3 sm:p-4">
+                <div className="space-y-2 p-2.5 sm:p-3">
                   <div>
                     <h3 className="text-base font-bold text-[var(--px-ink)]">
                       {dict.gameplay.pantryModalTitle}
@@ -845,7 +845,7 @@ export function GameplayModals({
             {/* 6. GUDANG: SELEKSI BATCH FEFO */}
             {modal.kind === "gudang_fefo" && (
               <>
-                <div className="flex items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] bg-[var(--px-slate-shad)] px-3 py-2 text-[var(--px-paper)]">
+                <div className="px-titlebar">
                   <div className="flex items-center gap-2">
                     <PixelIcon name="box" size={24} />
                     <span className="text-xs font-bold tracking-wider text-[var(--px-mint-hi)]">
@@ -853,7 +853,7 @@ export function GameplayModals({
                     </span>
                   </div>
                   <PixelButton
-                    variant="slate"
+                    variant="secondary"
                     sfxCue="panel_close"
                     aria-label={dict.common.close}
                     onClick={() => onAction({ type: "close_modal" })}
@@ -862,7 +862,7 @@ export function GameplayModals({
                   </PixelButton>
                 </div>
 
-                <div className="space-y-3 p-3 sm:p-4">
+                <div className="space-y-2 p-2.5 sm:p-3">
                   <div className="px-inset flex items-start gap-2.5 p-2.5">
                     <DrugBoxSprite
                       colorIndex={modal.drug.boxColorIndex}
@@ -920,7 +920,7 @@ export function GameplayModals({
             {/* 7. RAWAT INAP: SLIP ORDER BANGSAL / STAT */}
             {modal.kind === "rawat_inap_order" && (
               <>
-                <div className="flex items-center justify-between gap-2 border-b-2 border-[var(--px-wood)] bg-[var(--px-slate-shad)] px-3 py-2 text-[var(--px-paper)]">
+                <div className="px-titlebar">
                   <div className="flex items-center gap-2">
                     <PixelIcon name="trolley" size={24} />
                     <span className="text-xs font-bold tracking-wider text-[var(--px-mint-hi)]">
@@ -928,7 +928,7 @@ export function GameplayModals({
                     </span>
                   </div>
                   <PixelButton
-                    variant="slate"
+                    variant="secondary"
                     sfxCue="panel_close"
                     aria-label={dict.common.close}
                     onClick={() => onAction({ type: "close_modal" })}
@@ -937,7 +937,7 @@ export function GameplayModals({
                   </PixelButton>
                 </div>
 
-                <div className="space-y-3 p-3 sm:p-4">
+                <div className="space-y-2 p-2.5 sm:p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="text-base font-bold text-[var(--px-ink)]">
                       {modal.wardName}
@@ -955,7 +955,7 @@ export function GameplayModals({
                     </span>
                   </div>
 
-                  <div className="px-inset flex items-start gap-3 p-3">
+                  <div className="px-inset flex items-start gap-2 p-3">
                     <DrugBoxSprite
                       colorIndex={modal.drug.boxColorIndex}
                       size={40}
@@ -996,7 +996,7 @@ export function GameplayModals({
             {/* 8. UNIT VAS: VERIFIKASI DRIVE-THRU & MAIL RX */}
             {modal.kind === "vas_verify" && (
               <>
-                <div className="flex items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] bg-[var(--px-slate-shad)] px-3 py-2 text-[var(--px-paper)]">
+                <div className="px-titlebar">
                   <div className="flex items-center gap-2">
                     <PixelIcon
                       name={modal.channel === "drive_thru" ? "car" : "box"}
@@ -1010,7 +1010,7 @@ export function GameplayModals({
                     </span>
                   </div>
                   <PixelButton
-                    variant="slate"
+                    variant="secondary"
                     sfxCue="panel_close"
                     aria-label={dict.common.close}
                     onClick={() => onAction({ type: "close_modal" })}
@@ -1019,7 +1019,7 @@ export function GameplayModals({
                   </PixelButton>
                 </div>
 
-                <div className="space-y-3 p-3 sm:p-4">
+                <div className="space-y-2 p-2.5 sm:p-3">
                   <div className="px-panel-rx space-y-2 p-2.5">
                     <div className="flex items-center gap-2.5 border-b border-[var(--px-sterile-shad)] pb-2">
                       <DrugBoxSprite
@@ -1106,7 +1106,7 @@ export function GameplayModals({
             {/* 9. RUANG PACKING: PENGHITUNG UNIT TABLET */}
             {modal.kind === "packing_count" && (
               <>
-                <div className="flex items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] bg-[var(--px-slate-shad)] px-3 py-2 text-[var(--px-paper)]">
+                <div className="px-titlebar">
                   <div className="flex items-center gap-2">
                     <PixelIcon name="ppe" size={24} />
                     <span className="text-xs font-bold tracking-wider text-[var(--px-mint-hi)]">
@@ -1114,7 +1114,7 @@ export function GameplayModals({
                     </span>
                   </div>
                   <PixelButton
-                    variant="slate"
+                    variant="secondary"
                     sfxCue="panel_close"
                     aria-label={dict.common.close}
                     onClick={() => onAction({ type: "close_modal" })}
@@ -1123,7 +1123,7 @@ export function GameplayModals({
                   </PixelButton>
                 </div>
 
-                <div className="space-y-3 p-3 sm:p-4">
+                <div className="space-y-2 p-2.5 sm:p-3">
                   <div className="flex items-center gap-2.5">
                     <DrugBoxSprite
                       colorIndex={modal.drug.boxColorIndex}

@@ -58,12 +58,12 @@ export function ShiftSetup() {
   );
 
   return (
-    <div className="px-safe-pad relative z-10 flex h-full w-full items-center justify-center overflow-y-auto p-3 sm:p-5">
+    <div className="px-safe-pad relative z-10 flex h-full w-full items-center justify-center overflow-y-auto p-2.5 sm:p-3">
       <m.div
         initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
         transition={PIXEL_STEP_TRANSITION}
-        className="grid max-h-[94vh] w-full max-w-5xl gap-3 overflow-y-auto text-left sm:grid-cols-12 sm:gap-4"
+        className="grid max-h-[94vh] w-full max-w-5xl gap-2 overflow-y-auto text-left sm:grid-cols-12 sm:gap-4"
       >
         {/* KOLOM KIRI (4 kolom): ID Card Apoteker Bertugas + Ringkasan & Satu Aksi Utama */}
         <aside className="px-panel-slate flex flex-col justify-between p-3 sm:col-span-4">
@@ -165,7 +165,7 @@ export function ShiftSetup() {
         </aside>
 
         {/* KOLOM KANAN (8 kolom): Papan Klip Penugasan Unit & Parameter Shift */}
-        <section className="px-panel-rx flex flex-col justify-between space-y-3.5 p-3 sm:col-span-8 sm:p-4">
+        <section className="px-panel-rx flex flex-col justify-between space-y-3.5 p-3 sm:col-span-8 sm:p-3">
           {/* 1. Pemilihan Unit Farmasi dengan Sprite Aset Khas Tiap Unit */}
           <div>
             <div className="mb-2 flex items-center justify-between">
@@ -202,7 +202,7 @@ export function ShiftSetup() {
             </div>
 
             {/* Detail SOP Unit Terpilih (Inset Kertas Klinis) */}
-            <div className="px-inset flex items-start gap-3 p-2.5">
+            <div className="px-inset flex items-start gap-2 p-2.5">
               <RoleAssetSprite role={selectedRole} className="mt-0.5" />
               <div className="min-w-0 flex-1">
                 <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
@@ -221,7 +221,7 @@ export function ShiftSetup() {
           </div>
 
           {/* 2. Baris Asimetris 7:5 — Tingkat Kesulitan & Durasi Shift */}
-          <div className="grid gap-3 border-t-2 border-[var(--px-sterile-shad)] pt-3 sm:grid-cols-12">
+          <div className="grid gap-2 border-t-2 border-[var(--px-sterile-shad)] pt-3 sm:grid-cols-12">
             <div className="sm:col-span-7">
               <h3 className="mb-1.5 flex items-center gap-1.5 text-xs font-bold tracking-wider text-[var(--px-slate-shad)]">
                 <PixelIcon name="kacau" size={16} />

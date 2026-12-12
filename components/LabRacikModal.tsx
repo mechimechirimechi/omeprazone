@@ -235,7 +235,7 @@ export function LabRacikModal({
       data-ui-modal="true"
       data-ui="lab-racik"
       data-tahap={state.tahap}
-      className="px-safe-pad fixed inset-0 z-(--z-modal) flex items-center justify-center bg-[var(--px-ink)]/85 p-2 sm:p-5"
+      className="px-safe-pad fixed inset-0 z-(--z-modal) flex items-center justify-center bg-[var(--px-ink)]/85 p-2 sm:p-3"
     >
       <div
         role="dialog"
