@@ -8,7 +8,22 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ProgresResep } from "@/lib/game/resep-progress";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/server";
 import { emailSintetis } from "./aturan";
-import type { BarisSkor, HasilSimpanSkor, LayananAkun, PenyediaAuth, PenyimpanBatasLaju, PenyimpanSkor, SesiToken, SkorBaru } from "./penyedia";
+import type {
+  AksiAudit,
+  BarisAkunAdmin,
+  BarisAudit,
+  BarisSkor,
+  BarisSkorAdmin,
+  FilterSkorAdmin,
+  HasilSimpanSkor,
+  LayananAkun,
+  PenyediaAdmin,
+  PenyediaAuth,
+  PenyimpanBatasLaju,
+  PenyimpanSkor,
+  SesiToken,
+  SkorBaru,
+} from "./penyedia";
 
 function klien(): SupabaseClient {
   const c = createServiceRoleSupabaseClient();
@@ -201,6 +216,136 @@ class SkorSupabase implements PenyimpanSkor {
   }
 }
 
+/** Blokir akun Supabase Auth selama ~100 tahun (login & penyegaran token ditolak). */
+const DURASI_BLOKIR = "876000h";
+
+/** Escape karakter wildcard LIKE (username hanya [a-z0-9_], tapi `_` adalah wildcard). */
+function polaLike(q: string): string {
+  return `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+}
+
+async function petaUsername(c: SupabaseClient, ids: string[]): Promise<Map<string, string>> {
+  const peta = new Map<string, string>();
+  if (ids.length === 0) return peta;
+  const { data } = await c.from("profiles").select("id, username").in("id", ids);
+  for (const r of (data ?? []) as { id: string; username: string }[]) peta.set(r.id, r.username);
+  return peta;
+}
+
+class AdminSupabase implements PenyediaAdmin {
+  async adalahAdmin(userId: string) {
+    // Gagal-tertutup: galat apa pun = bukan admin.
+    const { data, error } = await klien().from("admin_users").select("user_id").eq("user_id", userId).limit(1);
+    return !error && Array.isArray(data) && data.length === 1;
+  }
+
+  async diblokir(userId: string) {
+    const { data, error } = await klien().from("profiles").select("blocked_at").eq("id", userId).maybeSingle();
+    if (error) throw new Error("status blokir tidak tersedia");
+    return Boolean((data as { blocked_at?: string | null } | null)?.blocked_at);
+  }
+
+  async ringkasan() {
+    const c = klien();
+    const sejak = new Date(Date.now() - 24 * 3600_000).toISOString();
+    const hitung = async (q: PromiseLike<{ count: number | null; error: unknown }>) => {
+      const r = await q;
+      if (r.error) throw new Error("ringkasan tidak tersedia");
+      return r.count ?? 0;
+    };
+    const [akun, akunDiblokir, skor, skor24Jam] = await Promise.all([
+      hitung(c.from("profiles").select("id", { count: "exact", head: true })),
+      hitung(c.from("profiles").select("id", { count: "exact", head: true }).not("blocked_at", "is", null)),
+      hitung(c.from("scores").select("id", { count: "exact", head: true })),
+      hitung(c.from("scores").select("id", { count: "exact", head: true }).gte("created_at", sejak)),
+    ]);
+    return { akun, akunDiblokir, skor, skor24Jam };
+  }
+
+  async daftarAkun(cari: string, halaman: number, batas: number) {
+    const c = klien();
+    let q = c
+      .from("profiles")
+      .select("id, username, created_at, blocked_at", { count: "exact" })
+      .order("created_at", { ascending: false })
+      .range(halaman * batas, halaman * batas + batas - 1);
+    if (cari) q = q.ilike("username_lower", polaLike(cari));
+    const { data, count, error } = await q;
+    if (error) throw new Error("daftar akun tidak tersedia");
+    const rows = (data ?? []) as { id: string; username: string; created_at: string; blocked_at: string | null }[];
+    const ids = rows.map((r) => r.id);
+    const admin = new Set<string>();
+    const jumlah = new Map<string, number>();
+    if (ids.length > 0) {
+      const { data: a } = await c.from("admin_users").select("user_id").in("user_id", ids);
+      for (const r of (a ?? []) as { user_id: string }[]) admin.add(r.user_id);
+      const { data: sk } = await c.from("scores").select("user_id").in("user_id", ids).limit(5000);
+      for (const r of (sk ?? []) as { user_id: string }[]) jumlah.set(r.user_id, (jumlah.get(r.user_id) ?? 0) + 1);
+    }
+    const baris: BarisAkunAdmin[] = rows.map((r) => ({
+      id: r.id,
+      username: r.username,
+      created_at: r.created_at,
+      diblokir: Boolean(r.blocked_at),
+      admin: admin.has(r.id),
+      jumlahSkor: jumlah.get(r.id) ?? 0,
+    }));
+    return { baris, total: count ?? baris.length };
+  }
+
+  async aturBlokir(userId: string, blokir: boolean) {
+    const c = klien();
+    const { data: ada } = await c.from("profiles").select("id").eq("id", userId).maybeSingle();
+    if (!ada || (await this.adalahAdmin(userId))) return false;
+    const { error } = await c
+      .from("profiles")
+      .update({ blocked_at: blokir ? new Date().toISOString() : null })
+      .eq("id", userId);
+    if (error) return false;
+    const { error: galatBan } = await c.auth.admin.updateUserById(userId, { ban_duration: blokir ? DURASI_BLOKIR : "none" });
+    return !galatBan;
+  }
+
+  async daftarSkor(f: FilterSkorAdmin) {
+    const c = klien();
+    let q = c.from("scores").select(`${KOLOM_SKOR}, user_id`, { count: "exact" });
+    if (f.role) q = q.eq("role", f.role);
+    if (f.difficulty) q = q.eq("difficulty", f.difficulty);
+    if (f.shiftLength) q = q.eq("shift_length", f.shiftLength);
+    q = f.urut === "tertinggi" ? q.order("score", { ascending: false }).order("created_at", { ascending: false }) : q.order("created_at", { ascending: false });
+    const { data, count, error } = await q.range(f.halaman * f.batas, f.halaman * f.batas + f.batas - 1);
+    if (error) throw new Error("daftar skor tidak tersedia");
+    const rows = (data ?? []) as (BarisSkor & { user_id: string | null })[];
+    const peta = await petaUsername(c, [...new Set(rows.map((r) => r.user_id).filter((x): x is string => Boolean(x)))]);
+    const baris: BarisSkorAdmin[] = rows.map(({ user_id, ...r }) => ({ ...r, pemilik: user_id ? (peta.get(user_id) ?? null) : null }));
+    return { baris, total: count ?? baris.length };
+  }
+
+  async hapusSkor(id: string) {
+    const { data, error } = await klien().from("scores").delete().eq("id", id).select("id");
+    return !error && Array.isArray(data) && data.length === 1;
+  }
+
+  async catatAudit(adminId: string, aksi: AksiAudit, target: string | null, detail: Record<string, string | number> = {}) {
+    await klien().from("admin_audit_log").insert({ admin_id: adminId, aksi, target, detail });
+  }
+
+  async daftarAudit(batas: number) {
+    const c = klien();
+    const { data, error } = await c
+      .from("admin_audit_log")
+      .select("id, admin_id, aksi, target, created_at")
+      .order("created_at", { ascending: false })
+      .limit(batas);
+    if (error) throw new Error("log audit tidak tersedia");
+    const rows = (data ?? []) as { id: number; admin_id: string | null; aksi: AksiAudit; target: string | null; created_at: string }[];
+    const peta = await petaUsername(c, [...new Set(rows.map((r) => r.admin_id).filter((x): x is string => Boolean(x)))]);
+    return rows.map(
+      (r): BarisAudit => ({ id: String(r.id), admin: r.admin_id ? (peta.get(r.admin_id) ?? null) : null, aksi: r.aksi, target: r.target, created_at: r.created_at }),
+    );
+  }
+}
+
 export function layananSupabase(): LayananAkun {
-  return { auth: new AuthSupabase(), batas: new BatasSupabase(), skor: new SkorSupabase() };
+  return { auth: new AuthSupabase(), batas: new BatasSupabase(), skor: new SkorSupabase(), admin: new AdminSupabase() };
 }

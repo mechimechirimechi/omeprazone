@@ -120,4 +120,33 @@ describe.skipIf(!ADA_BUILD)("server produksi (butuh `npm run build`)", () => {
     });
     expect(r.headers.get("access-control-allow-origin")).toBeNull();
   });
+
+  it("mode admin lewat HTTP: pemain biasa & tamu mendapat 404 di semua API admin; halaman /admin noindex tanpa data", async () => {
+    const nama = `ujiadm_${Date.now() % 1_000_000}`;
+    const r = await fetch(`${BASE}/api/auth/register`, {
+      method: "POST",
+      headers: asal,
+      body: JSON.stringify({ username: nama, password: "frasa panjang sekali 42" }),
+    });
+    const kue = r.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+    for (const jalur of ["status", "ringkasan", "akun", "skor", "audit"]) {
+      for (const cookie of [undefined, kue, `${kue}; __Host-omz_admin=palsu.123.abc.def`]) {
+        const res = await fetch(`${BASE}/api/admin/${jalur}`, { headers: { ...asal, ...(cookie ? { cookie } : {}) } });
+        expect(res.status, `${jalur} ${cookie ? "pemain" : "tamu"}`).toBe(404);
+        expect(res.headers.get("cache-control")).toContain("no-store");
+      }
+    }
+    const masuk = await fetch(`${BASE}/api/admin/masuk`, {
+      method: "POST",
+      headers: { ...asal, cookie: kue },
+      body: JSON.stringify({ password: "frasa panjang sekali 42" }),
+    });
+    expect(masuk.status).toBe(404);
+    expect(masuk.headers.getSetCookie().some((c) => c.startsWith("__Host-omz_admin"))).toBe(false);
+    const halaman = await fetch(`${BASE}/admin`);
+    expect(halaman.status).toBe(200);
+    const html = await halaman.text();
+    expect(html).toMatch(/<meta name="robots" content="noindex, nofollow"/);
+    expect(halaman.headers.get("content-security-policy")).toContain("nonce-");
+  });
 });

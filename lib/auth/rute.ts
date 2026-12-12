@@ -119,6 +119,10 @@ export const tanganiMasuk: Tangani = async (req, l) => {
     return galat(T().galat.kredensial, 401);
   }
   await l.batas.reset(kunciUser);
+  if (await l.admin.diblokir(sesi.userId)) {
+    await l.auth.keluar(sesi.akses, "lokal").catch(() => {});
+    return galat(T().galat.akunDiblokir, 403);
+  }
 
   // Sesi baru setiap login: cabut sesi lama yang mungkin masih ada di cookie (cegah fiksasi sesi).
   const lama = req.cookies.get(NAMA_COOKIE_AKSES)?.value;

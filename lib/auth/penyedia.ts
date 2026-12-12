@@ -76,8 +76,66 @@ export interface PenyimpanSkor {
   simpan(skor: SkorBaru): Promise<HasilSimpanSkor>;
 }
 
+export interface RingkasanAdmin {
+  akun: number;
+  akunDiblokir: number;
+  skor: number;
+  skor24Jam: number;
+}
+
+export interface BarisAkunAdmin {
+  id: string;
+  username: string;
+  created_at: string;
+  diblokir: boolean;
+  admin: boolean;
+  jumlahSkor: number;
+}
+
+export interface BarisSkorAdmin extends BarisSkor {
+  /** Username pemilik akun (null untuk skor lama tanpa akun). */
+  pemilik: string | null;
+}
+
+export type AksiAudit = "masuk_admin" | "blokir_akun" | "buka_blokir_akun" | "hapus_skor";
+
+export interface BarisAudit {
+  id: string;
+  admin: string | null;
+  aksi: AksiAudit;
+  target: string | null;
+  created_at: string;
+}
+
+export interface FilterSkorAdmin {
+  role?: string;
+  difficulty?: string;
+  shiftLength?: string;
+  urut: "terbaru" | "tertinggi";
+  halaman: number;
+  batas: number;
+}
+
+/**
+ * Operasi mode admin (khusus server). Pemanggil WAJIB sudah memeriksa `adalahAdmin` di permintaan yang sama.
+ * Peran admin hanya dibaca dari tabel `admin_users`, tidak pernah dari data yang bisa diubah klien.
+ */
+export interface PenyediaAdmin {
+  adalahAdmin(userId: string): Promise<boolean>;
+  diblokir(userId: string): Promise<boolean>;
+  ringkasan(): Promise<RingkasanAdmin>;
+  daftarAkun(cari: string, halaman: number, batas: number): Promise<{ baris: BarisAkunAdmin[]; total: number }>;
+  /** Blokir/buka blokir akun. Menolak (false) bila akun tidak ada atau akun admin. */
+  aturBlokir(userId: string, blokir: boolean): Promise<boolean>;
+  daftarSkor(f: FilterSkorAdmin): Promise<{ baris: BarisSkorAdmin[]; total: number }>;
+  hapusSkor(id: string): Promise<boolean>;
+  catatAudit(adminId: string, aksi: AksiAudit, target: string | null, detail?: Record<string, string | number>): Promise<void>;
+  daftarAudit(batas: number): Promise<BarisAudit[]>;
+}
+
 export interface LayananAkun {
   auth: PenyediaAuth;
   batas: PenyimpanBatasLaju;
   skor: PenyimpanSkor;
+  admin: PenyediaAdmin;
 }

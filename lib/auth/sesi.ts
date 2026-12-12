@@ -30,7 +30,7 @@ export interface SesiAktif {
   sesiBaru: SesiToken | null;
 }
 
-export async function ambilSesi(req: NextRequest, layanan: LayananAkun): Promise<SesiAktif | null> {
+async function sesiTanpaBlokir(req: NextRequest, layanan: LayananAkun): Promise<SesiAktif | null> {
   const akses = batasToken(req.cookies.get(NAMA_COOKIE_AKSES)?.value);
   if (akses) {
     const u = await layanan.auth.pengguna(akses).catch(() => null);
@@ -42,6 +42,17 @@ export async function ambilSesi(req: NextRequest, layanan: LayananAkun): Promise
     if (baru) return { userId: baru.userId, akses: baru.akses, sesiBaru: baru };
   }
   return null;
+}
+
+/**
+ * Sesi aktif dari cookie. Akun yang diblokir admin dianggap tidak masuk (token lama yang belum kedaluwarsa pun ditolak).
+ * Galat saat membaca status blokir dilempar ke pemanggil (gagal-tertutup → 503).
+ */
+export async function ambilSesi(req: NextRequest, layanan: LayananAkun): Promise<SesiAktif | null> {
+  const sesi = await sesiTanpaBlokir(req, layanan);
+  if (!sesi) return null;
+  if (await layanan.admin.diblokir(sesi.userId)) return null;
+  return sesi;
 }
 
 export function adaCookieSesi(req: NextRequest): boolean {
