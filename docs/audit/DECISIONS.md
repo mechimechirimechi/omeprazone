@@ -27,3 +27,15 @@ Strategi aset statis diubah dari cache-first menjadi stale-while-revalidate untu
 
 ## D-09 — Pengukuran tanpa browser di lingkungan audit
 Lingkungan cloud audit tidak menyediakan Chrome/Chromium (unduhan browser diblokir). Ukuran bundle diukur langsung dari hasil build (`scripts/bundle-size.mjs`, skrip `noModule` polyfill tidak dihitung karena tidak dimuat browser modern). Lighthouse, FPS, long task, dan memori diukur oleh `scripts/perf.mjs`, yang berjalan penuh di CI (GitHub Actions memasang Chromium) dan di laptop pemilik; di mesin tanpa Chrome bagian itu dicatat "dilewati" beserta alasannya, dan di CI ketiadaan browser menggagalkan suite.
+
+## D-10 — Lab Racik sebagai stasiun, bukan peran baru
+Lab Racik dan Perpustakaan ditambahkan sebagai stasiun di ruangan Kasir dan Packing. Pesanan racikan muncul sebagai bagian resep (Kasir) atau order (Packing) dengan peluang di `LAB_BALANCE.peluangRacikan` (mudah 22 %, sedang 28 %, sulit 34 %), tidak sebelum detik ke-20 shift dan paling banyak 2 racikan menunggu. Pasien racikan mendapat tambahan kesabaran karena harus menunggu racikan dibuat. Skema leaderboard tidak berubah.
+
+## D-11 — Pencapaian buku resep terpisah dari lencana
+Lencana (`badges.ts`) dinilai di akhir shift, sedangkan resep harus bisa terbuka di tengah shift ("Resep baru terbuka: …"). Karena itu pembuka resep memakai 8 pencapaian kecil sendiri (`lib/game/resep-progress.ts`) yang dinilai langsung saat pasien dilayani, jawaban konseling, atau racikan selesai. Pencapaian ditampilkan di buku resep sebagai syarat buka. Progres tamu disimpan di `localStorage` (`omz_resep_v1`); sinkronisasi ke tabel `player_progress` untuk akun dikerjakan di Fase F.
+
+## D-12 — Waktu racik diukur engine
+UI Lab Racik mengirim ringkasan langkah (takaran, salah ambil, urutan, salah kemas). Engine mengabaikan `detik` dan `resepId` dari UI: lama meracik dihitung dari jam shift engine dan nilai dihitung terhadap resep pesanan yang sebenarnya, sehingga UI tidak bisa memalsukan bintang. Jam shift tetap berjalan selama mini-game (sesuai permintaan "shift tetap berjalan").
+
+## D-13 — Satuan "bagian", bukan dosis
+Delapan resep memakai sediaan sederhana yang aman (sirup gula, larutan garam latihan, emolien gliserin, losion kalamin, salep seng oksida, oralit, bedak talk, krim berair). Takaran memakai satuan permainan "bagian" dengan toleransi, bukan dosis klinis; berkas data dan buku resep memuat kalimat "Ini untuk tujuan edukasi, bukan nasihat medis."

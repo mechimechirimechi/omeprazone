@@ -16,3 +16,17 @@ Sudah ada dari sesi sebelumnya dan diverifikasi di kode: cache lantai/dinding of
 
 Hasil tes: lint lulus, typecheck lulus, build lulus, unit 15/15 lulus, `npm audit` 0, pemindaian rahasia 0, test:perf: JS awal 188,5 KB gzip (target ≤ 200 KB, sebelum 272,8 KB); bagian browser dilewati karena tidak ada Chrome di lingkungan ini (D-09).
 Terblokir: e2e/layout Playwright dan Lighthouse tidak bisa dijalankan di sini (Chromium tidak tersedia, unduhan diblokir); dijalankan oleh CI.
+
+## 2026-12-12 — Fase E selesai (Lab Racik dan buku resep)
+
+Dikerjakan:
+- Data 8 resep edukasi di `lib/game/recipes.ts` (satuan "bagian", toleransi, jebakan nama mirip, peringatan, pencapaian pembuka, kesulitan 1–3).
+- Mini-game murni di `lib/game/racik.ts`: ambil bahan → takar (+/− atau penggeser, langkah 0,5) → campur (tahan atau ketuk) → kemas & etiket; nilai 1–3 bintang dari ketepatan, urutan, kesalahan, dan waktu.
+- Stasiun LAB RACIK dan PERPUSTAKAAN di ruangan Kasir dan Packing; pesanan racikan masuk alur resep Kasir dan order Packing; efek bintang ke Moral, Uang, Kacau, Stamina di `LAB_BALANCE`.
+- Buku resep lengkap (Perpustakaan, semua resep terbaca, shift tetap berjalan) dan buku resep saku (tombol R / tombol HUD / tombol sentuh) dengan checklist otomatis dan garis target di alat takar; resep terkunci menampilkan syarat tanpa takaran.
+- 8 pencapaian pembuka resep, notifikasi "Resep baru terbuka: …" dan kilau pada tombol buku saku; progres tamu di localStorage.
+- Materi Lab di buku Cara Main (halaman baru) dan di langkah penutup tutorial.
+
+Hasil tes: lint lulus, typecheck lulus, build lulus, unit 41/41 lulus (22 tes resep/racik/progres termasuk properti fast-check, 4 tes integrasi engine tanpa browser untuk Kasir & Packing), `npm audit` 0, pemindaian rahasia 0, test:perf: JS awal 192,3 KB gzip (target ≤ 200 KB).
+Ditulis tetapi belum bisa dijalankan di sini: `tests/e2e/lab-racik.spec.ts` (alur racik penuh desktop & mobile, buku saku terbuka/terkunci, Perpustakaan) dan tambahan `tests/layout/layout.spec.ts` (resep racikan, tombol buku saku, Lab Racik, panel saku, buku lengkap) karena Chromium tidak tersedia (D-09).
+Temuan saat tes integrasi: ringkasan dari UI sengaja dinilai terhadap resep pesanan asli (D-12), sudah sesuai rancangan.
