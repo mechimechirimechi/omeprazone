@@ -1,12 +1,37 @@
 // Mengukur JS/CSS awal halaman menu dari hasil `next build` tanpa browser:
-// membaca <script src>/<link rel=stylesheet|preload> di .next/server/app/index.html
-// lalu menghitung ukuran mentah dan gzip. Hasil: reports/perf/bundle-<label>.json
+// membaca <script src>/<link rel=stylesheet|preload> di HTML halaman menu lalu menghitung ukuran mentah dan gzip.
+// Halaman dirender dinamis (nonce CSP, Fase F), jadi HTML diambil dari `next start` sementara;
+// bila build lama masih punya .next/server/app/index.html, berkas itu dipakai. Hasil: reports/perf/bundle-<label>.json
+import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
 
 const label = process.argv[2] ?? "sesudah";
-const html = fs.readFileSync(".next/server/app/index.html", "utf8");
+async function ambilHtml() {
+  if (fs.existsSync(".next/server/app/index.html")) return fs.readFileSync(".next/server/app/index.html", "utf8");
+  const port = 3400 + Math.floor(Math.random() * 200);
+  const srv = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(port), "-H", "127.0.0.1"], {
+    env: { ...process.env, NODE_ENV: "production" },
+    stdio: "ignore",
+  });
+  try {
+    for (let i = 0; i < 160; i++) {
+      try {
+        const r = await fetch(`http://127.0.0.1:${port}/`);
+        if (r.ok) return await r.text();
+      } catch {
+        // belum siap
+      }
+      await new Promise((ok) => setTimeout(ok, 250));
+    }
+    throw new Error("next start tidak menjawab");
+  } finally {
+    srv.kill();
+  }
+}
+
+const html = await ambilHtml();
 const refs = new Set();
 for (const m of html.matchAll(/<script([^>]+)src="([^"]+)"([^>]*)>/g)) if (!/noModule/i.test(m[1] + m[3])) refs.add(m[2]); // skrip noModule (polyfill) tidak dimuat browser modern
 for (const m of html.matchAll(/<link[^>]+href="([^"]+\.(?:css|js|woff2))"/g)) refs.add(m[1]);
