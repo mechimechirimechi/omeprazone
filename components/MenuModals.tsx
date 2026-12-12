@@ -185,7 +185,7 @@ export function MenuModals() {
                       style={{
                         width: "64px",
                         height: "64px",
-                        backgroundImage: 'url("/assets/characters/don-idle.png")',
+                        backgroundImage: 'url("/assets/characters/don-idle.webp")',
                         backgroundRepeat: "no-repeat",
                         backgroundSize: "512px 64px",
                         backgroundPosition: "0px 0px",

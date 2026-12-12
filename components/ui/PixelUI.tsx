@@ -158,7 +158,7 @@ export function HospitalCrestSprite({
       style={{
         width: `${size}px`,
         height: `${size}px`,
-        backgroundImage: 'url("/assets/tiles/hospital-tileset.png")',
+        backgroundImage: 'url("/assets/tiles/hospital-tileset.webp")',
         backgroundRepeat: "no-repeat",
         backgroundSize: `${sheetPx}px ${sheetPx}px`,
         backgroundPosition: `-${sx}px -${sy}px`,

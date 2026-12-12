@@ -109,6 +109,7 @@ export const idDictionary = {
     estimatedRealTime: "~{minutes} menit nyata",
     scoreMultiplier: "Skor ×{multiplier}",
     startShiftButton: "Mulai Shift",
+    preparingSprites: "Menyiapkan sprite…",
     phaseNoticeKasir: "Mode Lengkap",
     phaseNoticeSimple: "Mode Ringkas Playable",
   },

@@ -5,7 +5,7 @@ import { useReducedMotion } from "framer-motion";
 
 /**
  * Seluruh 13 karakter bernama (6 staf RS + 7 pasien) menggunakan sprite bicara asli milik pemilik
- * (`FARM ASSET/<KARAKTER>/<nama> talk.png` → `/assets/portraits/{id}-talk.png`, 8 frame @ 176×176).
+ * (`FARM ASSET/<KARAKTER>/<nama> talk.png` → `/assets/portraits/{id}-talk.webp`, 8 frame @ 176×176).
  * Potret buatan (`*-bust.png`) tidak lagi dipakai.
  */
 const OWNER_TALK_FRAMES = 8;
@@ -39,7 +39,7 @@ export function TalkingBust({
   }, [animate]);
 
   const frame = !animate ? 0 : step % OWNER_TALK_FRAMES;
-  const src = `/assets/portraits/${id}-talk.png`;
+  const src = `/assets/portraits/${id}-talk.webp`;
 
   return (
     <span

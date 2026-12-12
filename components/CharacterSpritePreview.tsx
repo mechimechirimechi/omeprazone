@@ -54,8 +54,8 @@ export function CharacterSpritePreview({
 
   const src =
     motion === "idle"
-      ? `/assets/characters/${spriteId}-idle.png`
-      : `/assets/characters/${spriteId}-${motion}.png`;
+      ? `/assets/characters/${spriteId}-idle.webp`
+      : `/assets/characters/${spriteId}-${motion}.webp`;
   const bgPosPercent = (frame / 7) * 100;
   const bobOffset = motion === "idle" ? (frame % 4 < 2 ? 0 : -2) : 0;
   const shadowWidth = Math.round(sizePx * 0.42);
