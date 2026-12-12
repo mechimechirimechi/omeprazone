@@ -40,17 +40,20 @@ beforeAll(async () => {
     grant usage on schema auth to anon, authenticated, service_role;
     grant execute on function auth.uid() to anon, authenticated, service_role;
   `);
-  for (const f of ["0001_scores.sql", "0002_auth_progress.sql"]) {
+  for (const f of ["0001_scores.sql", "0002_auth_progress.sql", "0003_admin.sql"]) {
     await db.exec(readFileSync(`supabase/migrations/${f}`, "utf8"));
   }
   // Migrasi harus idempoten (aman dijalankan ulang).
   await db.exec(readFileSync("supabase/migrations/0002_auth_progress.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/0003_admin.sql", "utf8"));
   await db.exec(`
     insert into auth.users values ('${A}'), ('${B}');
     insert into public.profiles (id, username, username_lower) values ('${A}', 'alfa', 'alfa'), ('${B}', 'beta', 'beta');
     insert into public.player_progress (user_id, achievements) values ('${A}', '{lab_pemula}'), ('${B}', '{}');
     insert into public.scores (player_name, character_id, role, difficulty, shift_length, score, user_id, shift_nonce)
       values ('alfa', 'susi', 'kasir', 'mudah', 'pendek', 10, '${A}', 'nonce-a');
+    insert into public.admin_users (user_id, catatan) values ('${A}', 'uji');
+    insert into public.admin_audit_log (admin_id, aksi, target) values ('${A}', 'masuk_admin', null);
   `);
 }, 60_000);
 
@@ -125,5 +128,43 @@ describe("batas laju di database", () => {
     expect(await w(true)).toBeGreaterThan(0);
     await sebagai("service_role", null, "select public.omz_reset_batas_laju('uji')");
     expect(await w(true)).toBe(0);
+  });
+});
+
+describe("mode admin: peran hanya di database, tak tersentuh klien", () => {
+  it("anon & authenticated tidak bisa membaca admin_users / admin_audit_log (termasuk admin sendiri lewat klien)", async () => {
+    expect(await ditolak("anon", null, "select * from public.admin_users")).toBe(true);
+    expect(await ditolak("authenticated", A, "select * from public.admin_users")).toBe(true);
+    expect(await ditolak("authenticated", B, "select * from public.admin_users")).toBe(true);
+    expect(await ditolak("anon", null, "select * from public.admin_audit_log")).toBe(true);
+    expect(await ditolak("authenticated", A, "select * from public.admin_audit_log")).toBe(true);
+  });
+  it("klien tidak bisa menjadikan dirinya admin atau memalsukan log", async () => {
+    expect(await ditolak("authenticated", B, `insert into public.admin_users (user_id) values ('${B}')`)).toBe(true);
+    expect(await ditolak("anon", null, `insert into public.admin_users (user_id) values ('${B}')`)).toBe(true);
+    expect(await ditolak("authenticated", A, `delete from public.admin_users where user_id = '${A}'`)).toBe(true);
+    expect(await ditolak("authenticated", B, "insert into public.admin_audit_log (aksi) values ('masuk_admin')")).toBe(true);
+    expect(await ditolak("authenticated", A, "delete from public.admin_audit_log")).toBe(true);
+  });
+  it("fungsi omz_is_admin tidak bisa dipanggil klien", async () => {
+    expect(await ditolak("anon", null, `select public.omz_is_admin('${A}')`)).toBe(true);
+    expect(await ditolak("authenticated", A, `select public.omz_is_admin('${A}')`)).toBe(true);
+  });
+  it("klien tidak bisa membuka blokir akunnya sendiri (profiles.blocked_at)", async () => {
+    expect(await ditolak("authenticated", B, `update public.profiles set blocked_at = null where id = '${B}'`)).toBe(true);
+    const r = await sebagai("service_role", null, `select blocked_at from public.profiles where id = '${B}'`);
+    expect(r.rows).toEqual([{ blocked_at: null }]);
+  });
+  it("service_role: cek peran & log berjalan; aksi log dibatasi daftar", async () => {
+    const r = await sebagai("service_role", null, `select public.omz_is_admin('${A}') as a, public.omz_is_admin('${B}') as b`);
+    expect(r.rows).toEqual([{ a: true, b: false }]);
+    await expect(sebagai("service_role", null, "insert into public.admin_audit_log (aksi) values ('hapus_semua')")).rejects.toThrow();
+  });
+  it("menghapus akun ikut menghapus baris admin (tidak ada admin yatim)", async () => {
+    await db.exec(`insert into auth.users values ('55555555-5555-4555-8555-555555555555');
+      insert into public.admin_users (user_id) values ('55555555-5555-4555-8555-555555555555');
+      delete from auth.users where id = '55555555-5555-4555-8555-555555555555';`);
+    const r = await db.query("select count(*)::int as n from public.admin_users where user_id = '55555555-5555-4555-8555-555555555555'");
+    expect(r.rows).toEqual([{ n: 0 }]);
   });
 });

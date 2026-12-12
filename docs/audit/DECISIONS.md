@@ -61,3 +61,21 @@ Rute akun memakai antarmuka penyedia (`lib/auth/penyedia.ts`). Produksi memakai 
 ## D-20 — Progres akun hanya bisa bertambah
 `PUT /api/progress` menggabungkan progres kiriman dengan yang tersimpan (gabungan pencapaian, hitungan terbesar) dan menurunkan resep terbuka di server dari pencapaian. Saat login, progres tamu di perangkat digabung ke akun, sehingga resep yang sudah dibuka sebagai tamu tidak hilang.
 
+## D-21 — Sprite WebP lossless dan cache-first
+Sprite PNG dikonversi ke WebP lossless (piksel identik, pixel art tidak berubah). Service worker v6 memakai cache-first untuk aset berversi dan `Cache-Control: public, max-age=31536000, immutable` untuk `/assets`. Ukuran aset tahap 1 turun dari 376,1 KB ke 301,2 KB dan tahap 2 dari 3891,5 KB ke 3154,5 KB (−19,5 % total).
+
+## D-22 — Gaya jendela pixel pastel untuk seluruh UI
+Atas permintaan pemilik, dua referensi digabung: bilah judul biru dari referensi kedua, isi pastel krem/biru muda dari referensi pertama. Gaya ditulis sebagai CSS (`px-panel-*`, `px-titlebar`, `px-btn`) dengan variabel `--px-*`, bukan PNG 9-slice, agar tajam di semua skala dan mudah dirapatkan. Sprite dan kanvas tidak diubah. Warna dicek kontras ≥ 4,5:1 oleh axe di CI; merah, biru judul, dan hijau tua digelapkan sedikit setelah CI menemukan pasangan 3,98–4,45.
+
+## D-23 — Tata letak rapat
+Bilah kosong di atas judul dan footer yang hanya berisi tombol Tutup dihapus (tombol tutup ada di bilah judul). Padding dialog `p-2.5`/`sm:p-3`, celah `gap-2`. Dialog Akun memakai dua kolom di layar lebar, dan di tab Daftar kolom password dan ulangi password berdampingan, sehingga muat tanpa gulir pada layar lanskap setinggi 390 px. Tes `dialog Akun rapat` memeriksa ini.
+
+## D-24 — Mode admin: peran di database, konfirmasi password, UI hanya tampilan
+- Peran admin hanya di tabel `admin_users` (RLS aktif, tanpa akses `anon`/`authenticated`, tanpa kebijakan). Tidak memakai `user_metadata`/`app_metadata`, env, atau daftar username di kode.
+- Setiap rute `/api/admin/*` memeriksa: asal permintaan sama (juga GET), sesi dari cookie HttpOnly, peran admin dibaca dari database pada permintaan itu, cookie mode admin, dan batas laju. Tamu dan non-admin selalu mendapat 404 yang sama, jadi keberadaan mode admin tidak terbaca dan password non-admin tidak bisa diuji lewat rute ini.
+- Konfirmasi password (step-up) membuat cookie `__Host-omz_admin` (HttpOnly, Secure, SameSite=Strict, 30 menit) bertanda tangan HMAC-SHA256 dengan kunci yang diturunkan dari service role key (label berbeda dari token shift, tanpa env baru), terikat ke id akun. Cookie ini bukan izin: peran tetap dicek di database, sehingga mencabut baris `admin_users` langsung menutup akses.
+- Batas laju konfirmasi: 5 gagal per akun dan 20 percobaan per IP per 15 menit; aksi admin 120 per menit. Disimpan di `auth_rate_limits` seperti login (D-16).
+- Blokir akun: `profiles.blocked_at` + ban Supabase Auth; `ambilSesi` menolak akun diblokir di setiap rute, jadi token lama pun tidak berlaku. Admin tidak bisa memblokir dirinya atau admin lain.
+- Semua aksi (buka mode admin, blokir, buka blokir, hapus skor) dicatat di `admin_audit_log`.
+- Pilihan isi (ringkasan, akun, papan peringkat, log) adalah usulan; mengubah data lain (progres, rename) sengaja tidak disediakan.
+

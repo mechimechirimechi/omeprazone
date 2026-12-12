@@ -5,5 +5,5 @@
 - Resep tambahan dan tingkat kesulitan berbeda per peran Packing (mis. racikan grosir).
 - Validasi skor di server dengan simulasi ulang atau log aksi shift (pencegahan kecurangan klien sepenuhnya; saat ini token shift + batas kewajaran).
 - Hapus akun sendiri dari panel Akun (butuh keputusan pemilik soal skor yang sudah tercatat).
-- Mode admin di dalam game (moderasi papan peringkat, kelola akun). Saat ini dikelola lewat dasbor Supabase; butuh peran admin di RLS dan keputusan pemilik.
+- Mode admin lanjutan: ganti nama akun yang tidak pantas, reset password oleh admin, ekspor CSV, notifikasi aksi admin. Sengaja tidak dibuat di Fase G (D-24).
 - Aset UI 9-slice PNG lama (`public/assets/ui/btn-*`, `panel-*`) tidak dipakai lagi sejak gaya jendela CSS; bisa dihapus setelah gaya baru disetujui.

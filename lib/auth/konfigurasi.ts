@@ -18,3 +18,17 @@ export const NAMA_COOKIE_AKSES = "__Host-omz_akses";
 export const NAMA_COOKIE_SEGAR = "__Host-omz_segar";
 /** Umur cookie token segar (refresh) — sesi dianggap berakhir setelahnya. */
 export const UMUR_SESI_DETIK = 30 * 24 * 60 * 60;
+
+/** Mode admin: konfirmasi password, aksi, dan umur cookie mode admin. */
+export const BATAS_ADMIN = {
+  /** Gagal konfirmasi password admin per akun: 5 kali per 15 menit. */
+  gagalPerAkun: { jendelaDetik: 15 * 60, maks: 5 },
+  /** Percobaan konfirmasi password admin per IP: 20 per 15 menit. */
+  percobaanPerIp: { jendelaDetik: 15 * 60, maks: 20 },
+  /** Aksi admin per akun: 120 per menit. */
+  aksiPerAkun: { jendelaDetik: 60, maks: 120 },
+} as const;
+
+export const NAMA_COOKIE_ADMIN = "__Host-omz_admin";
+/** Mode admin berakhir 30 menit setelah konfirmasi password; harus dikonfirmasi ulang. */
+export const UMUR_MODE_ADMIN_DETIK = 30 * 60;

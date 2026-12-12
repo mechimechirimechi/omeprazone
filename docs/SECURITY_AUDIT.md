@@ -18,6 +18,7 @@ Tanggal: 2026-12-12. Cakupan: akun username + password, sesi, API, papan peringk
 | Header | CSP ber-nonce per permintaan (`proxy.ts`): `default-src 'self'; script-src 'self' 'nonce-…' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; media-src 'self' data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`. API: `default-src 'none'`. `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` (kamera/mikrofon/lokasi mati; fullscreen & vibrate untuk situs sendiri), `X-Frame-Options: DENY`, `COOP: same-origin`, HSTS, tanpa `X-Powered-By`. | `server.test.ts` (semua `<script>` ber-nonce), `browser.spec.ts` (game jalan tanpa pelanggaran CSP) |
 | XSS | Tidak ada `dangerouslySetInnerHTML`/`eval`; teks pengguna dirender React sebagai teks; username dibatasi `[a-z0-9_]`. | `statis.test.ts`, `api.test.ts`, `browser.spec.ts` |
 | Rahasia | `.env*` diabaikan (kecuali `.env.example` tanpa nilai). Pemindaian working tree + seluruh riwayat git + `.next/static`: 0 temuan. Kode klien tidak mengimpor modul server. | `scripts/scan-secrets.mjs`, `statis.test.ts` |
+| Mode admin | Peran hanya di tabel `admin_users` (RLS, tanpa akses klien). Setiap `/api/admin/*` memeriksa asal sama, sesi HttpOnly, peran dari database pada permintaan itu, cookie konfirmasi password `__Host-omz_admin` (HMAC, terikat id akun, 30 menit, SameSite=Strict), dan batas laju. Tamu/non-admin selalu 404. Konfirmasi password: 5 gagal per akun / 20 per IP per 15 menit. Akun diblokir ditolak di semua rute (token lama pun). Semua aksi dicatat di `admin_audit_log`. UI `/admin` hanya tampilan (noindex). | `admin.test.ts` (21), `rls.test.ts › mode admin`, `server.test.ts › mode admin lewat HTTP` |
 | Dependensi | `npm audit`: 0 kerentanan (0 high/critical). PGlite (Apache-2.0) hanya devDependency untuk tes RLS. | `npm audit` |
 
 ## Keputusan yang sengaja diambil
@@ -34,7 +35,8 @@ Tanggal: 2026-12-12. Cakupan: akun username + password, sesi, API, papan peringk
 2. **IP klien dari `x-forwarded-for`.** Di Vercel header ini diisi platform dan dapat dipercaya; di hosting lain tanpa proxy tepercaya, batas per IP bisa diakali (batas per username tetap berlaku).
 3. **Skor tetap dikirim klien.** Token shift, durasi minimal, batas kewajaran, dan batas per akun mempersulit kecurangan, tetapi pemain yang memodifikasi klien masih bisa mengirim skor wajar yang tidak dimainkan. Pencegahan penuh butuh simulasi server (di luar cakupan, dicatat di BACKLOG).
 4. **Tes browser dan RLS di Supabase sungguhan belum dijalankan di lingkungan audit.** `tests/security/browser.spec.ts` butuh Chromium (tidak tersedia di lingkungan cloud audit; berjalan di CI dan laptop pemilik). RLS diuji pada Postgres sungguhan (PGlite) dengan stub skema `auth`; verifikasi di Supabase lokal/staging lewat `supabase/tests/rls_check.sql` **belum terverifikasi** di Supabase asli.
-5. **Tanpa pemulihan akun** adalah keputusan produk: password yang lupa berarti akun hilang (progres tetap ada di perangkat sebagai tamu).
+5. **Admin memakai password akun yang sama.** Mode admin tidak punya faktor kedua; keamanannya bergantung pada kekuatan password admin dan batas laju. Gunakan password panjang yang unik untuk akun admin.
+6. **Tanpa pemulihan akun** adalah keputusan produk: password yang lupa berarti akun hilang (progres tetap ada di perangkat sebagai tamu).
 
 ## Riwayat rahasia
 

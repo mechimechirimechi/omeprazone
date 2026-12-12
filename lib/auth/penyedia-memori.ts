@@ -6,12 +6,26 @@
 import { randomBytes, randomUUID, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import type { ProgresResep } from "@/lib/game/resep-progress";
-import type { BarisSkor, HasilSimpanSkor, LayananAkun, PenyediaAuth, PenyimpanBatasLaju, PenyimpanSkor, SesiToken, SkorBaru } from "./penyedia";
+import type {
+  AksiAudit,
+  BarisAudit,
+  BarisSkor,
+  BarisSkorAdmin,
+  FilterSkorAdmin,
+  HasilSimpanSkor,
+  LayananAkun,
+  PenyediaAdmin,
+  PenyediaAuth,
+  PenyimpanBatasLaju,
+  PenyimpanSkor,
+  SesiToken,
+  SkorBaru,
+} from "./penyedia";
 
 const scrypt = promisify(scryptCb) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>;
 const UMUR_AKSES_DETIK = 3600;
 
-interface Pengguna { id: string; username: string; salt: Buffer; hash: Buffer }
+interface Pengguna { id: string; username: string; salt: Buffer; hash: Buffer; dibuat: string; diblokir: boolean }
 
 async function hashPassword(pw: string, salt: Buffer): Promise<Buffer> {
   return scrypt(pw, salt, 64);
@@ -30,7 +44,7 @@ class AuthMemori implements PenyediaAuth {
   async daftar(username: string, password: string) {
     if (this.akun.has(username)) return { ok: false as const, alasan: "username_dipakai" as const };
     const salt = randomBytes(16);
-    const p: Pengguna = { id: randomUUID(), username, salt, hash: await hashPassword(password, salt) };
+    const p: Pengguna = { id: randomUUID(), username, salt, hash: await hashPassword(password, salt), dibuat: new Date().toISOString(), diblokir: false };
     this.akun.set(username, p);
     this.penggunaId.set(p.id, p);
     return { ok: true as const, userId: p.id };
@@ -50,13 +64,13 @@ class AuthMemori implements PenyediaAuth {
     const target = p?.hash ?? (await this.hashPalsu);
     const hasil = await hashPassword(password, salt);
     const cocok = hasil.length === target.length && timingSafeEqual(hasil, target);
-    if (!p || !cocok) return null;
+    if (!p || !cocok || p.diblokir) return null;
     return this.terbitkan(p.id);
   }
 
   async pengguna(akses: string) {
     const s = this.akses.get(akses);
-    if (!s || s.berakhir < Date.now()) return null;
+    if (!s || s.berakhir < Date.now() || this.penggunaId.get(s.userId)?.diblokir) return null;
     return { userId: s.userId };
   }
 
@@ -64,6 +78,7 @@ class AuthMemori implements PenyediaAuth {
     const userId = this.segar.get(segar);
     if (!userId) return null;
     this.segar.delete(segar); // token segar sekali pakai (rotasi)
+    if (this.penggunaId.get(userId)?.diblokir) return null;
     return this.terbitkan(userId);
   }
 
@@ -87,6 +102,21 @@ class AuthMemori implements PenyediaAuth {
 
   async usernameDari(userId: string) {
     return this.penggunaId.get(userId)?.username ?? null;
+  }
+
+  /** Khusus penyedia admin memori. */
+  semuaPengguna(): readonly Pengguna[] {
+    return [...this.penggunaId.values()];
+  }
+
+  penggunaDari(userId: string): Pengguna | undefined {
+    return this.penggunaId.get(userId);
+  }
+
+  /** Cabut semua sesi pengguna (dipakai saat akun diblokir). */
+  cabutSemua(userId: string): void {
+    for (const [k, v] of this.akses) if (v.userId === userId) this.akses.delete(k);
+    for (const [k, v] of this.segar) if (v === userId) this.segar.delete(k);
   }
 
   async muatProgres(userId: string) {
@@ -121,7 +151,7 @@ class BatasMemori implements PenyimpanBatasLaju {
 const JENDELA_DUPLIKAT_MS = 5 * 60_000;
 
 class SkorMemori implements PenyimpanSkor {
-  private baris: (BarisSkor & { userId: string; nonce: string })[] = [];
+  baris: (BarisSkor & { userId: string; nonce: string })[] = [];
   async daftar(role: string, difficulty: string, shiftLength: string, batas: number) {
     return this.baris
       .filter((b) => b.role === role && b.difficulty === difficulty && b.shift_length === shiftLength)
@@ -168,11 +198,114 @@ class SkorMemori implements PenyimpanSkor {
   }
 }
 
+class AdminMemori implements PenyediaAdmin {
+  private admin = new Set<string>();
+  private audit: BarisAudit[] = [];
+  constructor(
+    private auth: AuthMemori,
+    private skor: SkorMemori,
+  ) {}
+
+  /** Tes/e2e lokal: jadikan akun admin (setara baris `admin_users` di Supabase). */
+  jadikanAdmin(userId: string): void {
+    this.admin.add(userId);
+  }
+
+  async adalahAdmin(userId: string) {
+    return this.admin.has(userId);
+  }
+
+  async diblokir(userId: string) {
+    return this.auth.penggunaDari(userId)?.diblokir ?? false;
+  }
+
+  async ringkasan() {
+    const semua = this.auth.semuaPengguna();
+    const sejak = Date.now() - 24 * 3600_000;
+    return {
+      akun: semua.length,
+      akunDiblokir: semua.filter((p) => p.diblokir).length,
+      skor: this.skor.baris.length,
+      skor24Jam: this.skor.baris.filter((b) => Date.parse(b.created_at) >= sejak).length,
+    };
+  }
+
+  async daftarAkun(cari: string, halaman: number, batas: number) {
+    const q = cari.toLowerCase();
+    const cocok = this.auth
+      .semuaPengguna()
+      .filter((p) => !q || p.username.includes(q))
+      .sort((a, b) => b.dibuat.localeCompare(a.dibuat));
+    const baris = [];
+    for (const p of cocok.slice(halaman * batas, halaman * batas + batas)) {
+      baris.push({
+        id: p.id,
+        username: p.username,
+        created_at: p.dibuat,
+        diblokir: p.diblokir,
+        admin: await this.adalahAdmin(p.id),
+        jumlahSkor: this.skor.baris.filter((b) => b.userId === p.id).length,
+      });
+    }
+    return { baris, total: cocok.length };
+  }
+
+  async aturBlokir(userId: string, blokir: boolean) {
+    const p = this.auth.penggunaDari(userId);
+    if (!p || (await this.adalahAdmin(userId))) return false;
+    p.diblokir = blokir;
+    if (blokir) this.auth.cabutSemua(userId);
+    return true;
+  }
+
+  async daftarSkor(f: FilterSkorAdmin) {
+    const cocok = this.skor.baris
+      .filter((b) => (!f.role || b.role === f.role) && (!f.difficulty || b.difficulty === f.difficulty) && (!f.shiftLength || b.shift_length === f.shiftLength))
+      .sort((a, b) => (f.urut === "tertinggi" ? b.score - a.score : 0) || b.created_at.localeCompare(a.created_at));
+    const baris: BarisSkorAdmin[] = cocok.slice(f.halaman * f.batas, f.halaman * f.batas + f.batas).map((b) => {
+      const { userId, nonce: _n, ...publik } = b;
+      void _n;
+      return { ...(publik as BarisSkor), pemilik: this.auth.penggunaDari(userId)?.username ?? null };
+    });
+    return { baris, total: cocok.length };
+  }
+
+  async hapusSkor(id: string) {
+    const i = this.skor.baris.findIndex((b) => b.id === id);
+    if (i < 0) return false;
+    this.skor.baris.splice(i, 1);
+    return true;
+  }
+
+  async catatAudit(adminId: string, aksi: AksiAudit, target: string | null) {
+    this.audit.unshift({
+      id: String(this.audit.length + 1),
+      admin: this.auth.penggunaDari(adminId)?.username ?? null,
+      aksi,
+      target,
+      created_at: new Date().toISOString(),
+    });
+  }
+
+  async daftarAudit(batas: number) {
+    return this.audit.slice(0, batas);
+  }
+}
+
 const g = globalThis as unknown as { __omzLayananMemori?: LayananAkun };
 
 export function layananMemori(): LayananAkun {
-  g.__omzLayananMemori ??= { auth: new AuthMemori(), batas: new BatasMemori(), skor: new SkorMemori() };
+  if (!g.__omzLayananMemori) {
+    const auth = new AuthMemori();
+    const skor = new SkorMemori();
+    g.__omzLayananMemori = { auth, batas: new BatasMemori(), skor, admin: new AdminMemori(auth, skor) };
+  }
   return g.__omzLayananMemori;
+}
+
+/** Untuk tes: jadikan akun admin di penyedia memori. */
+export function jadikanAdminUji(userId: string): void {
+  (layananMemori().admin as AdminMemori).jadikanAdmin(userId);
 }
 
 /** Untuk tes: mulai dari keadaan kosong. */
