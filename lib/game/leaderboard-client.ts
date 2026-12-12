@@ -38,6 +38,8 @@ export interface SubmitScoreResult {
   ok: boolean;
   mode: "online" | "local";
   errorMessage?: string;
+  /** Skor hanya tersimpan lokal karena pemain belum masuk ke akun. */
+  perluMasuk?: boolean;
 }
 
 const LOCAL_LEADERBOARD_STORAGE_KEY = "fc_local_leaderboard_v1";
@@ -213,8 +215,13 @@ export async function fetchLeaderboardScores(
   };
 }
 
+/**
+ * Kirim skor. Tamu: hanya papan peringkat lokal (skor global khusus akun).
+ * Akun: server memakai username dari sesi (cookie HttpOnly), bukan nama yang diketik.
+ */
 export async function submitLeaderboardScore(
   input: SubmitScoreInput,
+  sudahMasuk = false,
 ): Promise<SubmitScoreResult> {
   const cleanName = sanitizeClientPlayerName(input.player_name);
   if (cleanName.length < 1 || cleanName.length > 20) {
@@ -240,16 +247,32 @@ export async function submitLeaderboardScore(
     created_at: new Date().toISOString(),
   };
 
+  if (!sudahMasuk || !activeShiftSessionToken) {
+    insertLocalEntry(localRecord);
+    return { ok: true, mode: "local", perluMasuk: !sudahMasuk };
+  }
+
   try {
     const res = await fetch("/api/scores", {
       method: "POST",
+      credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        ...input,
-        player_name: cleanName,
+        character_id: input.character_id,
+        role: input.role,
+        difficulty: input.difficulty,
+        shift_length: input.shift_length,
+        score: Math.max(0, Math.round(input.score)),
+        served: Math.max(0, Math.round(input.served)),
+        mistakes: Math.max(0, Math.round(input.mistakes)),
         shift_token: activeShiftSessionToken,
       }),
     });
+
+    if (res.status === 401) {
+      insertLocalEntry(localRecord);
+      return { ok: true, mode: "local", perluMasuk: true };
+    }
 
     if (
       res.status === 400 ||
