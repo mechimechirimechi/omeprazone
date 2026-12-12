@@ -17,6 +17,13 @@ import type {
 } from "@/lib/game/gameplay-types";
 import { enterGameFullscreen } from "@/lib/game/fullscreen";
 import { clearLocalLeaderboardStorage } from "@/lib/game/leaderboard-client";
+import {
+  KUNCI_PROGRES_RESEP,
+  muatProgresLokal,
+  progresKosong,
+  type ProgresResep,
+  simpanProgresLokal,
+} from "@/lib/game/resep-progress";
 import type { EarlyGameOverReason } from "@/lib/game/stats";
 import type { TutorialHudView } from "@/lib/game/tutorial";
 import { getDictionary, type Locale } from "@/lib/i18n";
@@ -57,6 +64,10 @@ export interface HudSnapshot {
   toastText: string | null;
   paused: boolean;
   recap: ShiftRecapData | null;
+  /** Ruangan ini punya Lab Racik (tombol buku resep saku tampil di HUD). */
+  adaLabRacik: boolean;
+  /** Ada resep baru yang belum dilihat di buku resep saku (kilau di tombol). */
+  resepBaru: boolean;
   /** Langkah tutorial aktif (null di permainan biasa). */
   tutorial: TutorialHudView | null;
 }
@@ -100,6 +111,9 @@ export interface GameUiState {
   localBestScores: Partial<Record<RoleId, number>>;
   unlockedBadges: string[];
   completedRolesHistory: RoleId[];
+  /** Progres buku resep Lab Racik (tamu: localStorage; akun: disinkronkan ke server). */
+  progresResep: ProgresResep;
+  setProgresResep: (progres: ProgresResep) => void;
   leaderboardFilterPreset: {
     role: RoleId;
     difficulty: DifficultyId;
@@ -169,6 +183,8 @@ function createDefaultHud(role: RoleId = "kasir"): HudSnapshot {
     toastText: null,
     paused: false,
     recap: null,
+    adaLabRacik: false,
+    resepBaru: false,
     tutorial: null,
   };
 }
@@ -207,6 +223,11 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   localBestScores: {},
   unlockedBadges: [],
   completedRolesHistory: [],
+  progresResep: progresKosong(),
+  setProgresResep: (progresResep) => {
+    set({ progresResep });
+    simpanProgresLokal(progresResep);
+  },
   leaderboardFilterPreset: {
     role: "kasir",
     difficulty: "sedang",
@@ -257,6 +278,7 @@ export const useGameStore = create<GameUiState>((set, get) => ({
           savedTutorial === "selesai" || savedTutorial === "dilewati"
             ? savedTutorial
             : "belum",
+        progresResep: muatProgresLokal(),
       });
     } catch {
       // Abaikan jika localStorage diblokir
@@ -358,6 +380,7 @@ export const useGameStore = create<GameUiState>((set, get) => ({
       localBestScores: {},
       unlockedBadges: [],
       completedRolesHistory: [],
+      progresResep: progresKosong(),
     });
     clearLocalLeaderboardStorage();
     if (typeof window !== "undefined") {
@@ -365,6 +388,7 @@ export const useGameStore = create<GameUiState>((set, get) => ({
         window.localStorage.removeItem(STORAGE_KEYS.bestScores);
         window.localStorage.removeItem(STORAGE_KEYS.badges);
         window.localStorage.removeItem(STORAGE_KEYS.completedRoles);
+        window.localStorage.removeItem(KUNCI_PROGRES_RESEP);
       } catch {
         // noop
       }

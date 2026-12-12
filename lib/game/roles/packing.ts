@@ -1,8 +1,11 @@
 import {
   type DifficultyId,
   KASIR_BALANCE,
+  LAB_BALANCE,
   ROLE_WORKFLOW_BALANCE,
 } from "@/lib/game/balance";
+import { e2ePaksaRacikan } from "@/lib/game/e2e";
+import { ambilResep, pilihResepAcak } from "@/lib/game/recipes";
 import {
   buildShelfSelectionPool,
   DRUGS,
@@ -13,6 +16,7 @@ import type {
   ActiveGameplayModal,
   ActiveOrderHudChip,
   GameplayModalAction,
+  PermintaanRacik,
   QueuedVisualNpc,
   RoleControllerCallbacks,
   RoleSessionController,
@@ -87,6 +91,30 @@ export const PACKING_ROOM_LAYOUT: RoleRoomLayout = {
       interactTile: { col: 15, row: 5 },
       solid: true,
       accentHex: "#5BB393",
+    },
+    {
+      id: "labRacik",
+      labelKey: "labRacik",
+      kind: "lab",
+      col: 4,
+      row: 2,
+      widthTiles: 2,
+      heightTiles: 1,
+      interactTile: { col: 5, row: 3 },
+      solid: true,
+      accentHex: "#7A5BA0",
+    },
+    {
+      id: "perpustakaan",
+      labelKey: "perpustakaan",
+      kind: "library",
+      col: 18,
+      row: 2,
+      widthTiles: 1,
+      heightTiles: 1,
+      interactTile: { col: 18, row: 3 },
+      solid: true,
+      accentHex: "#8A5A3C",
     },
   ],
   props: [
@@ -176,7 +204,7 @@ export const PACKING_ROOM_LAYOUT: RoleRoomLayout = {
   staffAndVehicles: [],
 };
 
-type PackingStage = "pick_bulk" | "count_tablets" | "deliver_tray";
+type PackingStage = "pick_bulk" | "count_tablets" | "deliver_tray" | "racik";
 
 interface PackingOrder {
   id: string;
@@ -186,6 +214,9 @@ interface PackingOrder {
   currentCount: number;
   patienceRemaining: number;
   patienceMax: number;
+  /** Id resep bila order ini racikan (dibuat di Lab Racik), selain itu null. */
+  racikanId: string | null;
+  racikanBintang: 1 | 2 | 3 | null;
 }
 
 const PREPACK_CANDIDATE_DRUGS: readonly DrugEntry[] = DRUGS.filter(
@@ -198,6 +229,7 @@ export class PackingRoleController implements RoleSessionController {
   private spawnTimerSeconds: number =
     ROLE_WORKFLOW_BALANCE.initialSpawnDelaySeconds;
   private orderSequence = 0;
+  private detikBerjalan = 0;
 
   private ppeReady = false;
   private stage: PackingStage = "pick_bulk";
@@ -219,6 +251,7 @@ export class PackingRoleController implements RoleSessionController {
     callbacks: RoleControllerCallbacks,
   ): void {
     const dict = getDictionary();
+    this.detikBerjalan += dt;
 
     if (this.orders.length < ROLE_WORKFLOW_BALANCE.maxPendingOrders) {
       this.spawnTimerSeconds -= dt;
@@ -240,7 +273,7 @@ export class PackingRoleController implements RoleSessionController {
       if (ord.patienceRemaining <= 0) {
         this.orders.splice(i, 1);
         if (i === 0) {
-          this.stage = "pick_bulk";
+          this.stage = this.tahapAwal();
           this.resetModals();
         }
         callbacks.recordWalkout();
@@ -302,6 +335,13 @@ export class PackingRoleController implements RoleSessionController {
       return;
     }
 
+    if (this.stage === "racik") {
+      callbacks.showToast(
+        formatTemplate(dict.lab.toastPakaiLab, { kode: active.orderCode }),
+      );
+      return;
+    }
+
     if (this.stage === "pick_bulk") {
       if (stationId === "shelf") {
         const pool = buildShelfSelectionPool(
@@ -333,8 +373,29 @@ export class PackingRoleController implements RoleSessionController {
       if (stationId === "readyTray") {
         const finished = active;
         this.orders.shift();
-        this.stage = "pick_bulk";
+        this.stage = this.tahapAwal();
         this.resetModals();
+
+        if (finished.racikanId && finished.racikanBintang) {
+          const bintang = finished.racikanBintang;
+          const efek = LAB_BALANCE.efek[bintang];
+          callbacks.recordServed();
+          if (bintang === 1) callbacks.recordMistake(false);
+          callbacks.applyStats({
+            moral: efek.moral,
+            uang: efek.uang,
+            kacau: efek.kacau,
+            stamina: efek.stamina,
+          });
+          callbacks.showToast(
+            formatTemplate(dict.lab.toastDiserahkan[bintang], {
+              pemesan: finished.orderCode,
+              nama: ambilResep(finished.racikanId)?.nama ?? "",
+            }),
+          );
+          callbacks.requestHudSync();
+          return;
+        }
 
         callbacks.applyStats({
           stamina: -ROLE_WORKFLOW_BALANCE.penalties.stepStaminaCost,
@@ -480,6 +541,18 @@ export class PackingRoleController implements RoleSessionController {
     if (!active) {
       return dict.roles.packing.defaultTask;
     }
+    if (active.racikanId) {
+      const nama = ambilResep(active.racikanId)?.nama ?? active.racikanId;
+      if (this.stage === "racik") {
+        return formatTemplate(dict.lab.taskRacik, {
+          nama,
+          pemesan: active.orderCode,
+        });
+      }
+      return formatTemplate(dict.lab.taskSerahPacking, {
+        kode: active.orderCode,
+      });
+    }
     if (this.stage === "pick_bulk") {
       return formatTemplate(dict.gameplay.packingTaskPickBulk, {
         drug: active.drug.nameWithStrength,
@@ -533,6 +606,14 @@ export class PackingRoleController implements RoleSessionController {
     const active = this.orders[0];
     if (!active) return null;
     const ppeTag = this.ppeReady ? "PPE OK" : "WAJIB PPE";
+    if (active.racikanId) {
+      return {
+        code: `${active.orderCode} · ${ppeTag}`,
+        title: ambilResep(active.racikanId)?.nama ?? active.racikanId,
+        subtitle: getDictionary().lab.chipRacikan,
+        accentHex: "#7A5BA0",
+      };
+    }
     return {
       code: `${active.orderCode} · ${ppeTag}`,
       title: active.drug.nameWithStrength,
@@ -551,6 +632,7 @@ export class PackingRoleController implements RoleSessionController {
     }
     const active = this.orders[0];
     if (!active) return [];
+    if (this.stage === "racik") return ["labRacik"];
     if (this.stage === "pick_bulk") return ["shelf"];
     if (this.stage === "count_tablets") return ["packTable"];
     return ["readyTray"];
@@ -563,6 +645,12 @@ export class PackingRoleController implements RoleSessionController {
       return {
         label: `BULK ${active.orderCode}`,
         colorHex: active.drug.boxBandHex,
+      };
+    }
+    if (this.stage === "deliver_tray" && active.racikanBintang) {
+      return {
+        label: `${getDictionary().lab.badgeBawa} ${"★".repeat(active.racikanBintang)}`,
+        colorHex: "#7A5BA0",
       };
     }
     if (this.stage === "deliver_tray") {
@@ -598,8 +686,10 @@ export class PackingRoleController implements RoleSessionController {
     const quantities = ROLE_WORKFLOW_BALANCE.packingTargetQuantities;
     const targetCount =
       quantities[Math.floor(Math.random() * quantities.length)] ?? 20;
+    const racikanId = this.tentukanRacikan();
     const maxPatience =
-      ROLE_WORKFLOW_BALANCE.orderPatienceSeconds[this.difficulty];
+      ROLE_WORKFLOW_BALANCE.orderPatienceSeconds[this.difficulty] +
+      (racikanId ? LAB_BALANCE.bonusKesabaranDetik[this.difficulty] : 0);
 
     this.orders.push({
       id: `pk-order-${seq}`,
@@ -609,6 +699,54 @@ export class PackingRoleController implements RoleSessionController {
       currentCount: 0,
       patienceRemaining: maxPatience,
       patienceMax: maxPatience,
+      racikanId,
+      racikanBintang: null,
     });
+    if (this.orders.length === 1) {
+      this.stage = this.tahapAwal();
+    }
+  }
+
+  private tahapAwal(): PackingStage {
+    return this.orders[0]?.racikanId ? "racik" : "pick_bulk";
+  }
+
+  private tentukanRacikan(): string | null {
+    const paksa = e2ePaksaRacikan();
+    if (!paksa) {
+      if (this.detikBerjalan < LAB_BALANCE.jedaAwalDetik) return null;
+      const menunggu = this.orders.filter((o) => o.racikanId !== null).length;
+      if (menunggu >= LAB_BALANCE.maksRacikanAntre) return null;
+      if (Math.random() >= LAB_BALANCE.peluangRacikan[this.difficulty]) return null;
+    }
+    return pilihResepAcak(this.difficulty).id;
+  }
+
+  public getPermintaanRacik(): PermintaanRacik | null {
+    const active = this.orders[0];
+    if (this.stage !== "racik" || !active?.racikanId) return null;
+    return {
+      kode: active.orderCode,
+      resepId: active.racikanId,
+      pemesan: active.orderCode,
+    };
+  }
+
+  public onRacikSelesai(
+    hasil: { kode: string; resepId: string; bintang: 1 | 2 | 3 },
+    callbacks: RoleControllerCallbacks,
+  ): void {
+    const active = this.orders[0];
+    if (
+      this.stage !== "racik" ||
+      !active ||
+      active.orderCode !== hasil.kode ||
+      active.racikanId !== hasil.resepId
+    ) {
+      return;
+    }
+    active.racikanBintang = hasil.bintang;
+    this.stage = "deliver_tray";
+    callbacks.requestHudSync();
   }
 }

@@ -3,6 +3,7 @@ import {
   CANVAS_BALANCE,
   type DifficultyId,
   KASIR_BALANCE,
+  LAB_BALANCE,
   MOVEMENT_BALANCE,
   PATIENT_CHARACTER_IDS,
   type PatientCharacterId,
@@ -19,13 +20,16 @@ import type {
   CounselingOptionView,
   GameplayModalAction,
   PatientPhase,
+  PermintaanRacik,
   QueuedVisualNpc,
   RoleControllerCallbacks,
   RoleSessionController,
   SeatedActionKind,
   ShelfOptionView,
 } from "@/lib/game/gameplay-types";
+import { e2ePaksaRacikan } from "@/lib/game/e2e";
 import { findPathAStar, type GridPoint } from "@/lib/game/pathfinding";
+import { ambilResep, pilihResepAcak } from "@/lib/game/recipes";
 import { formatTemplate, getDictionary } from "@/lib/i18n";
 import {
   buildWalkableForActor,
@@ -127,6 +131,30 @@ export const KASIR_ROOM_LAYOUT: RoleRoomLayout = {
       interactTile: { col: 16, row: 5 },
       solid: true,
       accentHex: "#325D79",
+    },
+    {
+      id: "labRacik",
+      labelKey: "labRacik",
+      kind: "lab",
+      col: 13,
+      row: 2,
+      widthTiles: 2,
+      heightTiles: 1,
+      interactTile: { col: 14, row: 3 },
+      solid: true,
+      accentHex: "#7A5BA0",
+    },
+    {
+      id: "perpustakaan",
+      labelKey: "perpustakaan",
+      kind: "library",
+      col: 4,
+      row: 2,
+      widthTiles: 1,
+      heightTiles: 1,
+      interactTile: { col: 4, row: 3 },
+      solid: true,
+      accentHex: "#8A5A3C",
     },
   ],
   props: [
@@ -358,13 +386,17 @@ interface KasirPatientOrder {
   nextRandomActionTimer: number;
   activeRandomActionRemaining: number;
   postStandDestination: "counter" | "exit";
+  /** Id resep bila pesanan ini racikan (dibuat di Lab Racik), selain itu null. */
+  racikanId: string | null;
 }
 
 type KasirWorkflowStage =
   | "waiting_rx"
   | "picking_drug"
   | "delivering_drug"
-  | "counseling";
+  | "counseling"
+  | "compounding"
+  | "delivering_compound";
 
 export class KasirRoleController implements RoleSessionController {
   private difficulty: DifficultyId;
@@ -379,6 +411,9 @@ export class KasirRoleController implements RoleSessionController {
   private lastSeats: WaitingSeat[] = [];
 
   private stage: KasirWorkflowStage = "waiting_rx";
+  private detikBerjalan = 0;
+  /** Bintang racikan yang sedang dibawa pemain (tahap delivering_compound). */
+  private racikanBintang: 1 | 2 | 3 | null = null;
   private activePatientId: string | null = null;
   private carriedDrug: DrugEntry | null = null;
 
@@ -419,6 +454,7 @@ export class KasirRoleController implements RoleSessionController {
   ): void {
     this.lastWalkable = walkable;
     this.lastSeats = seats;
+    this.detikBerjalan += dt;
 
     // 1. Spawn pasien baru ke ruang tunggu (tutorial: hanya saat diminta langkah tutorial)
     if (this.tutorialMode) {
@@ -558,6 +594,21 @@ export class KasirRoleController implements RoleSessionController {
         return;
       }
 
+      if (this.stage === "compounding") {
+        // Buka ulang kartu Rx racikan; pembuatan tetap di Lab Racik
+        this.modalKind = "prescription";
+        callbacks.showToast(
+          formatTemplate(dict.lab.toastPakaiLab, { kode: front.ticketCode }),
+        );
+        callbacks.requestHudSync();
+        return;
+      }
+
+      if (this.stage === "delivering_compound" && this.racikanBintang) {
+        this.serahkanRacikan(front, this.racikanBintang, callbacks);
+        return;
+      }
+
       if (this.stage === "counseling") {
         this.modalKind = "counseling";
         callbacks.requestHudSync();
@@ -570,6 +621,11 @@ export class KasirRoleController implements RoleSessionController {
       const activePt = this.getActivePatient();
       if (!activePt || this.stage === "waiting_rx") {
         callbacks.showToast(dict.gameplay.toastNeedRxFirst);
+        return;
+      }
+
+      if (this.stage === "compounding" || this.stage === "delivering_compound") {
+        callbacks.showToast(this.getCurrentTaskText());
         return;
       }
 
@@ -652,7 +708,19 @@ export class KasirRoleController implements RoleSessionController {
         this.modalKind = "none";
         return;
       }
-      if (this.stage === "waiting_rx") {
+      if (this.stage === "waiting_rx" && pt.racikanId) {
+        const resep = ambilResep(pt.racikanId);
+        this.stage = "compounding";
+        callbacks.applyStats({
+          stamina: -KASIR_BALANCE.penalties.acceptRxStaminaCost,
+        });
+        callbacks.showToast(
+          formatTemplate(dict.lab.taskRacik, {
+            nama: resep?.nama ?? pt.racikanId,
+            pemesan: pt.patientName,
+          }),
+        );
+      } else if (this.stage === "waiting_rx") {
         this.stage = "picking_drug";
         this.shelfOptions = buildShelfSelectionPool(
           pt.drug.id,
@@ -769,6 +837,13 @@ export class KasirRoleController implements RoleSessionController {
     }
 
     const pt = this.getActivePatient() ?? front;
+    if (this.stage === "compounding" || this.stage === "delivering_compound") {
+      const nama = ambilResep(pt.racikanId ?? "")?.nama ?? dict.lab.rxRacikanLabel;
+      return formatTemplate(
+        this.stage === "compounding" ? dict.lab.taskRacik : dict.lab.taskSerahKasir,
+        { nama, pemesan: pt.patientName },
+      );
+    }
     if (this.stage === "picking_drug") {
       const tpl = pt.drug.requiresColdChain
         ? dict.gameplay.taskPickDrugColdChain
@@ -801,6 +876,7 @@ export class KasirRoleController implements RoleSessionController {
         patientName: pt.patientName,
         drug: pt.drug,
         queueCount: this.queue.length,
+        racikan: this.infoRacikan(pt),
       };
     }
 
@@ -837,6 +913,15 @@ export class KasirRoleController implements RoleSessionController {
     const pt = this.getActivePatient();
     if (!pt || this.stage === "waiting_rx") return null;
 
+    const racikan = this.infoRacikan(pt);
+    if (racikan) {
+      return {
+        code: pt.ticketCode,
+        title: racikan.nama,
+        subtitle: `${pt.patientName} · ${getDictionary().lab.chipRacikan}`,
+        accentHex: "#7A5BA0",
+      };
+    }
     return {
       code: pt.ticketCode,
       title: pt.drug.nameWithStrength,
@@ -852,9 +937,14 @@ export class KasirRoleController implements RoleSessionController {
   public getHighlightedStationIds(): readonly string[] {
     const front = this.queue[0];
     if (!front) return [];
-    if (this.stage === "waiting_rx" || this.stage === "delivering_drug") {
+    if (
+      this.stage === "waiting_rx" ||
+      this.stage === "delivering_drug" ||
+      this.stage === "delivering_compound"
+    ) {
       return ["counter1"];
     }
+    if (this.stage === "compounding") return ["labRacik"];
     if (this.stage === "picking_drug") {
       const pt = this.getActivePatient() ?? front;
       return [pt.drug.requiresColdChain ? "fridge" : "shelf"];
@@ -863,6 +953,12 @@ export class KasirRoleController implements RoleSessionController {
   }
 
   public getCarriedItemBadge(): { label: string; colorHex: string } | null {
+    if (this.stage === "delivering_compound" && this.racikanBintang) {
+      return {
+        label: `${getDictionary().lab.badgeBawa} ${"★".repeat(this.racikanBintang)}`,
+        colorHex: "#7A5BA0",
+      };
+    }
     if (!this.carriedDrug) return null;
     const shortLabel = this.carriedDrug.nameWithStrength.split(" ")[0] ?? "Rx";
     return {
@@ -891,6 +987,12 @@ export class KasirRoleController implements RoleSessionController {
         } else if (this.stage === "counseling") {
           badge = "TANYA?";
           color = "#3A5BA0";
+        } else if (
+          this.stage === "compounding" ||
+          this.stage === "delivering_compound"
+        ) {
+          badge = getDictionary().lab.badgeRacik;
+          color = "#7A5BA0";
         }
       }
 
@@ -1069,7 +1171,10 @@ export class KasirRoleController implements RoleSessionController {
       tutorialDrug ??
       DRUGS[Math.floor(Math.random() * DRUGS.length)] ??
       DRUGS[0]!;
-    const patienceMax = KASIR_BALANCE.patientPatienceSeconds[this.difficulty];
+    const racikanId = this.tentukanRacikan();
+    const patienceMax =
+      KASIR_BALANCE.patientPatienceSeconds[this.difficulty] +
+      (racikanId ? LAB_BALANCE.bonusKesabaranDetik[this.difficulty] : 0);
     const id = `kasir-pt-${ticketNum}`;
 
     const pt: KasirPatientOrder = {
@@ -1104,6 +1209,7 @@ export class KasirRoleController implements RoleSessionController {
       ),
       activeRandomActionRemaining: 0,
       postStandDestination: "counter",
+      racikanId,
     };
 
     // Prioritas utama: pilih kursi free terdekat & tandai reserved seketika
@@ -1636,7 +1742,81 @@ export class KasirRoleController implements RoleSessionController {
     this.departingNpcs.push(pt);
   }
 
+  /** Tentukan apakah pasien baru membawa resep racikan (peluang & batas di LAB_BALANCE). */
+  private tentukanRacikan(): string | null {
+    if (this.tutorialMode) return null;
+    const paksa = e2ePaksaRacikan();
+    if (!paksa) {
+      if (this.detikBerjalan < LAB_BALANCE.jedaAwalDetik) return null;
+      const menunggu = this.queue.filter((q) => q.racikanId !== null).length;
+      if (menunggu >= LAB_BALANCE.maksRacikanAntre) return null;
+      if (Math.random() >= LAB_BALANCE.peluangRacikan[this.difficulty]) return null;
+    }
+    return pilihResepAcak(this.difficulty).id;
+  }
+
+  private infoRacikan(
+    pt: KasirPatientOrder,
+  ): { resepId: string; nama: string; bentuk: NonNullable<ReturnType<typeof ambilResep>>["bentuk"] } | null {
+    if (!pt.racikanId) return null;
+    const resep = ambilResep(pt.racikanId);
+    if (!resep) return null;
+    return { resepId: resep.id, nama: resep.nama, bentuk: resep.bentuk };
+  }
+
+  public getPermintaanRacik(): PermintaanRacik | null {
+    if (this.stage !== "compounding") return null;
+    const pt = this.getActivePatient();
+    if (!pt?.racikanId) return null;
+    return { kode: pt.ticketCode, resepId: pt.racikanId, pemesan: pt.patientName };
+  }
+
+  public onRacikSelesai(
+    hasil: { kode: string; resepId: string; bintang: 1 | 2 | 3 },
+    callbacks: RoleControllerCallbacks,
+  ): void {
+    const pt = this.getActivePatient();
+    if (
+      this.stage !== "compounding" ||
+      !pt ||
+      pt.ticketCode !== hasil.kode ||
+      pt.racikanId !== hasil.resepId
+    ) {
+      return;
+    }
+    this.racikanBintang = hasil.bintang;
+    this.stage = "delivering_compound";
+    callbacks.requestHudSync();
+  }
+
+  private serahkanRacikan(
+    pt: KasirPatientOrder,
+    bintang: 1 | 2 | 3,
+    callbacks: RoleControllerCallbacks,
+  ): void {
+    const dict = getDictionary();
+    const efek = LAB_BALANCE.efek[bintang];
+    callbacks.recordServed();
+    if (bintang === 1) callbacks.recordMistake(false);
+    callbacks.applyStats({
+      moral: efek.moral,
+      uang: efek.uang,
+      kacau: efek.kacau,
+      stamina: efek.stamina,
+    });
+    callbacks.showToast(
+      formatTemplate(dict.lab.toastDiserahkan[bintang], {
+        pemesan: pt.patientName,
+        nama: ambilResep(pt.racikanId ?? "")?.nama ?? "",
+      }),
+    );
+    this.removeAndSendPatientToExit(pt, this.lastWalkable, this.lastSeats);
+    this.resetActiveWorkflow();
+    callbacks.requestHudSync();
+  }
+
   private resetActiveWorkflow(): void {
+    this.racikanBintang = null;
     this.stage = "waiting_rx";
     this.activePatientId = null;
     this.carriedDrug = null;
