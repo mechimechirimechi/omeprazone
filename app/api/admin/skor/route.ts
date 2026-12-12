@@ -1,5 +1,9 @@
 import type { NextRequest } from "next/server";
-import { denganLayananAdmin, tanganiDaftarSkorAdmin, tanganiHapusSkorAdmin } from "@/lib/admin/rute";
+import {
+  denganLayananAdmin,
+  tanganiDaftarSkorAdmin,
+  tanganiHapusSkorAdmin,
+} from "@/lib/admin/rute";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

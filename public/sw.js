@@ -44,8 +44,8 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Jangan pernah meng-cache endpoint API skor/leaderboard
-  if (url.pathname.startsWith("/api/")) return;
+  // Jangan pernah meng-cache API dan halaman admin
+  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/admin")) return;
 
   // Cache-first untuk aset statis (sprite, tileset, ikon) dan bundel ber-hash Next.js:
   // setelah termuat sekali, kunjungan berikutnya tidak mengunduh ulang apa pun.
