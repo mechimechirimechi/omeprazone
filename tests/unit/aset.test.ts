@@ -1,0 +1,37 @@
+import { mkdirSync, statSync, writeFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { ASSET_MANIFEST, isCriticalAsset } from "@/lib/game/assets";
+
+/**
+ * Anggaran ukuran aset (Fase G): sprite karakter, potret, & tileset disimpan sebagai WebP lossless
+ * (piksel identik dengan PNG asli). Tahap 1 (sebelum tombol SAYA SUDAH SIAP) harus tetap kecil.
+ * Angka sebelum Fase G: tahap 1 = 376,1 KB (21 berkas), tahap 2 = 3.891,5 KB (106 berkas).
+ */
+const ANGGARAN_KB = { tahap1: 320, total: 3600 } as const;
+
+const ukuran = (src: string) => statSync(`public${src}`).size;
+
+describe("anggaran aset", () => {
+  it("semua berkas di manifest ada; sprite/potret/tileset memakai WebP", () => {
+    for (const def of ASSET_MANIFEST) {
+      expect(ukuran(def.src), def.src).toBeGreaterThan(0);
+      if (/\/assets\/(characters|portraits|tiles)\//.test(def.src)) {
+        expect(def.src.endsWith(".webp"), def.src).toBe(true);
+      }
+    }
+  });
+
+  it("ukuran tahap 1 & total di bawah anggaran", () => {
+    const kritis = ASSET_MANIFEST.filter(isCriticalAsset);
+    const tertunda = ASSET_MANIFEST.filter((d) => !isCriticalAsset(d));
+    const kb = (daftar: typeof kritis) => daftar.reduce((a, d) => a + ukuran(d.src), 0) / 1024;
+    const hasil = {
+      tahap1: { berkas: kritis.length, kb: Math.round(kb(kritis) * 10) / 10 },
+      tahap2: { berkas: tertunda.length, kb: Math.round(kb(tertunda) * 10) / 10 },
+    };
+    mkdirSync("reports/perf", { recursive: true });
+    writeFileSync("reports/perf/aset.json", JSON.stringify(hasil, null, 2));
+    expect(hasil.tahap1.kb).toBeLessThanOrEqual(ANGGARAN_KB.tahap1);
+    expect(hasil.tahap1.kb + hasil.tahap2.kb).toBeLessThanOrEqual(ANGGARAN_KB.total);
+  });
+});

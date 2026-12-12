@@ -1,6 +1,8 @@
 "use client";
 
 import { m } from "framer-motion";
+import { useState } from "react";
+import { percepatAsetTertunda } from "@/lib/game/assets";
 import {
   CHARACTER_IDS,
   DIFFICULTY_IDS,
@@ -34,6 +36,15 @@ export function ShiftSetup() {
   const setSelectedDifficulty = useGameStore((s) => s.setSelectedDifficulty);
   const setSelectedShiftLength = useGameStore((s) => s.setSelectedShiftLength);
   const startShiftSession = useGameStore((s) => s.startShiftSession);
+  const [menyiapkan, setMenyiapkan] = useState(false);
+  const mulaiShift = () => {
+    if (menyiapkan) return;
+    setMenyiapkan(true);
+    void percepatAsetTertunda().then(() => {
+      setMenyiapkan(false);
+      startShiftSession();
+    });
+  };
 
   const dict = ambilTeks(locale);
   const activeRoleInfo = dict.roles[selectedRole];
@@ -137,12 +148,13 @@ export function ShiftSetup() {
               variant="primary"
               sfxCue="confirm"
               align="between"
-              onClick={startShiftSession}
+              onClick={mulaiShift}
+              aria-busy={menyiapkan || undefined}
               className="min-h-14 w-full text-base"
             >
               <span className="flex items-center gap-2">
                 <PixelIcon name="play" size={20} />
-                <span>{dict.setup.startShiftButton}</span>
+                <span>{menyiapkan ? dict.setup.preparingSprites : dict.setup.startShiftButton}</span>
               </span>
               <PixelIcon name="arrow-right" size={20} />
             </PixelButton>

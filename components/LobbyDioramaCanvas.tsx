@@ -19,8 +19,8 @@ interface LobbyDioramaCanvasProps {
 const IMAGE_CACHE = new Map<string, HTMLImageElement>();
 
 const ASSET_URL_BY_ID: Readonly<Record<string, string>> = {
-  "tiles-hospital": "/assets/tiles/hospital-tileset.png",
-  "tiles-pharmacy-extras": "/assets/tiles/pharmacy-extras.png",
+  "tiles-hospital": "/assets/tiles/hospital-tileset.webp",
+  "tiles-pharmacy-extras": "/assets/tiles/pharmacy-extras.webp",
   "item-benches-up": "/assets/items/hospital-benches-up.png",
   "item-drug-boxes": "/assets/items/drug-boxes.png",
   "item-rx-slip": "/assets/items/prescription-slip.png",
@@ -277,15 +277,15 @@ export function LobbyDioramaCanvas({
     // Tahap menu: hanya sheet diam & duduk (≈13 berkas). Sheet jalan 4 arah (36 berkas)
     // dimuat saat browser senggang; sebelum siap, pejalan digambar dengan sheet diam.
     for (const ch of tokohDiorama) {
-      getCachedImage(`/assets/characters/${ch}-idle.png`);
+      getCachedImage(`/assets/characters/${ch}-idle.webp`);
     }
     for (const seated of SEATED_WAITING_ACTORS) {
-      getCachedImage(`/assets/characters/${seated.charId}-sit.png`);
+      getCachedImage(`/assets/characters/${seated.charId}-sit.webp`);
     }
     const muatSheetJalan = () => {
       for (const ch of tokohDiorama) {
         for (const arah of ["up", "down", "left", "right"] as const) {
-          getCachedImage(`/assets/characters/${ch}-walk-${arah}.png`);
+          getCachedImage(`/assets/characters/${ch}-walk-${arah}.webp`);
         }
       }
     };
@@ -738,7 +738,7 @@ export function LobbyDioramaCanvas({
         items.push({
           sortY: (s.row + 0.55) * tileSize,
           draw: () => {
-            const img = getCachedImage(`/assets/characters/${s.charId}-sit.png`);
+            const img = getCachedImage(`/assets/characters/${s.charId}-sit.webp`);
             if (!img) return;
             const localT = worldTime + s.phaseOffset;
             const cycle = localT % 7.5;
@@ -776,11 +776,11 @@ export function LobbyDioramaCanvas({
           sortY: (w.y + 0.89) * tileSize,
           draw: () => {
             const sheetUrl = w.moving
-              ? `/assets/characters/${w.charId}-walk-${w.facing}.png`
-              : `/assets/characters/${w.charId}-idle.png`;
+              ? `/assets/characters/${w.charId}-walk-${w.facing}.webp`
+              : `/assets/characters/${w.charId}-idle.webp`;
             const img =
               getCachedImage(sheetUrl) ??
-              getCachedImage(`/assets/characters/${w.charId}-idle.png`);
+              getCachedImage(`/assets/characters/${w.charId}-idle.webp`);
             if (!img) return;
             const fps = w.moving ? 9.5 : 6.2;
             const frame = reducedMotion

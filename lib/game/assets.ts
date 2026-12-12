@@ -63,7 +63,7 @@ export const ASSET_MANIFEST: readonly AssetDefinition[] = [
   // 1. Playable Pharmacist: Doc Susi (8 frames @ 176x176)
   {
     id: "char-susi-idle",
-    src: "/assets/characters/susi-idle.png",
+    src: "/assets/characters/susi-idle.webp",
     category: "characters",
     width: 1408,
     height: 176,
@@ -75,7 +75,7 @@ export const ASSET_MANIFEST: readonly AssetDefinition[] = [
   },
   {
     id: "char-susi-down",
-    src: "/assets/characters/susi-walk-down.png",
+    src: "/assets/characters/susi-walk-down.webp",
     category: "characters",
     width: 1408,
     height: 176,
@@ -87,7 +87,7 @@ export const ASSET_MANIFEST: readonly AssetDefinition[] = [
   },
   {
     id: "char-susi-up",
-    src: "/assets/characters/susi-walk-up.png",
+    src: "/assets/characters/susi-walk-up.webp",
     category: "characters",
     width: 1408,
     height: 176,
@@ -99,7 +99,7 @@ export const ASSET_MANIFEST: readonly AssetDefinition[] = [
   },
   {
     id: "char-susi-left",
-    src: "/assets/characters/susi-walk-left.png",
+    src: "/assets/characters/susi-walk-left.webp",
     category: "characters",
     width: 1408,
     height: 176,
@@ -111,7 +111,7 @@ export const ASSET_MANIFEST: readonly AssetDefinition[] = [
   },
   {
     id: "char-susi-right",
-    src: "/assets/characters/susi-walk-right.png",
+    src: "/assets/characters/susi-walk-right.webp",
     category: "characters",
     width: 1408,
     height: 176,
@@ -125,7 +125,7 @@ export const ASSET_MANIFEST: readonly AssetDefinition[] = [
   // 2. Owner Chibi Patients: Kahoca & Rime (semua animasi idle + 4 arah jalan, 8 frame @ 176x176)
   {
     id: "patient-kahoca-idle",
-    src: "/assets/characters/kahoca-idle.png",
+    src: "/assets/characters/kahoca-idle.webp",
     category: "npc",
     width: 1408,
     height: 176,
@@ -137,7 +137,7 @@ export const ASSET_MANIFEST: readonly AssetDefinition[] = [
   },
   {
     id: "patient-kahoca-down",
-    src: "/assets/characters/kahoca-walk-down.png",
+    src: "/assets/characters/kahoca-walk-down.webp",
     category: "npc",
     width: 1408,
     height: 176,
@@ -149,7 +149,7 @@ export const ASSET_MANIFEST: readonly AssetDefinition[] = [
   },
   {
     id: "patient-kahoca-up",
-    src: "/assets/characters/kahoca-walk-up.png",
+    src: "/assets/characters/kahoca-walk-up.webp",
     category: "npc",
     width: 1408,
     height: 176,
@@ -161,7 +161,7 @@ export const ASSET_MANIFEST: readonly AssetDefinition[] = [
   },
   {
     id: "patient-kahoca-left",
-    src: "/assets/characters/kahoca-walk-left.png",
+    src: "/assets/characters/kahoca-walk-left.webp",
     category: "npc",
     width: 1408,
     height: 176,
@@ -173,7 +173,7 @@ export const ASSET_MANIFEST: readonly AssetDefinition[] = [
   },
   {
     id: "patient-kahoca-right",
-    src: "/assets/characters/kahoca-walk-right.png",
+    src: "/assets/characters/kahoca-walk-right.webp",
     category: "npc",
     width: 1408,
     height: 176,
@@ -185,7 +185,7 @@ export const ASSET_MANIFEST: readonly AssetDefinition[] = [
   },
   {
     id: "patient-rime-idle",
-    src: "/assets/characters/rime-idle.png",
+    src: "/assets/characters/rime-idle.webp",
     category: "npc",
     width: 1408,
     height: 176,
@@ -197,7 +197,7 @@ export const ASSET_MANIFEST: readonly AssetDefinition[] = [
   },
   {
     id: "patient-rime-down",
-    src: "/assets/characters/rime-walk-down.png",
+    src: "/assets/characters/rime-walk-down.webp",
     category: "npc",
     width: 1408,
     height: 176,
@@ -209,7 +209,7 @@ export const ASSET_MANIFEST: readonly AssetDefinition[] = [
   },
   {
     id: "patient-rime-up",
-    src: "/assets/characters/rime-walk-up.png",
+    src: "/assets/characters/rime-walk-up.webp",
     category: "npc",
     width: 1408,
     height: 176,
@@ -221,7 +221,7 @@ export const ASSET_MANIFEST: readonly AssetDefinition[] = [
   },
   {
     id: "patient-rime-left",
-    src: "/assets/characters/rime-walk-left.png",
+    src: "/assets/characters/rime-walk-left.webp",
     category: "npc",
     width: 1408,
     height: 176,
@@ -233,7 +233,7 @@ export const ASSET_MANIFEST: readonly AssetDefinition[] = [
   },
   {
     id: "patient-rime-right",
-    src: "/assets/characters/rime-walk-right.png",
+    src: "/assets/characters/rime-walk-right.webp",
     category: "npc",
     width: 1408,
     height: 176,
@@ -245,7 +245,7 @@ export const ASSET_MANIFEST: readonly AssetDefinition[] = [
   },
   {
     id: "patient-kahoca-sit",
-    src: "/assets/characters/kahoca-sit.png",
+    src: "/assets/characters/kahoca-sit.webp",
     category: "npc",
     width: 1584,
     height: 704,
@@ -257,7 +257,7 @@ export const ASSET_MANIFEST: readonly AssetDefinition[] = [
   },
   {
     id: "patient-rime-sit",
-    src: "/assets/characters/rime-sit.png",
+    src: "/assets/characters/rime-sit.webp",
     category: "npc",
     width: 1584,
     height: 704,
@@ -273,13 +273,13 @@ export const ASSET_MANIFEST: readonly AssetDefinition[] = [
     ...CHIBI_SHEET_KINDS.map(([key, file]) =>
       chibiStrip(
         `patient-${name}-${key}`,
-        `/assets/characters/${name}-${file}.png`,
+        `/assets/characters/${name}-${file}.webp`,
         "npc",
       ),
     ),
     {
       id: `patient-${name}-sit`,
-      src: `/assets/characters/${name}-sit.png`,
+      src: `/assets/characters/${name}-sit.webp`,
       category: "npc",
       width: 1584,
       height: 704,
@@ -297,7 +297,7 @@ export const ASSET_MANIFEST: readonly AssetDefinition[] = [
     CHIBI_SHEET_KINDS.map(([key, file]) =>
       chibiStrip(
         `npc-${name}-${key}`,
-        `/assets/characters/${name}-${file}.png`,
+        `/assets/characters/${name}-${file}.webp`,
         "npc",
       ),
     ),
@@ -321,7 +321,7 @@ export const ASSET_MANIFEST: readonly AssetDefinition[] = [
   ] as const).map((name): AssetDefinition =>
     chibiStrip(
       `portrait-${name}-talk`,
-      `/assets/portraits/${name}-talk.png`,
+      `/assets/portraits/${name}-talk.webp`,
       "ui",
     ),
   ),
@@ -343,7 +343,7 @@ export const ASSET_MANIFEST: readonly AssetDefinition[] = [
   // 5. Owner Tilesets (Hospital + Modern Interiors 32x32 & 48x48 + Old Tilesets)
   {
     id: "tiles-hospital",
-    src: "/assets/tiles/hospital-tileset.png",
+    src: "/assets/tiles/hospital-tileset.webp",
     category: "tiles",
     width: 512,
     height: 512,
@@ -355,7 +355,7 @@ export const ASSET_MANIFEST: readonly AssetDefinition[] = [
   },
   {
     id: "tiles-pharmacy-extras",
-    src: "/assets/tiles/pharmacy-extras.png",
+    src: "/assets/tiles/pharmacy-extras.webp",
     category: "tiles",
     width: 512,
     height: 288,
@@ -634,7 +634,7 @@ export function getChibiPatientAssetId(
   return `${prefix}-${patientId}-${facing}`;
 }
 
-function isCriticalAsset(def: AssetDefinition): boolean {
+export function isCriticalAsset(def: AssetDefinition): boolean {
   if (def.category === "tiles" || def.category === "items") return true;
   if (def.id.startsWith("char-")) return true;
   if (
@@ -677,6 +677,21 @@ function loadAssetIntoRegistry(
   });
 }
 
+let asetTertunda: { selesai: Promise<void>; mulaiSekarang: () => void } | null = null;
+
+/**
+ * Memulai pemuatan aset tahap 2 seketika dan menunggu sampai selesai (paling lama `batasMs`),
+ * supaya shift tidak dimulai dengan sprite pasien/staf yang masih berupa kotak placeholder.
+ */
+export function percepatAsetTertunda(batasMs = 8000): Promise<void> {
+  if (!asetTertunda) return Promise.resolve();
+  asetTertunda.mulaiSekarang();
+  return Promise.race([
+    asetTertunda.selesai,
+    new Promise<void>((resolve) => window.setTimeout(resolve, batasMs)),
+  ]);
+}
+
 export async function preloadAllAssets(
   onProgress?: (percent: number, loadedCount: number, totalCount: number) => void,
 ): Promise<AssetRegistry> {
@@ -706,17 +721,26 @@ export async function preloadAllAssets(
 
   // Tahap 2: sisa sprite pasien, staf, & potret talk dimuat saat browser senggang
   // (tidak bersaing dengan render menu / LCP). Registry diisi bertahap; gambar yang
-  // belum siap digambar sebagai placeholder oleh engine.
+  // belum siap digambar sebagai placeholder oleh engine. `percepatAsetTertunda()` memulai
+  // tahap ini seketika (mis. saat pemain menekan Mulai Shift).
   if (deferred.length > 0) {
-    const muatSisa = () => {
-      void Promise.all(
-        deferred.map((def) => loadAssetIntoRegistry(def, registry)),
-      );
+    let mulai: (() => void) | null = null;
+    const selesai = new Promise<void>((resolve) => {
+      mulai = () => {
+        mulai = null;
+        void Promise.all(
+          deferred.map((def) => loadAssetIntoRegistry(def, registry)),
+        ).then(() => resolve());
+      };
+    });
+    asetTertunda = {
+      selesai,
+      mulaiSekarang: () => mulai?.(),
     };
     if (typeof window.requestIdleCallback === "function") {
-      window.requestIdleCallback(muatSisa, { timeout: 2500 });
+      window.requestIdleCallback(() => mulai?.(), { timeout: 2500 });
     } else {
-      window.setTimeout(muatSisa, 800);
+      window.setTimeout(() => mulai?.(), 800);
     }
   }
 
