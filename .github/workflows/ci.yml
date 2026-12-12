@@ -37,6 +37,6 @@ jobs:
           name: reports
           path: |
             reports/
-            docs/TEST_REPORT.md
+            docs/audit/TEST_REPORT.md
           if-no-files-found: ignore
           retention-days: 14

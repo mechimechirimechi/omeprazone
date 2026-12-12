@@ -704,11 +704,20 @@ export async function preloadAllAssets(
     ),
   );
 
-  // Tahap 2: Lanjutkan sisa sprite pasien, staf, & potret talk secara senyap di latar belakang
+  // Tahap 2: sisa sprite pasien, staf, & potret talk dimuat saat browser senggang
+  // (tidak bersaing dengan render menu / LCP). Registry diisi bertahap; gambar yang
+  // belum siap digambar sebagai placeholder oleh engine.
   if (deferred.length > 0) {
-    void Promise.all(
-      deferred.map((def) => loadAssetIntoRegistry(def, registry)),
-    );
+    const muatSisa = () => {
+      void Promise.all(
+        deferred.map((def) => loadAssetIntoRegistry(def, registry)),
+      );
+    };
+    if (typeof window.requestIdleCallback === "function") {
+      window.requestIdleCallback(muatSisa, { timeout: 2500 });
+    } else {
+      window.setTimeout(muatSisa, 800);
+    }
   }
 
   return registry;

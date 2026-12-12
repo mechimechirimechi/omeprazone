@@ -263,7 +263,7 @@ export function LobbyDioramaCanvas({
     for (const url of Object.values(ASSET_URL_BY_ID)) {
       getCachedImage(url);
     }
-    for (const ch of [
+    const tokohDiorama = [
       "susi",
       "don",
       "towa",
@@ -273,16 +273,26 @@ export function LobbyDioramaCanvas({
       "miko",
       "kaf",
       "sekai",
-    ]) {
+    ] as const;
+    // Tahap menu: hanya sheet diam & duduk (≈13 berkas). Sheet jalan 4 arah (36 berkas)
+    // dimuat saat browser senggang; sebelum siap, pejalan digambar dengan sheet diam.
+    for (const ch of tokohDiorama) {
       getCachedImage(`/assets/characters/${ch}-idle.png`);
-      getCachedImage(`/assets/characters/${ch}-walk-up.png`);
-      getCachedImage(`/assets/characters/${ch}-walk-down.png`);
-      getCachedImage(`/assets/characters/${ch}-walk-left.png`);
-      getCachedImage(`/assets/characters/${ch}-walk-right.png`);
     }
     for (const seated of SEATED_WAITING_ACTORS) {
       getCachedImage(`/assets/characters/${seated.charId}-sit.png`);
     }
+    const muatSheetJalan = () => {
+      for (const ch of tokohDiorama) {
+        for (const arah of ["up", "down", "left", "right"] as const) {
+          getCachedImage(`/assets/characters/${ch}-walk-${arah}.png`);
+        }
+      }
+    };
+    const idleHandle =
+      typeof window.requestIdleCallback === "function"
+        ? window.requestIdleCallback(muatSheetJalan, { timeout: 3000 })
+        : window.setTimeout(muatSheetJalan, 1500);
 
     const shadowLayer = document.createElement("canvas");
     shadowLayer.width = CANVAS_BALANCE.logicalWidth;
@@ -768,7 +778,9 @@ export function LobbyDioramaCanvas({
             const sheetUrl = w.moving
               ? `/assets/characters/${w.charId}-walk-${w.facing}.png`
               : `/assets/characters/${w.charId}-idle.png`;
-            const img = getCachedImage(sheetUrl);
+            const img =
+              getCachedImage(sheetUrl) ??
+              getCachedImage(`/assets/characters/${w.charId}-idle.png`);
             if (!img) return;
             const fps = w.moving ? 9.5 : 6.2;
             const frame = reducedMotion
@@ -863,6 +875,11 @@ export function LobbyDioramaCanvas({
     rafId = window.requestAnimationFrame(tick);
 
     return () => {
+      if (typeof window.cancelIdleCallback === "function") {
+        window.cancelIdleCallback(idleHandle);
+      } else {
+        window.clearTimeout(idleHandle);
+      }
       window.cancelAnimationFrame(rafId);
       window.removeEventListener("resize", syncResolution);
     };

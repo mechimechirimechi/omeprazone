@@ -1,0 +1,5 @@
+{
+  "_catatan": "Nilai 'sebelum' = commit main f6c0820 (sebelum audit). Diukur 2026-12-12 dengan scripts/bundle-size.mjs. Metrik browser (Lighthouse, FPS, memori) belum ada angka 'sebelum' karena lingkungan cloud audit tidak punya Chrome; lihat docs/audit/AUDIT.md.",
+  "initialJsKB": "272.8 KB",
+  "fontKB": "18.3 KB"
+}
