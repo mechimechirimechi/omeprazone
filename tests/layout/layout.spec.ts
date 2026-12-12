@@ -218,3 +218,27 @@ test("tutorial", async ({ page, isMobile }) => {
   await page.waitForFunction(() => Boolean((window as unknown as { __omz?: unknown }).__omz));
   laporkan("tutorial", await periksa(page, "13-tutorial", isMobile));
 });
+
+test("Lab Racik, buku resep saku & perpustakaan", async ({ page, isMobile }) => {
+  type O = { __omz: { advance: (s: number) => void; stasiun: (id: string) => boolean; modal: () => { kind: string }; modalAction: (a: unknown) => void } };
+  await bukaMenu(page, "e2e=1&events=0&racik=1");
+  await mulaiShift(page);
+  await expect
+    .poll(async () => page.evaluate(() => {
+      const o = (window as unknown as O).__omz;
+      o.advance(2);
+      o.stasiun("counter1");
+      return o.modal().kind;
+    }), { timeout: 30_000 })
+    .toBe("prescription");
+  laporkan("resep-racikan", await periksa(page, "14-resep-racikan", isMobile));
+  await page.evaluate(() => (window as unknown as O).__omz.modalAction({ type: "accept_rx" }));
+  laporkan("hud-lab", await periksa(page, "15-hud-tombol-buku-saku", isMobile));
+  await page.evaluate(() => (window as unknown as O).__omz.stasiun("labRacik"));
+  laporkan("lab-racik", await periksa(page, "16-lab-racik", isMobile));
+  await page.locator('[data-ui="tombol-buku-saku-lab"]').click();
+  laporkan("lab-racik-saku", await periksa(page, "17-lab-racik-saku", isMobile));
+  await page.locator('[data-ui="tombol-tinggalkan-racik"]').click();
+  await page.evaluate(() => (window as unknown as O).__omz.stasiun("perpustakaan"));
+  laporkan("buku-resep-lengkap", await periksa(page, "18-buku-resep-lengkap", isMobile));
+});
