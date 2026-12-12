@@ -1,0 +1,281 @@
+"use client";
+
+import { useState } from "react";
+import {
+  kekuatanPassword,
+  normalisasiUsername,
+  PASSWORD_MIN,
+  USERNAME_MAKS,
+  validasiPassword,
+  validasiUsername,
+  type AlasanPassword,
+  type AlasanUsername,
+} from "@/lib/auth/aturan";
+import { daftarAkun, gantiPasswordAkun, type HasilAkun, masukAkun } from "@/lib/auth/klien";
+import { useGameStore } from "@/lib/store/game-store";
+import { ambilTeks, formatTeks } from "@/lib/teks";
+import { PixelButton, PixelIcon, PixelSegmentedBar } from "./ui/PixelUI";
+
+type Tab = "masuk" | "daftar";
+const WARNA_KEKUATAN = ["#C83E37", "#E07B39", "#E4B03E", "#5BB393", "#3F8F6F"] as const;
+
+function pesanUsername(a: AlasanUsername, g: ReturnType<typeof ambilTeks>["akun"]["galat"]): string {
+  return {
+    kosong: g.usernameKosong,
+    pendek: g.usernamePendek,
+    panjang: g.usernamePanjang,
+    karakter: g.usernameKarakter,
+    cadangan: g.usernameCadangan,
+    terlarang: g.usernameTerlarang,
+  }[a];
+}
+
+function pesanPassword(a: AlasanPassword, g: ReturnType<typeof ambilTeks>["akun"]["galat"]): string {
+  return {
+    pendek: g.passwordPendek,
+    panjang: g.passwordPanjang,
+    umum: g.passwordUmum,
+    sama_username: g.passwordSamaUsername,
+    lemah: g.passwordLemah,
+  }[a];
+}
+
+function pesanServer(h: Extract<HasilAkun, { ok: false }>, g: ReturnType<typeof ambilTeks>["akun"]["galat"]): string {
+  if (h.status === 0) return g.jaringan;
+  return h.pesan ?? g.layananSibuk;
+}
+
+function Kolom({
+  label,
+  ui,
+  ...props
+}: React.InputHTMLAttributes<HTMLInputElement> & { label: string; ui: string }) {
+  return (
+    <label className="block text-xs font-bold text-[#121526]">
+      <span className="mb-1 block">{label}</span>
+      <input
+        {...props}
+        data-ui={ui}
+        className="px-inset w-full px-2 py-2 text-sm font-normal text-[#121526] outline-none focus-visible:ring-2 focus-visible:ring-[#E4B03E]"
+      />
+    </label>
+  );
+}
+
+function MeterKekuatan({ nilai }: { nilai: number }) {
+  const dict = ambilTeks();
+  const label = dict.akun.kekuatan[nilai] ?? dict.akun.kekuatan[0]!;
+  return (
+    <div data-ui="meter-kekuatan" data-nilai={nilai} className="space-y-1">
+      <PixelSegmentedBar
+        value={nilai + 1}
+        max={5}
+        segments={5}
+        fillHex={WARNA_KEKUATAN[nilai] ?? WARNA_KEKUATAN[0]}
+        hiHex="#F2F4F7"
+      />
+      <p className="text-xs font-bold text-[#273043]" aria-live="polite">
+        {formatTeks(dict.akun.kekuatanLabel, { nilai: label })}
+      </p>
+    </div>
+  );
+}
+
+/** Isi modal "Akun": masuk/daftar untuk tamu, atau info akun + ganti password + keluar. */
+export function AkunPanel() {
+  const dict = ambilTeks();
+  const t = dict.akun;
+  const statusAkun = useGameStore((s) => s.statusAkun);
+  const username = useGameStore((s) => s.username);
+  const setAkunMasuk = useGameStore((s) => s.setAkunMasuk);
+  const keluarDariAkun = useGameStore((s) => s.keluarDariAkun);
+
+  const [tab, setTab] = useState<Tab>("masuk");
+  const [u, setU] = useState("");
+  const [pw, setPw] = useState("");
+  const [pw2, setPw2] = useState("");
+  const [lama, setLama] = useState("");
+  const [baru, setBaru] = useState("");
+  const [baru2, setBaru2] = useState("");
+  const [sibuk, setSibuk] = useState(false);
+  const [galat, setGalat] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+
+  const bersihkanPassword = () => {
+    setPw("");
+    setPw2("");
+    setLama("");
+    setBaru("");
+    setBaru2("");
+  };
+
+  const kirim = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (sibuk) return;
+    setGalat(null);
+    setInfo(null);
+    const nama = normalisasiUsername(u);
+    if (tab === "daftar") {
+      const vu = validasiUsername(nama);
+      if (!vu.ok) return setGalat(pesanUsername(vu.alasan, t.galat));
+      const vp = validasiPassword(pw, vu.username);
+      if (!vp.ok) return setGalat(pesanPassword(vp.alasan, t.galat));
+      if (pw !== pw2) return setGalat(t.galat.passwordTidakSama);
+    } else if (!nama || !pw) {
+      return setGalat(t.galat.kredensial);
+    }
+    setSibuk(true);
+    const h = tab === "daftar" ? await daftarAkun(nama, pw) : await masukAkun(nama, pw);
+    setSibuk(false);
+    if (!h.ok) {
+      setPw("");
+      setPw2("");
+      return setGalat(pesanServer(h, t.galat));
+    }
+    bersihkanPassword();
+    const akhir = h.username ?? nama;
+    setInfo(formatTeks(tab === "daftar" ? t.berhasilDaftar : t.berhasilMasuk, { username: akhir }));
+    await setAkunMasuk(akhir);
+  };
+
+  const ganti = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (sibuk || !username) return;
+    setGalat(null);
+    setInfo(null);
+    const vp = validasiPassword(baru, username);
+    if (!vp.ok) return setGalat(pesanPassword(vp.alasan, t.galat));
+    if (baru !== baru2) return setGalat(t.galat.passwordTidakSama);
+    setSibuk(true);
+    const h = await gantiPasswordAkun(lama, baru);
+    setSibuk(false);
+    bersihkanPassword();
+    if (!h.ok) return setGalat(pesanServer(h, t.galat));
+    setInfo(t.berhasilGanti);
+  };
+
+  const keluar = async () => {
+    setSibuk(true);
+    await keluarDariAkun();
+    setSibuk(false);
+    bersihkanPassword();
+    setInfo(t.berhasilKeluar);
+  };
+
+  const pesan = (
+    <>
+      {galat && (
+        <p role="alert" data-ui="galat-akun" className="border-2 border-[#C83E37] bg-[#FBE3E1] px-2 py-1.5 text-sm font-bold text-[#8E2620]">
+          {galat}
+        </p>
+      )}
+      {info && (
+        <p role="status" data-ui="info-akun" className="border-2 border-[#469679] bg-[#E2F4EC] px-2 py-1.5 text-sm font-bold text-[#1F5A45]">
+          {info}
+        </p>
+      )}
+    </>
+  );
+
+  if (statusAkun === "masuk" && username) {
+    return (
+      <div data-ui="panel-akun" data-status="masuk" className="space-y-3">
+        <div className="px-panel-rx flex items-center gap-2 p-3">
+          <PixelIcon name="lock" size={24} />
+          <span className="text-sm font-bold" data-ui="username-aktif">
+            {formatTeks(t.masukSebagai, { username })}
+          </span>
+        </div>
+        {pesan}
+        <form onSubmit={ganti} className="px-inset space-y-2.5 p-3" data-ui="form-ganti-password">
+          <p className="text-sm font-bold">{t.tombolGanti}</p>
+          <Kolom label={t.passwordLama} ui="password-lama" type="password" autoComplete="current-password" value={lama} onChange={(e) => setLama(e.target.value)} maxLength={200} required />
+          <Kolom label={t.passwordBaru} ui="password-baru" type="password" autoComplete="new-password" value={baru} onChange={(e) => setBaru(e.target.value)} maxLength={200} minLength={PASSWORD_MIN} required />
+          {baru && <MeterKekuatan nilai={kekuatanPassword(baru, username)} />}
+          <Kolom label={t.passwordUlang} ui="password-baru-ulang" type="password" autoComplete="new-password" value={baru2} onChange={(e) => setBaru2(e.target.value)} maxLength={200} required />
+          <PixelButton type="submit" variant="secondary" sfxCue="confirm" disabled={sibuk} className="w-full text-sm">
+            {sibuk ? t.memproses : t.tombolSimpanPassword}
+          </PixelButton>
+          <p className="text-xs text-[#273043]">{t.peringatanLupa}</p>
+        </form>
+        <PixelButton variant="warn" sfxCue="click" onClick={() => void keluar()} disabled={sibuk} data-ui="tombol-keluar" className="w-full text-sm">
+          {t.tombolKeluar}
+        </PixelButton>
+      </div>
+    );
+  }
+
+  return (
+    <div data-ui="panel-akun" data-status={statusAkun} className="space-y-3">
+      <p className="text-sm leading-snug text-[#273043]">{t.tamuInfo}</p>
+      <p className="text-sm leading-snug font-bold text-[#214056]">{t.keuntungan}</p>
+      <div className="grid grid-cols-2 gap-2" role="tablist">
+        {(["masuk", "daftar"] as const).map((x) => (
+          <PixelButton
+            key={x}
+            role="tab"
+            aria-selected={tab === x}
+            variant={tab === x ? "primary" : "slate"}
+            sfxCue="click"
+            data-ui={`tab-${x}`}
+            onClick={() => {
+              setTab(x);
+              setGalat(null);
+              setInfo(null);
+            }}
+            className="text-sm"
+          >
+            {x === "masuk" ? t.tabMasuk : t.tabDaftar}
+          </PixelButton>
+        ))}
+      </div>
+      {pesan}
+      <form onSubmit={kirim} className="px-inset space-y-2.5 p-3" data-ui={`form-${tab}`} noValidate>
+        <Kolom
+          label={t.username}
+          ui="input-username"
+          type="text"
+          autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
+          inputMode="text"
+          value={u}
+          onChange={(e) => setU(e.target.value.toLowerCase())}
+          maxLength={USERNAME_MAKS}
+          required
+        />
+        {tab === "daftar" && <p className="text-xs text-[#273043]">{t.petunjukUsername}</p>}
+        <Kolom
+          label={t.password}
+          ui="input-password"
+          type="password"
+          autoComplete={tab === "daftar" ? "new-password" : "current-password"}
+          value={pw}
+          onChange={(e) => setPw(e.target.value)}
+          maxLength={200}
+          required
+        />
+        {tab === "daftar" && (
+          <>
+            <p className="text-xs text-[#273043]">{t.petunjukPassword}</p>
+            {pw && <MeterKekuatan nilai={kekuatanPassword(pw, normalisasiUsername(u))} />}
+            <Kolom
+              label={t.passwordUlang}
+              ui="input-password-ulang"
+              type="password"
+              autoComplete="new-password"
+              value={pw2}
+              onChange={(e) => setPw2(e.target.value)}
+              maxLength={200}
+              required
+            />
+          </>
+        )}
+        <PixelButton type="submit" variant="primary" sfxCue="confirm" disabled={sibuk} data-ui="tombol-kirim-akun" className="w-full text-sm">
+          {sibuk ? t.memproses : tab === "daftar" ? t.tombolDaftar : t.tombolMasuk}
+        </PixelButton>
+        <p className="text-xs text-[#8E2620]" data-ui="peringatan-lupa">{t.peringatanLupa}</p>
+      </form>
+    </div>
+  );
+}

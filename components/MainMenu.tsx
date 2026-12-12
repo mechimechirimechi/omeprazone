@@ -24,6 +24,7 @@ export function MainMenu() {
   const completedRolesHistory = useGameStore((s) => s.completedRolesHistory);
   const isMuted = useGameStore((s) => s.isMuted);
   const toggleMute = useGameStore((s) => s.toggleMute);
+  const username = useGameStore((s) => s.username);
 
   const dict = ambilTeks(locale);
 
@@ -80,6 +81,18 @@ export function MainMenu() {
         </m.header>
 
         <div className="flex items-center gap-2">
+          <PixelButton
+            variant={username ? "secondary" : "slate"}
+            sfxCue="panel_open"
+            aria-label={dict.akun.judul}
+            data-ui="tombol-akun"
+            onClick={() => setActiveModal("akun")}
+            className="max-w-[11rem] text-xs"
+          >
+            <PixelIcon name="lock" size={20} />
+            <span className="truncate">{username ?? dict.akun.tombolMenu}</span>
+          </PixelButton>
+
           <PixelButton
             variant={isMuted ? "warn" : "slate"}
             sfxCue="click"
