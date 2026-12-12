@@ -61,6 +61,8 @@ export interface HudSnapshot {
   tutorial: TutorialHudView | null;
 }
 
+let kunciHudTerakhir = "";
+
 const STORAGE_KEYS = {
   musicVolume: "fc_music_vol_v1",
   sfxVolume: "fc_sfx_vol_v1",
@@ -432,7 +434,13 @@ export const useGameStore = create<GameUiState>((set, get) => ({
     });
   },
 
-  setHudSnapshot: (hud) => set({ hud }),
+  // HUD tidak re-render bila snapshot identik (snapshot datang ~6–7×/detik dari engine)
+  setHudSnapshot: (hud) => {
+    const kunci = JSON.stringify(hud);
+    if (kunci === kunciHudTerakhir && get().hud !== hud && JSON.stringify(get().hud) === kunci) return;
+    kunciHudTerakhir = kunci;
+    set({ hud });
+  },
 
   persistShiftOutcome: (role, finalScore, earlyGameOverReason, newBadges) => {
     const state = get();
