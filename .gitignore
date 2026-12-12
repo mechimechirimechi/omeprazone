@@ -18,6 +18,7 @@
 /docs/*
 # Dokumen audit (temuan, log, keputusan, laporan tes) ikut dilacak agar terbawa ke PR
 !/docs/audit/
+!/docs/SECURITY_AUDIT.md
 
 # Environment variables (keep .env.example)
 .env*
