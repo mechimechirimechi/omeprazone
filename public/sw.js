@@ -1,6 +1,6 @@
 // Service Worker berversi untuk caching aset statis PWA (didaftarkan khusus di production)
 // Naikkan versi setiap kali strategi cache berubah; cache versi lama dihapus saat activate.
-const CACHE_VERSION = "omeprazone-pwa-v4";
+const CACHE_VERSION = "omeprazone-pwa-v5";
 const PRECACHE_URLS = [
   "/",
   "/manifest.webmanifest",
