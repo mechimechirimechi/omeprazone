@@ -37,6 +37,8 @@ export function ShiftRecapModal({
     (s) => s.openLeaderboardFromRecap,
   );
 
+  const username = useGameStore((s) => s.username);
+  const sudahMasuk = useGameStore((s) => s.statusAkun === "masuk");
   const [playerName, setPlayerName] = useState<string>(() =>
     getSavedPlayerName(),
   );
@@ -44,7 +46,7 @@ export function ShiftRecapModal({
   const [submitState, setSubmitState] = useState<
     | { status: "idle" }
     | { status: "error"; message: string }
-    | { status: "done"; mode: "online" | "local" }
+    | { status: "done"; mode: "online" | "local"; perluMasuk: boolean }
   >({ status: "idle" });
 
   const sb = recap.scoreBreakdown;
@@ -68,7 +70,7 @@ export function ShiftRecapModal({
   );
 
   const handleScoreSubmit = async () => {
-    const clean = sanitizeClientPlayerName(playerName);
+    const clean = sudahMasuk && username ? username : sanitizeClientPlayerName(playerName);
     if (clean.length < 1 || clean.length > 20) {
       playUiSfx("error", sfxVolume);
       setSubmitState({
@@ -90,7 +92,7 @@ export function ShiftRecapModal({
       score: sb.finalScore,
       served: recap.served,
       mistakes: recap.mistakes,
-    });
+    }, sudahMasuk);
 
     setSubmitting(false);
 
@@ -104,7 +106,7 @@ export function ShiftRecapModal({
     }
 
     playUiSfx("reward", sfxVolume);
-    setSubmitState({ status: "done", mode: res.mode });
+    setSubmitState({ status: "done", mode: res.mode, perluMasuk: Boolean(res.perluMasuk) });
   };
 
   return (
@@ -371,11 +373,20 @@ export function ShiftRecapModal({
 
               {submitState.status === "done" ? (
                 <div className="space-y-2">
-                  <div className="border-2 border-[#121526] bg-[#5BB393] px-2.5 py-1.5 text-xs font-bold text-[#121526]">
+                  <div
+                    data-ui="hasil-kirim-skor"
+                    data-mode={submitState.mode}
+                    className="border-2 border-[#121526] bg-[#5BB393] px-2.5 py-1.5 text-xs font-bold text-[#121526]"
+                  >
                     {submitState.mode === "online"
                       ? dict.recap.submittedOnlineNotice
                       : dict.recap.submittedLocalNotice}
                   </div>
+                  {submitState.perluMasuk ? (
+                    <p data-ui="skor-perlu-masuk" className="text-xs font-bold text-[#214056]">
+                      {dict.akun.skorPerluMasuk}
+                    </p>
+                  ) : null}
                   <PixelButton
                     variant="secondary"
                     sfxCue="panel_open"
@@ -395,7 +406,15 @@ export function ShiftRecapModal({
                 </div>
               ) : (
                 <div className="space-y-1.5">
+                  {sudahMasuk && username ? (
+                    <p data-ui="skor-sebagai" className="text-xs font-bold text-[#214056]">
+                      {formatTemplate(dict.akun.skorSebagai, { username })}
+                    </p>
+                  ) : (
+                    <p className="text-xs text-[#273043]">{dict.akun.skorPerluMasuk}</p>
+                  )}
                   <div className="flex flex-col gap-2 sm:flex-row">
+                    {sudahMasuk && username ? null : (
                     <input
                       type="text"
                       maxLength={20}
@@ -410,6 +429,7 @@ export function ShiftRecapModal({
                       }}
                       className="px-text-input flex-1 px-2 text-xs sm:text-sm"
                     />
+                    )}
                     <PixelButton
                       variant="secondary"
                       sfxCue="confirm"

@@ -24,6 +24,7 @@ import {
   PixelVolumeControl,
 } from "./ui/PixelUI";
 import { TouchSettingsPanel } from "./TouchSettingsPanel";
+import { AkunPanel } from "./AkunPanel";
 
 export function MenuModals() {
   const activeModal = useGameStore((s) => s.activeModal);
@@ -152,6 +153,12 @@ export function MenuModals() {
                   <>
                     <PixelIcon name="gear" size={24} />
                     <span>{dict.settings.title}</span>
+                  </>
+                )}
+                {activeModal === "akun" && (
+                  <>
+                    <PixelIcon name="lock" size={24} />
+                    <span>{dict.akun.judul}</span>
                   </>
                 )}
               </div>
@@ -423,6 +430,8 @@ export function MenuModals() {
                   </div>
                 </div>
               )}
+
+              {activeModal === "akun" && <AkunPanel />}
 
               {activeModal === "settings" && (
                 <div className="space-y-3.5">

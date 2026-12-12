@@ -17,9 +17,12 @@ import type {
 } from "@/lib/game/gameplay-types";
 import { enterGameFullscreen } from "@/lib/game/fullscreen";
 import { clearLocalLeaderboardStorage } from "@/lib/game/leaderboard-client";
+import { ambilAkun, keluarAkun, muatProgresAkun, simpanProgresAkun } from "@/lib/auth/klien";
 import {
+  gabungProgres,
   KUNCI_PROGRES_RESEP,
   muatProgresLokal,
+  normalisasiProgres,
   progresKosong,
   type ProgresResep,
   simpanProgresLokal,
@@ -42,7 +45,11 @@ export type MenuModalId =
   | "leaderboard"
   | "badges"
   | "settings"
-  | "tutorial_offer";
+  | "tutorial_offer"
+  | "akun";
+
+/** Status akun: memuat (cek sesi), tamu, atau masuk dengan username. */
+export type StatusAkun = "memuat" | "tamu" | "masuk";
 
 /** Status tutorial tersimpan: belum pernah, selesai dimainkan, atau sengaja dilewati. */
 export type TutorialStatus = "belum" | "selesai" | "dilewati";
@@ -73,6 +80,16 @@ export interface HudSnapshot {
 }
 
 let kunciHudTerakhir = "";
+
+/** Progres akun dikirim paling sering sekali per 2 detik (server juga membatasi per akun). */
+let pewaktuProgresAkun: ReturnType<typeof setTimeout> | null = null;
+function jadwalkanSimpanProgresAkun(progres: ProgresResep): void {
+  if (pewaktuProgresAkun) clearTimeout(pewaktuProgresAkun);
+  pewaktuProgresAkun = setTimeout(() => {
+    pewaktuProgresAkun = null;
+    void simpanProgresAkun(progres);
+  }, 2000);
+}
 
 const STORAGE_KEYS = {
   musicVolume: "fc_music_vol_v1",
@@ -114,6 +131,13 @@ export interface GameUiState {
   /** Progres buku resep Lab Racik (tamu: localStorage; akun: disinkronkan ke server). */
   progresResep: ProgresResep;
   setProgresResep: (progres: ProgresResep) => void;
+  statusAkun: StatusAkun;
+  username: string | null;
+  /** Cek sesi di server (cookie HttpOnly) lalu sinkronkan progres bila masuk. */
+  muatAkun: () => Promise<void>;
+  /** Dipanggil setelah login/daftar berhasil: gabungkan progres lokal dengan progres akun. */
+  setAkunMasuk: (username: string) => Promise<void>;
+  keluarDariAkun: () => Promise<void>;
   leaderboardFilterPreset: {
     role: RoleId;
     difficulty: DifficultyId;
@@ -227,6 +251,30 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   setProgresResep: (progresResep) => {
     set({ progresResep });
     simpanProgresLokal(progresResep);
+    if (get().statusAkun === "masuk") jadwalkanSimpanProgresAkun(progresResep);
+  },
+  statusAkun: "memuat",
+  username: null,
+  muatAkun: async () => {
+    const r = await ambilAkun();
+    if (r.ok && r.username) {
+      await get().setAkunMasuk(r.username);
+    } else {
+      set({ statusAkun: "tamu", username: null });
+    }
+  },
+  setAkunMasuk: async (username) => {
+    set({ statusAkun: "masuk", username });
+    const server = await muatProgresAkun();
+    const gabung = gabungProgres(get().progresResep, normalisasiProgres(server));
+    set({ progresResep: gabung });
+    simpanProgresLokal(gabung);
+    const tersimpan = await simpanProgresAkun(gabung);
+    if (tersimpan) set({ progresResep: gabungProgres(gabung, normalisasiProgres(tersimpan)) });
+  },
+  keluarDariAkun: async () => {
+    await keluarAkun();
+    set({ statusAkun: "tamu", username: null });
   },
   leaderboardFilterPreset: {
     role: "kasir",

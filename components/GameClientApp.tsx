@@ -42,6 +42,7 @@ export function GameClientApp() {
 
   useEffect(() => {
     hydrateFromStorage();
+    void useGameStore.getState().muatAkun();
   }, [hydrateFromStorage]);
 
   useEffect(() => {
