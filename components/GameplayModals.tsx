@@ -421,7 +421,7 @@ export function GameplayModals({
           exit={{ opacity: 0 }}
           transition={PIXEL_STEP_TRANSITION}
           data-ui-modal="true"
-          className="px-safe-pad fixed inset-0 z-(--z-modal) flex items-center justify-center bg-[#121526]/85 p-3 sm:p-5"
+          className="px-safe-pad fixed inset-0 z-(--z-modal) flex items-center justify-center bg-[var(--px-ink)]/85 p-3 sm:p-5"
         >
           <m.div
             key={modal.kind}
@@ -435,10 +435,10 @@ export function GameplayModals({
             {tutorial ? (
               <div
                 role="note"
-                className="shrink-0 border-b-2 border-[#121526] bg-[#F4C76B] px-3 py-1.5 text-left text-[#121526]"
+                className="shrink-0 border-b-2 border-[var(--px-ink)] bg-[var(--px-gold-hi)] px-3 py-1.5 text-left text-[var(--px-ink)]"
               >
                 <div className="flex items-center gap-1.5 text-xs font-bold">
-                  <span className="font-pixel-num border border-[#121526] bg-[#E4B03E] px-1.5 py-0.5 text-xs">
+                  <span className="font-pixel-num border border-[var(--px-ink)] bg-[var(--px-gold)] px-1.5 py-0.5 text-xs">
                     {formatTeks(dict.tutorial.langkahLabel, {
                       n: tutorial.bagian,
                       total: tutorial.totalBagian,
@@ -448,7 +448,7 @@ export function GameplayModals({
                 </div>
                 <p className="mt-0.5 text-sm leading-snug">{tutorial.isi}</p>
                 {tutorial.catatan ? (
-                  <p className="mt-0.5 text-sm leading-snug font-bold text-[#962823]">
+                  <p className="mt-0.5 text-sm leading-snug font-bold text-[var(--px-red-shad)]">
                     {tutorial.catatan}
                   </p>
                 ) : null}
@@ -457,15 +457,15 @@ export function GameplayModals({
             {/* 1. PRESCRIPTION (RX) SLIP — Papan Klip Kayu Asimetris */}
             {modal.kind === "prescription" && (
               <>
-                <div className="flex items-center justify-between gap-2 border-b-2 border-[#7A4E32] bg-[#214056] px-3 py-2 text-[#F2F4F7]">
+                <div className="flex items-center justify-between gap-2 border-b-2 border-[var(--px-wood)] bg-[var(--px-slate-shad)] px-3 py-2 text-[var(--px-paper)]">
                   <div className="flex items-center gap-2">
                     <PixelIcon name="rx" size={24} />
-                    <span className="text-xs font-bold tracking-wider text-[#78C9AC]">
+                    <span className="text-xs font-bold tracking-wider text-[var(--px-mint-hi)]">
                       {dict.gameplay.rxModalBadge}
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="font-pixel-num border border-[#121526] bg-[#E4B03E] px-2 py-0.5 text-xs font-bold text-[#121526]">
+                    <span className="font-pixel-num border border-[var(--px-ink)] bg-[var(--px-gold)] px-2 py-0.5 text-xs font-bold text-[var(--px-ink)]">
                       {modal.ticketCode}
                     </span>
                     <PixelButton
@@ -484,14 +484,14 @@ export function GameplayModals({
                     {/* Kolom Kiri (4): Identitas Pasien & Antrean */}
                     <div className="px-inset flex flex-col justify-between p-2.5 sm:col-span-4">
                       <div>
-                        <div className="text-xs font-bold text-[#273043]">
+                        <div className="text-xs font-bold text-[var(--px-ink-muted)]">
                           {dict.gameplay.rxPatientLabel}
                         </div>
-                        <div className="mt-0.5 text-sm font-bold text-[#121526]">
+                        <div className="mt-0.5 text-sm font-bold text-[var(--px-ink)]">
                           {modal.patientName}
                         </div>
                       </div>
-                      <div className="mt-3 border-t border-[#C3CCD6] pt-2 text-xs font-bold text-[#325D79]">
+                      <div className="mt-3 border-t border-[var(--px-sterile-shad)] pt-2 text-xs font-bold text-[var(--px-slate)]">
                         {formatTeks(dict.gameplay.rxQueueWaiting, {
                           count: modal.queueCount,
                         })}
@@ -506,50 +506,50 @@ export function GameplayModals({
                           data-resep={modal.racikan.resepId}
                           className="space-y-1.5"
                         >
-                          <span className="inline-flex items-center gap-1 border border-[#121526] bg-[#7A5BA0] px-1.5 py-0.5 text-xs font-bold text-[#F2F4F7]">
+                          <span className="inline-flex items-center gap-1 border border-[var(--px-ink)] bg-[#7A5BA0] px-1.5 py-0.5 text-xs font-bold text-[var(--px-paper)]">
                             <PixelIcon name="book" size={16} />
                             {dict.lab.rxRacikanLabel}
                           </span>
-                          <div className="text-base font-bold text-[#121526]">
+                          <div className="text-base font-bold text-[var(--px-ink)]">
                             {modal.racikan.nama}
                           </div>
-                          <div className="text-xs font-bold text-[#325D79]">
+                          <div className="text-xs font-bold text-[var(--px-slate)]">
                             {dict.lab.bentuk[modal.racikan.bentuk]}
                           </div>
-                          <p className="border-2 border-[#121526] bg-[#E9E1F4] px-2.5 py-1.5 text-xs font-bold text-[#4E3A6E]">
+                          <p className="border-2 border-[var(--px-ink)] bg-[#E9E1F4] px-2.5 py-1.5 text-xs font-bold text-[#4E3A6E]">
                             {dict.lab.rxRacikanPetunjuk}
                           </p>
                         </div>
                       ) : (
                         <>
-                          <div className="flex items-start gap-2.5 border-b border-[#C3CCD6] pb-2">
+                          <div className="flex items-start gap-2.5 border-b border-[var(--px-sterile-shad)] pb-2">
                             <DrugBoxSprite
                               colorIndex={modal.drug.boxColorIndex}
                               size={40}
                             />
                             <div>
-                              <div className="text-xs font-bold text-[#273043]">
+                              <div className="text-xs font-bold text-[var(--px-ink-muted)]">
                                 {dict.gameplay.rxDrugLabel}
                               </div>
-                              <div className="text-base font-bold text-[#121526]">
+                              <div className="text-base font-bold text-[var(--px-ink)]">
                                 {modal.drug.nameWithStrength}
                               </div>
-                              <div className="text-xs font-bold text-[#325D79]">
+                              <div className="text-xs font-bold text-[var(--px-slate)]">
                                 {modal.drug.therapeuticClass}
                               </div>
                             </div>
                           </div>
 
                           <div>
-                            <div className="text-xs font-bold text-[#273043]">
+                            <div className="text-xs font-bold text-[var(--px-ink-muted)]">
                               {dict.gameplay.rxDosageLabel}
                             </div>
-                            <div className="text-xs font-bold text-[#121526]">
+                            <div className="text-xs font-bold text-[var(--px-ink)]">
                               {modal.drug.dosageInstruction.id}
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-2 border-2 border-[#121526] bg-[#DDE3EA] px-2.5 py-1.5 text-xs font-bold text-[#214056]">
+                          <div className="flex items-center gap-2 border-2 border-[var(--px-ink)] bg-[var(--px-sterile)] px-2.5 py-1.5 text-xs font-bold text-[var(--px-slate-shad)]">
                             <PixelIcon
                               name={
                                 modal.drug.requiresColdChain ? "cold" : "pill"
@@ -588,21 +588,21 @@ export function GameplayModals({
             {/* 2. LEMARI RAK OBAT 3x3 (WASPADA LASA) */}
             {modal.kind === "shelf" && (
               <>
-                <div className="flex items-center justify-between gap-2 border-b-2 border-[#121526] bg-[#1D2236] px-3 py-2 text-[#F2F4F7]">
+                <div className="flex items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] bg-[var(--px-ink-dark)] px-3 py-2 text-[var(--px-paper)]">
                   <div className="flex items-center gap-2">
                     <PixelIcon
                       name={modal.isColdChainStation ? "cold" : "pill"}
                       size={24}
                     />
                     <div>
-                      <div className="text-xs font-bold tracking-wider text-[#78C9AC]">
+                      <div className="text-xs font-bold tracking-wider text-[var(--px-mint-hi)]">
                         {modal.isColdChainStation
                           ? dict.gameplay.shelfModalColdBadge
                           : dict.gameplay.shelfModalBadge}
                       </div>
-                      <div className="text-xs font-bold text-[#DDE3EA]">
+                      <div className="text-xs font-bold text-[var(--px-sterile)]">
                         {modal.requesterLabel} ·{" "}
-                        <span className="font-pixel-num text-[#E4B03E]">
+                        <span className="font-pixel-num text-[var(--px-gold)]">
                           {modal.ticketCode}
                         </span>
                       </div>
@@ -620,7 +620,7 @@ export function GameplayModals({
 
                 <div className="space-y-2.5 overflow-y-auto p-3">
                   {/* Slip Catatan Target di Atas Rak (9-slice tipis panel-strip-thin) */}
-                  <div className="px-strip-thin px-2 py-1 text-xs font-bold text-[#121526]">
+                  <div className="px-strip-thin px-2 py-1 text-xs font-bold text-[var(--px-ink)]">
                     {formatTeks(dict.gameplay.shelfTargetHint, {
                       drug: modal.targetDrug.nameWithStrength,
                       dosage: modal.targetDrug.dosageInstruction.id,
@@ -628,7 +628,7 @@ export function GameplayModals({
                   </div>
 
                   {modal.errorBanner ? (
-                    <div className="px-panel-alert flex items-start gap-2 p-2 text-xs font-bold text-[#962823]">
+                    <div className="px-panel-alert flex items-start gap-2 p-2 text-xs font-bold text-[var(--px-red-shad)]">
                       <PixelIcon name="alert" size={20} />
                       <span>{modal.errorBanner}</span>
                     </div>
@@ -665,13 +665,13 @@ export function GameplayModals({
                           size={32}
                         />
                         <span className="min-w-0 flex-1">
-                          <span className="block text-xs font-bold leading-snug text-[#121526]">
-                            <span className="font-pixel-num mr-1 text-xs text-[#325D79]">
+                          <span className="block text-xs font-bold leading-snug text-[var(--px-ink)]">
+                            <span className="font-pixel-num mr-1 text-xs text-[var(--px-slate)]">
                               [{idx + 1}]
                             </span>
                             {opt.drug.nameWithStrength}
                           </span>
-                          <span className="block truncate text-xs font-bold text-[#325D79]">
+                          <span className="block truncate text-xs font-bold text-[var(--px-slate)]">
                             {opt.drug.therapeuticClass}
                           </span>
                         </span>
@@ -685,14 +685,14 @@ export function GameplayModals({
             {/* 3. PATIENT COUNSELING / KONSULTASI TELEPON DOSIS (3 OPSI BERWAKTU) */}
             {modal.kind === "counseling" && (
               <>
-                <div className="flex items-center justify-between gap-2 border-b-2 border-[#121526] bg-[#214056] px-3 py-2 text-[#F2F4F7]">
+                <div className="flex items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] bg-[var(--px-slate-shad)] px-3 py-2 text-[var(--px-paper)]">
                   <div className="flex items-center gap-2">
                     <PixelIcon name="moral" size={24} />
-                    <span className="text-xs font-bold tracking-wider text-[#78C9AC]">
+                    <span className="text-xs font-bold tracking-wider text-[var(--px-mint-hi)]">
                       {dict.gameplay.counselingModalBadge} · {modal.patientName}
                     </span>
                   </div>
-                  <span className="font-pixel-num border-2 border-[#121526] bg-[#E4B03E] px-2 py-0.5 text-xs font-bold text-[#121526]">
+                  <span className="font-pixel-num border-2 border-[var(--px-ink)] bg-[var(--px-gold)] px-2 py-0.5 text-xs font-bold text-[var(--px-ink)]">
                     {formatTeks(dict.gameplay.counselingTimerLabel, {
                       seconds: modal.remainingSeconds,
                     })}
@@ -704,8 +704,8 @@ export function GameplayModals({
                     value={modal.remainingSeconds}
                     max={Math.max(1, modal.totalSeconds)}
                     segments={14}
-                    fillHex="#E4B03E"
-                    hiHex="#F4C76B"
+                    fillHex="var(--px-gold)"
+                    hiHex="var(--px-gold-hi)"
                     critical={modal.remainingSeconds <= 5}
                     heightPx={8}
                   />
@@ -716,10 +716,10 @@ export function GameplayModals({
                       size={32}
                     />
                     <div>
-                      <div className="text-xs font-bold text-[#7A4E32]">
+                      <div className="text-xs font-bold text-[var(--px-wood)]">
                         {modal.drug.nameWithStrength}
                       </div>
-                      <p className="mt-0.5 text-sm font-bold leading-relaxed text-[#121526]">
+                      <p className="mt-0.5 text-sm font-bold leading-relaxed text-[var(--px-ink)]">
                         {modal.question}
                       </p>
                     </div>
@@ -741,7 +741,7 @@ export function GameplayModals({
                         }
                         className="w-full text-xs sm:text-sm"
                       >
-                        <span className="font-pixel-num shrink-0 border border-[#121526] bg-[#325D79] px-1.5 py-0.5 text-xs font-bold text-[#F2F4F7]">
+                        <span className="font-pixel-num shrink-0 border border-[var(--px-ink)] bg-[var(--px-slate)] px-1.5 py-0.5 text-xs font-bold text-[var(--px-paper)]">
                           {idx + 1}·{String.fromCharCode(65 + idx)}
                         </span>
                         <span className="leading-snug">{opt.text}</span>
@@ -755,10 +755,10 @@ export function GameplayModals({
             {/* 4. MODAL PANTRI & ISTIRAHAT */}
             {modal.kind === "pantry" && (
               <>
-                <div className="flex items-center justify-between gap-2 border-b-2 border-[#7A4E32] bg-[#214056] px-3 py-2 text-[#F2F4F7]">
+                <div className="flex items-center justify-between gap-2 border-b-2 border-[var(--px-wood)] bg-[var(--px-slate-shad)] px-3 py-2 text-[var(--px-paper)]">
                   <div className="flex items-center gap-2">
                     <PixelIcon name="coffee" size={24} />
-                    <span className="text-xs font-bold tracking-wider text-[#F4C76B]">
+                    <span className="text-xs font-bold tracking-wider text-[var(--px-gold-hi)]">
                       {dict.gameplay.pantryModalBadge}
                     </span>
                   </div>
@@ -774,16 +774,16 @@ export function GameplayModals({
 
                 <div className="space-y-3 p-3 sm:p-4">
                   <div>
-                    <h3 className="text-base font-bold text-[#121526]">
+                    <h3 className="text-base font-bold text-[var(--px-ink)]">
                       {dict.gameplay.pantryModalTitle}
                     </h3>
-                    <p className="mt-0.5 text-sm leading-relaxed text-[#273043]">
+                    <p className="mt-0.5 text-sm leading-relaxed text-[var(--px-ink-muted)]">
                       {dict.gameplay.pantryModalDesc}
                     </p>
                   </div>
 
                   {modal.cooldownRemainingSeconds > 0 ? (
-                    <div className="px-inset p-3 text-xs font-bold text-[#7A4E32]">
+                    <div className="px-inset p-3 text-xs font-bold text-[var(--px-wood)]">
                       {formatTeks(dict.gameplay.pantryCooldownNotice, {
                         seconds: modal.cooldownRemainingSeconds,
                       })}
@@ -806,10 +806,10 @@ export function GameplayModals({
                       >
                         <PixelIcon name="coffee" size={24} />
                         <span>
-                          <span className="block text-sm font-bold text-[#121526]">
+                          <span className="block text-sm font-bold text-[var(--px-ink)]">
                             [1] {dict.gameplay.pantryQuickTitle}
                           </span>
-                          <span className="block text-xs font-bold text-[#214056]">
+                          <span className="block text-xs font-bold text-[var(--px-slate-shad)]">
                             {dict.gameplay.pantryQuickEffect}
                           </span>
                         </span>
@@ -828,10 +828,10 @@ export function GameplayModals({
                       >
                         <PixelIcon name="meal" size={24} />
                         <span>
-                          <span className="block text-sm font-bold text-[#121526]">
+                          <span className="block text-sm font-bold text-[var(--px-ink)]">
                             [2] {dict.gameplay.pantryMealTitle}
                           </span>
-                          <span className="block text-xs font-bold text-[#325D79]">
+                          <span className="block text-xs font-bold text-[var(--px-slate)]">
                             {dict.gameplay.pantryMealEffect}
                           </span>
                         </span>
@@ -845,10 +845,10 @@ export function GameplayModals({
             {/* 6. GUDANG: SELEKSI BATCH FEFO */}
             {modal.kind === "gudang_fefo" && (
               <>
-                <div className="flex items-center justify-between gap-2 border-b-2 border-[#121526] bg-[#214056] px-3 py-2 text-[#F2F4F7]">
+                <div className="flex items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] bg-[var(--px-slate-shad)] px-3 py-2 text-[var(--px-paper)]">
                   <div className="flex items-center gap-2">
                     <PixelIcon name="box" size={24} />
-                    <span className="text-xs font-bold tracking-wider text-[#78C9AC]">
+                    <span className="text-xs font-bold tracking-wider text-[var(--px-mint-hi)]">
                       {dict.gameplay.gudangFefoBadge} · {modal.orderCode}
                     </span>
                   </div>
@@ -869,13 +869,13 @@ export function GameplayModals({
                       size={32}
                     />
                     <div>
-                      <h3 className="text-sm font-bold text-[#121526]">
+                      <h3 className="text-sm font-bold text-[var(--px-ink)]">
                         {formatTeks(dict.gameplay.gudangFefoTitle, {
                           unit: modal.unitName,
                         })}
                       </h3>
-                      <p className="mt-0.5 text-sm text-[#273043]">
-                        <strong className="text-[#325D79]">
+                      <p className="mt-0.5 text-sm text-[var(--px-ink-muted)]">
+                        <strong className="text-[var(--px-slate)]">
                           {modal.drug.nameWithStrength}
                         </strong>{" "}
                         — {dict.gameplay.gudangFefoHint}
@@ -884,7 +884,7 @@ export function GameplayModals({
                   </div>
 
                   {modal.errorBanner ? (
-                    <div className="px-panel-alert flex items-start gap-2 p-2 text-xs font-bold text-[#962823]">
+                    <div className="px-panel-alert flex items-start gap-2 p-2 text-xs font-bold text-[var(--px-red-shad)]">
                       <PixelIcon name="alert" size={20} />
                       <span>{modal.errorBanner}</span>
                     </div>
@@ -904,10 +904,10 @@ export function GameplayModals({
                         }
                         className="w-full text-xs sm:text-sm"
                       >
-                        <span className="font-bold text-[#121526]">
+                        <span className="font-bold text-[var(--px-ink)]">
                           [{idx + 1}] Batch {b.batchCode}
                         </span>
-                        <span className="font-pixel-num border border-[#121526] bg-[#DDE3EA] px-2 py-0.5 text-xs font-bold text-[#214056]">
+                        <span className="font-pixel-num border border-[var(--px-ink)] bg-[var(--px-sterile)] px-2 py-0.5 text-xs font-bold text-[var(--px-slate-shad)]">
                           Exp: {b.expiryLabel}
                         </span>
                       </PixelButton>
@@ -920,10 +920,10 @@ export function GameplayModals({
             {/* 7. RAWAT INAP: SLIP ORDER BANGSAL / STAT */}
             {modal.kind === "rawat_inap_order" && (
               <>
-                <div className="flex items-center justify-between gap-2 border-b-2 border-[#7A4E32] bg-[#214056] px-3 py-2 text-[#F2F4F7]">
+                <div className="flex items-center justify-between gap-2 border-b-2 border-[var(--px-wood)] bg-[var(--px-slate-shad)] px-3 py-2 text-[var(--px-paper)]">
                   <div className="flex items-center gap-2">
                     <PixelIcon name="trolley" size={24} />
-                    <span className="text-xs font-bold tracking-wider text-[#78C9AC]">
+                    <span className="text-xs font-bold tracking-wider text-[var(--px-mint-hi)]">
                       {dict.gameplay.inpatientModalBadge} · {modal.orderCode}
                     </span>
                   </div>
@@ -939,14 +939,14 @@ export function GameplayModals({
 
                 <div className="space-y-3 p-3 sm:p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-base font-bold text-[#121526]">
+                    <h3 className="text-base font-bold text-[var(--px-ink)]">
                       {modal.wardName}
                     </h3>
                     <span
-                      className={`border-2 border-[#121526] px-2 py-0.5 text-xs font-bold ${
+                      className={`border-2 border-[var(--px-ink)] px-2 py-0.5 text-xs font-bold ${
                         modal.isStatOrder
-                          ? "bg-[#C83E37] text-[#F2F4F7]"
-                          : "bg-[#325D79] text-[#F2F4F7]"
+                          ? "bg-[var(--px-red)] text-[var(--px-paper)]"
+                          : "bg-[var(--px-slate)] text-[var(--px-paper)]"
                       }`}
                     >
                       {modal.isStatOrder
@@ -961,13 +961,13 @@ export function GameplayModals({
                       size={40}
                     />
                     <div className="space-y-1">
-                      <div className="text-base font-bold text-[#121526]">
+                      <div className="text-base font-bold text-[var(--px-ink)]">
                         {modal.drug.nameWithStrength}
                       </div>
-                      <div className="text-xs text-[#273043]">
+                      <div className="text-xs text-[var(--px-ink-muted)]">
                         {modal.drug.dosageInstruction.id}
                       </div>
-                      <div className="inline-block border border-[#121526] bg-[#5BB393] px-2 py-0.5 text-xs font-bold text-[#121526]">
+                      <div className="inline-block border border-[var(--px-ink)] bg-[var(--px-mint)] px-2 py-0.5 text-xs font-bold text-[var(--px-ink)]">
                         {formatTeks(dict.gameplay.inpatientDosesLabel, {
                           doses: modal.requiredDoses24h,
                         })}
@@ -996,13 +996,13 @@ export function GameplayModals({
             {/* 8. UNIT VAS: VERIFIKASI DRIVE-THRU & MAIL RX */}
             {modal.kind === "vas_verify" && (
               <>
-                <div className="flex items-center justify-between gap-2 border-b-2 border-[#121526] bg-[#214056] px-3 py-2 text-[#F2F4F7]">
+                <div className="flex items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] bg-[var(--px-slate-shad)] px-3 py-2 text-[var(--px-paper)]">
                   <div className="flex items-center gap-2">
                     <PixelIcon
                       name={modal.channel === "drive_thru" ? "car" : "box"}
                       size={24}
                     />
-                    <span className="text-xs font-bold tracking-wider text-[#78C9AC]">
+                    <span className="text-xs font-bold tracking-wider text-[var(--px-mint-hi)]">
                       {modal.channel === "drive_thru"
                         ? dict.gameplay.vasModalDriveThruBadge
                         : dict.gameplay.vasModalMailBadge}{" "}
@@ -1021,33 +1021,33 @@ export function GameplayModals({
 
                 <div className="space-y-3 p-3 sm:p-4">
                   <div className="px-panel-rx space-y-2 p-2.5">
-                    <div className="flex items-center gap-2.5 border-b border-[#C3CCD6] pb-2">
+                    <div className="flex items-center gap-2.5 border-b border-[var(--px-sterile-shad)] pb-2">
                       <DrugBoxSprite
                         colorIndex={modal.drug.boxColorIndex}
                         size={32}
                       />
                       <div>
-                        <div className="text-xs font-bold text-[#7A4E32]">
+                        <div className="text-xs font-bold text-[var(--px-wood)]">
                           {dict.gameplay.vasOrderPatientLabel}
                         </div>
-                        <div className="text-sm font-bold text-[#121526]">
+                        <div className="text-sm font-bold text-[var(--px-ink)]">
                           {modal.patientName} — {modal.drug.nameWithStrength}
                         </div>
                       </div>
                     </div>
 
                     <div>
-                      <div className="text-xs font-bold text-[#273043]">
+                      <div className="text-xs font-bold text-[var(--px-ink-muted)]">
                         {dict.gameplay.vasSpeakerLabel}
                       </div>
-                      <p className="mt-0.5 text-sm font-bold leading-relaxed text-[#121526]">
+                      <p className="mt-0.5 text-sm font-bold leading-relaxed text-[var(--px-ink)]">
                         {modal.claimedSpeakerText}
                       </p>
                     </div>
                   </div>
 
                   {modal.errorBanner ? (
-                    <div className="px-panel-alert flex items-start gap-2 p-2 text-xs font-bold text-[#962823]">
+                    <div className="px-panel-alert flex items-start gap-2 p-2 text-xs font-bold text-[var(--px-red-shad)]">
                       <PixelIcon name="alert" size={20} />
                       <span>{modal.errorBanner}</span>
                     </div>
@@ -1106,10 +1106,10 @@ export function GameplayModals({
             {/* 9. RUANG PACKING: PENGHITUNG UNIT TABLET */}
             {modal.kind === "packing_count" && (
               <>
-                <div className="flex items-center justify-between gap-2 border-b-2 border-[#121526] bg-[#214056] px-3 py-2 text-[#F2F4F7]">
+                <div className="flex items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] bg-[var(--px-slate-shad)] px-3 py-2 text-[var(--px-paper)]">
                   <div className="flex items-center gap-2">
                     <PixelIcon name="ppe" size={24} />
-                    <span className="text-xs font-bold tracking-wider text-[#78C9AC]">
+                    <span className="text-xs font-bold tracking-wider text-[var(--px-mint-hi)]">
                       {dict.gameplay.packingModalBadge} · {modal.orderCode}
                     </span>
                   </div>
@@ -1130,10 +1130,10 @@ export function GameplayModals({
                       size={32}
                     />
                     <div>
-                      <h3 className="text-base font-bold text-[#121526]">
+                      <h3 className="text-base font-bold text-[var(--px-ink)]">
                         {modal.drug.nameWithStrength}
                       </h3>
-                      <p className="text-sm text-[#273043]">
+                      <p className="text-sm text-[var(--px-ink-muted)]">
                         {modal.drug.dosageInstruction.id}
                       </p>
                     </div>
@@ -1142,10 +1142,10 @@ export function GameplayModals({
                   {/* Layar Digital Penghitung Tablet Asimetris */}
                   <div className="grid grid-cols-12 gap-2.5">
                     <div className="px-inset col-span-5 p-2.5">
-                      <div className="text-xs font-bold text-[#273043]">
+                      <div className="text-xs font-bold text-[var(--px-ink-muted)]">
                         {dict.gameplay.packingTargetLabel}
                       </div>
-                      <div className="font-pixel-num mt-1 text-xl font-bold text-[#325D79]">
+                      <div className="font-pixel-num mt-1 text-xl font-bold text-[var(--px-slate)]">
                         {modal.targetCount}{" "}
                         <span className="font-pixel-ui text-xs">
                           {dict.gameplay.packingUnitWord}
@@ -1154,18 +1154,18 @@ export function GameplayModals({
                     </div>
 
                     <div className="px-inset-dark col-span-7 p-2.5">
-                      <div className="text-xs font-bold text-[#C3CCD6]">
+                      <div className="text-xs font-bold text-[var(--px-sterile-shad)]">
                         {dict.gameplay.packingCurrentLabel}
                       </div>
                       <div
                         className={`font-pixel-num mt-1 text-2xl font-bold ${
                           modal.currentCount === modal.targetCount
-                            ? "text-[#5BB393]"
-                            : "text-[#E4B03E]"
+                            ? "text-[var(--px-mint)]"
+                            : "text-[var(--px-gold)]"
                         }`}
                       >
                         {modal.currentCount}{" "}
-                        <span className="font-pixel-ui text-xs text-[#DDE3EA]">
+                        <span className="font-pixel-ui text-xs text-[var(--px-sterile)]">
                           {dict.gameplay.packingUnitWord}
                         </span>
                       </div>
@@ -1173,7 +1173,7 @@ export function GameplayModals({
                   </div>
 
                   {modal.errorBanner ? (
-                    <div className="px-panel-alert flex items-start gap-2 p-2 text-xs font-bold text-[#962823]">
+                    <div className="px-panel-alert flex items-start gap-2 p-2 text-xs font-bold text-[var(--px-red-shad)]">
                       <PixelIcon name="alert" size={20} />
                       <span>{modal.errorBanner}</span>
                     </div>
@@ -1230,7 +1230,7 @@ export function GameplayModals({
             )}
 
             {/* Strip Petunjuk Pintasan Keyboard PC */}
-            <div className="hidden border-t-2 border-[#121526] bg-[#1D2236] px-3 py-1.5 text-xs font-bold text-[#C3CCD6] sm:block">
+            <div className="hidden border-t-2 border-[var(--px-ink)] bg-[var(--px-ink-dark)] px-3 py-1.5 text-xs font-bold text-[var(--px-sterile-shad)] sm:block">
               {dict.hud.modalKeyboardFooter}
             </div>
           </m.div>

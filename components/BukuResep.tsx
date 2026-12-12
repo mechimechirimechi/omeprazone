@@ -36,18 +36,18 @@ export function KartuResep({
       data-ui="kartu-resep"
       data-resep={resep.id}
       data-terkunci={terbuka ? "false" : "true"}
-      className="px-inset space-y-2 p-2.5 text-[#121526]"
+      className="px-inset space-y-2 p-2.5 text-[var(--px-ink)]"
     >
-      <header className="flex items-start justify-between gap-2 border-b border-[#C3CCD6] pb-1.5">
+      <header className="flex items-start justify-between gap-2 border-b border-[var(--px-sterile-shad)] pb-1.5">
         <div>
           <h3 className="text-base font-bold">{resep.nama}</h3>
-          <p className="text-xs font-bold text-[#325D79]">
+          <p className="text-xs font-bold text-[var(--px-slate)]">
             {t.buku.bentuk}: {t.bentuk[resep.bentuk]} · {t.buku.wadah}:{" "}
             {t.wadah[WADAH_BENTUK[resep.bentuk]]}
           </p>
         </div>
         {!terbuka ? (
-          <span className="flex shrink-0 items-center gap-1 border border-[#121526] bg-[#DDE3EA] px-1.5 py-0.5 text-xs font-bold">
+          <span className="flex shrink-0 items-center gap-1 border border-[var(--px-ink)] bg-[var(--px-sterile)] px-1.5 py-0.5 text-xs font-bold">
             <PixelIcon name="lock" size={16} />
             {t.buku.terkunci}
           </span>
@@ -57,7 +57,7 @@ export function KartuResep({
       {terbuka ? (
         <>
           <section>
-            <h4 className="text-xs font-bold text-[#273043]">
+            <h4 className="text-xs font-bold text-[var(--px-ink-muted)]">
               {t.buku.bahanJudul}
             </h4>
             <ol className="mt-1 space-y-1">
@@ -73,8 +73,8 @@ export function KartuResep({
                     <span className="flex items-center gap-1.5">
                       <span
                         aria-hidden="true"
-                        className={`inline-flex h-5 w-5 items-center justify-center border border-[#121526] ${
-                          sudah ? "bg-[#5BB393]" : "bg-[#F2F4F7]"
+                        className={`inline-flex h-5 w-5 items-center justify-center border border-[var(--px-ink)] ${
+                          sudah ? "bg-[var(--px-mint)]" : "bg-[var(--px-paper)]"
                         }`}
                       >
                         {sudah ? <PixelIcon name="check" size={16} /> : null}
@@ -83,7 +83,7 @@ export function KartuResep({
                         {i + 1}. {namaBahan(b.id)}
                       </span>
                     </span>
-                    <span className="font-pixel-num text-xs font-bold text-[#325D79]">
+                    <span className="font-pixel-num text-xs font-bold text-[var(--px-slate)]">
                       {formatTeks(t.buku.target, {
                         nilai: b.target,
                         toleransi: b.toleransi,
@@ -96,7 +96,7 @@ export function KartuResep({
           </section>
           {!ringkas ? (
             <section>
-              <h4 className="text-xs font-bold text-[#273043]">
+              <h4 className="text-xs font-bold text-[var(--px-ink-muted)]">
                 {t.buku.langkahJudul}
               </h4>
               <ol className="mt-1 list-inside list-decimal space-y-0.5 text-sm">
@@ -107,7 +107,7 @@ export function KartuResep({
             </section>
           ) : null}
           <section>
-            <h4 className="text-xs font-bold text-[#962823]">
+            <h4 className="text-xs font-bold text-[var(--px-red-shad)]">
               {t.buku.peringatanJudul}
             </h4>
             <ul className="mt-1 space-y-0.5 text-sm">
@@ -121,7 +121,7 @@ export function KartuResep({
           </section>
         </>
       ) : (
-        <p className="text-sm font-bold text-[#273043]">
+        <p className="text-sm font-bold text-[var(--px-ink-muted)]">
           {formatTeks(t.buku.syaratBuka, {
             syarat: t.pencapaian[resep.achievementId],
           })}
@@ -187,7 +187,7 @@ export function BukuResepModal({
       data-ui-modal="true"
       data-ui="buku-resep"
       data-mode={mode}
-      className="px-safe-pad fixed inset-0 z-(--z-modal) flex items-center justify-center bg-[#121526]/85 p-3 sm:p-5"
+      className="px-safe-pad fixed inset-0 z-(--z-modal) flex items-center justify-center bg-[var(--px-ink)]/85 p-3 sm:p-5"
     >
       <div
         role="dialog"
@@ -195,14 +195,14 @@ export function BukuResepModal({
         aria-label={mode === "lengkap" ? t.buku.judulLengkap : t.buku.judulSaku}
         className="px-panel-rx flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden text-left"
       >
-        <div className="flex items-center justify-between gap-2 border-b-2 border-[#7A4E32] bg-[#214056] px-3 py-2 text-[#F2F4F7]">
+        <div className="flex items-center justify-between gap-2 border-b-2 border-[var(--px-wood)] bg-[var(--px-slate-shad)] px-3 py-2 text-[var(--px-paper)]">
           <div className="flex min-w-0 items-center gap-2">
             <PixelIcon name="book" size={24} />
             <div className="min-w-0">
               <h2 className="truncate text-sm font-bold">
                 {mode === "lengkap" ? t.buku.judulLengkap : t.buku.judulSaku}
               </h2>
-              <p className="truncate text-xs text-[#C3CCD6]">
+              <p className="truncate text-xs text-[var(--px-sterile-shad)]">
                 {mode === "lengkap" ? t.buku.sublLengkap : t.buku.sublSaku}
               </p>
             </div>
@@ -219,7 +219,7 @@ export function BukuResepModal({
 
         <div className="space-y-2 overflow-y-auto p-3">
           {!adaYangTerbuka ? (
-            <p className="px-inset p-2 text-sm font-bold text-[#273043]">
+            <p className="px-inset p-2 text-sm font-bold text-[var(--px-ink-muted)]">
               {t.buku.kosong}
             </p>
           ) : null}
@@ -229,10 +229,10 @@ export function BukuResepModal({
               {t.buku.sedangDiracik}
             </p>
           ) : null}
-          <p className="text-xs text-[#273043]">{t.disclaimer}</p>
+          <p className="text-xs text-[var(--px-ink-muted)]">{t.disclaimer}</p>
         </div>
 
-        <div className="flex items-center justify-between gap-2 border-t-2 border-[#121526] bg-[#1D2236] px-3 py-2">
+        <div className="flex items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-ink-dark)] px-3 py-2">
           <PixelButton
             variant="secondary"
             aria-label={t.buku.sebelumnya}
@@ -241,7 +241,7 @@ export function BukuResepModal({
           >
             <PixelIcon name="arrow-left" size={20} />
           </PixelButton>
-          <span className="font-pixel-num text-sm font-bold text-[#F2F4F7]">
+          <span className="font-pixel-num text-sm font-bold text-[var(--px-paper)]">
             {formatTeks(t.buku.halaman, { n: halaman + 1, total })}
           </span>
           <PixelButton
@@ -272,7 +272,7 @@ export function PanelBukuSaku({
   if (!resep) return null;
   return (
     <div data-ui="panel-saku" className="space-y-1.5">
-      <h3 className="flex items-center gap-1.5 text-xs font-bold text-[#F2F4F7]">
+      <h3 className="flex items-center gap-1.5 text-xs font-bold text-[var(--px-paper)]">
         <PixelIcon name="book" size={16} />
         {ambilTeks().lab.buku.judulSaku}
       </h3>

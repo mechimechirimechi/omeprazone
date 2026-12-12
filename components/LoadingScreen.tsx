@@ -92,14 +92,14 @@ export function LoadingScreen() {
           transition={PIXEL_STEP_TRANSITION}
           className="px-panel-slate flex items-center gap-3 px-3.5 py-2 text-left sm:px-4 sm:py-2.5"
         >
-          <div className="flex items-center border-2 border-[#121526] bg-[#1D2236] px-1 pt-0.5 shadow-[inset_0_0_0_2px_#E4B03E]">
+          <div className="flex items-center border-2 border-[var(--px-ink)] bg-[var(--px-ink-dark)] px-1 pt-0.5 shadow-[inset_0_0_0_2px_var(--px-gold)]">
             <GameIconBadge size={40} />
           </div>
 
           <div>
             <h1
-              className="font-judul text-2xl font-bold tracking-wider text-[#F2F4F7] sm:text-4xl"
-              style={{ textShadow: "3px 3px 0 #121526" }}
+              className="font-judul text-2xl font-bold tracking-wider text-[var(--px-paper)] sm:text-4xl"
+              style={{ textShadow: "3px 3px 0 var(--px-ink)" }}
             >
               {GAME_TITLE}
             </h1>
@@ -144,7 +144,7 @@ export function LoadingScreen() {
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={PIXEL_STEP_TRANSITION}
-        className="px-panel-slate mx-auto flex w-full max-w-4xl flex-col gap-3 p-3 text-left text-[#F2F4F7] sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-4 sm:py-3"
+        className="px-panel-slate mx-auto flex w-full max-w-4xl flex-col gap-3 p-3 text-left text-[var(--px-paper)] sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-4 sm:py-3"
       >
         {/* Kiri: Doc Susi + Tips Farmasi Klinis */}
         <button
@@ -152,27 +152,27 @@ export function LoadingScreen() {
           onClick={cycleTip}
           className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
         >
-          <div className="shrink-0 border-2 border-[#121526] bg-[#5BB393] p-0.5 shadow-[inset_0_0_0_2px_#E4B03E]">
+          <div className="shrink-0 border-2 border-[var(--px-ink)] bg-[var(--px-mint)] p-0.5 shadow-[inset_0_0_0_2px_var(--px-gold)]">
             <TalkingBust id="susi" size={56} talking={!shiftPrepared} />
           </div>
 
           <div className="min-w-0 flex-1">
             <div className="mb-0.5 flex items-center gap-2">
-              <span className="text-xs font-bold tracking-wider text-[#F4C76B]">
+              <span className="text-xs font-bold tracking-wider text-[var(--px-gold-hi)]">
                 {dict.characters.susi.name} · {dict.loading.tipsLabel}
               </span>
-              <span className="font-pixel-num border border-[#121526] bg-[#1D2236] px-1.5 py-0.5 text-xs font-bold text-[#78C9AC]">
+              <span className="font-pixel-num border border-[var(--px-ink)] bg-[var(--px-ink-dark)] px-1.5 py-0.5 text-xs font-bold text-[var(--px-mint-hi)]">
                 {tipIndex + 1}/{dict.loading.tips.length}
               </span>
             </div>
-            <p className="text-sm leading-snug text-[#F2F4F7]">
+            <p className="text-sm leading-snug text-[var(--px-paper)]">
               {currentTip}
             </p>
           </div>
         </button>
 
         {/* Kanan: Bar Pemuatan ATAU Satu Tombol Aksi Utama */}
-        <div className="shrink-0 border-t-2 border-[#121526] pt-2.5 sm:w-64 sm:border-t-0 sm:border-l-2 sm:pt-0 sm:pl-4">
+        <div className="shrink-0 border-t-2 border-[var(--px-ink)] pt-2.5 sm:w-64 sm:border-t-0 sm:border-l-2 sm:pt-0 sm:pl-4">
           {shiftPrepared ? (
             <div className="space-y-1">
               <PixelButton
@@ -188,15 +188,15 @@ export function LoadingScreen() {
                 </span>
                 <PixelIcon name="arrow-right" size={16} />
               </PixelButton>
-              <div className="text-xs font-bold text-[#C3CCD6]">
+              <div className="text-xs font-bold text-[var(--px-sterile-shad)]">
                 {dict.loading.pressEnterHint}
               </div>
             </div>
           ) : (
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-xs font-bold text-[#78C9AC]">
+              <div className="flex items-center justify-between text-xs font-bold text-[var(--px-mint-hi)]">
                 <span>{statusText}</span>
-                <span className="font-pixel-num text-[#E4B03E]">
+                <span className="font-pixel-num text-[var(--px-gold)]">
                   {loadProgress}%
                 </span>
               </div>
@@ -204,8 +204,8 @@ export function LoadingScreen() {
                 value={loadProgress}
                 max={100}
                 segments={14}
-                fillHex="#5BB393"
-                hiHex="#78C9AC"
+                fillHex="var(--px-mint)"
+                hiHex="var(--px-mint-hi)"
                 heightPx={10}
               />
             </div>

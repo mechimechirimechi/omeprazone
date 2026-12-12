@@ -81,7 +81,7 @@ export function CharacterSpritePreview({
       {/* Bayangan elips piksel konstan di titik kaki (tanpa blur) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none -mt-2 bg-[#121526]/40"
+        className="pointer-events-none -mt-2 bg-[var(--px-ink)]/40"
         style={{
           width: `${shadowWidth}px`,
           height: `${Math.max(6, Math.round(sizePx * 0.1))}px`,

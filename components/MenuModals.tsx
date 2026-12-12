@@ -116,7 +116,7 @@ export function MenuModals() {
           exit={{ opacity: 0 }}
           transition={PIXEL_STEP_TRANSITION}
           data-ui-modal="true"
-          className="px-safe-pad fixed inset-0 z-(--z-buku) flex items-center justify-center bg-[#121526]/85 p-3 sm:p-5"
+          className="px-safe-pad fixed inset-0 z-(--z-buku) flex items-center justify-center bg-[var(--px-ink)]/85 p-3 sm:p-5"
           onClick={closeModal}
         >
           <m.div
@@ -126,10 +126,10 @@ export function MenuModals() {
             exit={{ opacity: 0, y: 6 }}
             transition={PIXEL_STEP_TRANSITION}
             onClick={(e) => e.stopPropagation()}
-            className="px-panel-clinical flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden text-left text-[#121526]"
+            className="px-panel-clinical flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden text-left text-[var(--px-ink)]"
           >
             {/* Header Konter Slate */}
-            <div className="flex items-center justify-between gap-3 border-b-2 border-[#121526] bg-[#214056] px-3 py-2 text-[#F2F4F7]">
+            <div className="flex items-center justify-between gap-3 border-b-2 border-[var(--px-ink)] bg-[var(--px-slate-shad)] px-3 py-2 text-[var(--px-paper)]">
               <div className="flex items-center gap-2 text-base font-bold">
                 {activeModal === "tutorial_offer" && (
                   <>
@@ -181,7 +181,7 @@ export function MenuModals() {
                   <div className="px-panel-rx flex items-start gap-3 p-3">
                     <span
                       aria-hidden="true"
-                      className="pixel-art inline-block shrink-0 border-2 border-[#121526] bg-[#5BB393]"
+                      className="pixel-art inline-block shrink-0 border-2 border-[var(--px-ink)] bg-[var(--px-mint)]"
                       style={{
                         width: "64px",
                         height: "64px",
@@ -191,7 +191,7 @@ export function MenuModals() {
                         backgroundPosition: "0px 0px",
                       }}
                     />
-                    <p className="text-sm leading-relaxed text-[#121526]">
+                    <p className="text-sm leading-relaxed text-[var(--px-ink)]">
                       {dict.tutorial.tawaranIsi}
                     </p>
                   </div>
@@ -221,15 +221,15 @@ export function MenuModals() {
               {activeModal === "leaderboard" && (
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-sm font-bold text-[#273043]">
+                    <p className="text-sm font-bold text-[var(--px-ink-muted)]">
                       {dict.leaderboard.subtitle}
                     </p>
                     <div className="flex items-center gap-2">
                       <span
-                        className={`border-2 border-[#121526] px-2 py-0.5 text-xs font-bold ${
+                        className={`border-2 border-[var(--px-ink)] px-2 py-0.5 text-xs font-bold ${
                           lbMode === "online"
-                            ? "bg-[#5BB393] text-[#121526]"
-                            : "bg-[#E4B03E] text-[#121526]"
+                            ? "bg-[var(--px-mint)] text-[var(--px-ink)]"
+                            : "bg-[var(--px-gold)] text-[var(--px-ink)]"
                         }`}
                       >
                         {lbMode === "online"
@@ -295,7 +295,7 @@ export function MenuModals() {
 
                   {/* Buku Tabel Top 20 Skor */}
                   <div className="px-inset p-0">
-                    <div className="grid grid-cols-12 border-b-2 border-[#121526] bg-[#325D79] px-3 py-2 text-xs font-bold text-[#F2F4F7]">
+                    <div className="grid grid-cols-12 border-b-2 border-[var(--px-ink)] bg-[var(--px-slate)] px-3 py-2 text-xs font-bold text-[var(--px-paper)]">
                       <span className="col-span-2 sm:col-span-1">
                         {dict.leaderboard.colRank}
                       </span>
@@ -314,15 +314,15 @@ export function MenuModals() {
                     </div>
 
                     {lbLoading ? (
-                      <div className="p-4 text-left text-xs font-bold text-[#325D79]">
+                      <div className="p-4 text-left text-xs font-bold text-[var(--px-slate)]">
                         {dict.leaderboard.loadingState}
                       </div>
                     ) : lbScores.length === 0 ? (
-                      <div className="p-4 text-left text-xs text-[#273043]">
+                      <div className="p-4 text-left text-xs text-[var(--px-ink-muted)]">
                         {dict.leaderboard.emptyState}
                       </div>
                     ) : (
-                      <div className="divide-y divide-[#C3CCD6]">
+                      <div className="divide-y divide-[var(--px-sterile-shad)]">
                         {lbScores.map((row, idx) => {
                           const rank = idx + 1;
                           const isTop3 = rank <= 3;
@@ -331,35 +331,35 @@ export function MenuModals() {
                               key={row.id}
                               className={`grid grid-cols-12 items-center px-3 py-2 text-xs ${
                                 rank === 1
-                                  ? "bg-[#F4C76B]/35"
+                                  ? "bg-[var(--px-gold-hi)]/35"
                                   : idx % 2 === 1
-                                    ? "bg-[#F2F4F7]"
-                                    : "bg-[#DDE3EA]"
+                                    ? "bg-[var(--px-paper)]"
+                                    : "bg-[var(--px-sterile)]"
                               }`}
                             >
                               <span className="font-pixel-num col-span-2 font-bold sm:col-span-1">
                                 <span
-                                  className={`inline-block border border-[#121526] px-1.5 py-0.5 text-xs ${
+                                  className={`inline-block border border-[var(--px-ink)] px-1.5 py-0.5 text-xs ${
                                     rank === 1
-                                      ? "bg-[#E4B03E] text-[#121526]"
+                                      ? "bg-[var(--px-gold)] text-[var(--px-ink)]"
                                       : isTop3
-                                        ? "bg-[#5BB393] text-[#121526]"
-                                        : "bg-[#C3CCD6] text-[#273043]"
+                                        ? "bg-[var(--px-mint)] text-[var(--px-ink)]"
+                                        : "bg-[var(--px-sterile-shad)] text-[var(--px-ink-muted)]"
                                   }`}
                                 >
                                   {rank}
                                 </span>
                               </span>
-                              <span className="col-span-4 truncate font-bold text-[#121526] sm:col-span-5">
+                              <span className="col-span-4 truncate font-bold text-[var(--px-ink)] sm:col-span-5">
                                 {row.player_name}
                               </span>
-                              <span className="font-pixel-num col-span-2 text-right font-bold text-[#214056]">
+                              <span className="font-pixel-num col-span-2 text-right font-bold text-[var(--px-slate-shad)]">
                                 {row.score}
                               </span>
-                              <span className="font-pixel-num col-span-2 text-right font-bold text-[#469679]">
+                              <span className="font-pixel-num col-span-2 text-right font-bold text-[var(--px-mint-shad)]">
                                 {row.served}
                               </span>
-                              <span className="font-pixel-num col-span-2 text-right font-bold text-[#C83E37]">
+                              <span className="font-pixel-num col-span-2 text-right font-bold text-[var(--px-red)]">
                                 {row.mistakes}
                               </span>
                             </div>
@@ -374,10 +374,10 @@ export function MenuModals() {
               {activeModal === "badges" && (
                 <div className="space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-sm font-bold text-[#273043]">
+                    <p className="text-sm font-bold text-[var(--px-ink-muted)]">
                       {dict.badges.subtitle}
                     </p>
-                    <span className="font-pixel-num border-2 border-[#121526] bg-[#E4B03E] px-2 py-0.5 text-xs font-bold text-[#121526]">
+                    <span className="font-pixel-num border-2 border-[var(--px-ink)] bg-[var(--px-gold)] px-2 py-0.5 text-xs font-bold text-[var(--px-ink)]">
                       {formatTeks(dict.badges.progressCounter, {
                         unlocked: unlockedBadges.length,
                         total: dict.badges.previewList.length,
@@ -394,8 +394,8 @@ export function MenuModals() {
                           className="px-inset flex items-start gap-2.5 p-2"
                         >
                           <div
-                            className={`flex h-10 w-10 shrink-0 items-center justify-center border-2 border-[#121526] ${
-                              unlocked ? "bg-[#5BB393]" : "bg-[#C3CCD6]"
+                            className={`flex h-10 w-10 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] ${
+                              unlocked ? "bg-[var(--px-mint)]" : "bg-[var(--px-sterile-shad)]"
                             }`}
                           >
                             <PixelIcon
@@ -405,14 +405,14 @@ export function MenuModals() {
                           </div>
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center justify-between gap-1">
-                              <h4 className="truncate text-xs font-bold text-[#121526]">
+                              <h4 className="truncate text-xs font-bold text-[var(--px-ink)]">
                                 {badge.title}
                               </h4>
                               <span
-                                className={`shrink-0 border border-[#121526] px-1.5 py-0.5 text-xs font-bold ${
+                                className={`shrink-0 border border-[var(--px-ink)] px-1.5 py-0.5 text-xs font-bold ${
                                   unlocked
-                                    ? "bg-[#E4B03E] text-[#121526]"
-                                    : "bg-[#C3CCD6] text-[#273043]"
+                                    ? "bg-[var(--px-gold)] text-[var(--px-ink)]"
+                                    : "bg-[var(--px-sterile-shad)] text-[var(--px-ink-muted)]"
                                 }`}
                               >
                                 {unlocked
@@ -420,7 +420,7 @@ export function MenuModals() {
                                   : dict.badges.lockedLabel}
                               </span>
                             </div>
-                            <p className="mt-1 text-sm leading-snug text-[#273043]">
+                            <p className="mt-1 text-sm leading-snug text-[var(--px-ink-muted)]">
                               {badge.desc}
                             </p>
                           </div>
@@ -439,12 +439,12 @@ export function MenuModals() {
                     {/* Kolom Kiri (7): Suara & Efek Kilau/Kedip */}
                     <div className="space-y-3 sm:col-span-7">
                       <div className="px-inset space-y-3 p-3">
-                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#C3CCD6] pb-2">
-                          <div className="text-xs font-bold text-[#121526]">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--px-sterile-shad)] pb-2">
+                          <div className="text-xs font-bold text-[var(--px-ink)]">
                             <span>{dict.settings.muteShortcutLabel}: </span>
                             <span
                               className={
-                                isMuted ? "text-[#C83E37]" : "text-[#469679]"
+                                isMuted ? "text-[var(--px-red)]" : "text-[var(--px-mint-shad)]"
                               }
                             >
                               {isMuted
@@ -468,12 +468,12 @@ export function MenuModals() {
                         </div>
 
                         <div>
-                          <div className="mb-1.5 flex items-center justify-between text-xs font-bold text-[#121526]">
+                          <div className="mb-1.5 flex items-center justify-between text-xs font-bold text-[var(--px-ink)]">
                             <span className="flex items-center gap-1.5">
                               <PixelIcon name="sound" size={16} />
                               <span>{dict.settings.musicVolumeLabel}</span>
                             </span>
-                            <span className="font-pixel-num text-[#325D79]">
+                            <span className="font-pixel-num text-[var(--px-slate)]">
                               {isMuted ? 0 : musicVolume}%
                             </span>
                           </div>
@@ -486,12 +486,12 @@ export function MenuModals() {
                         </div>
 
                         <div>
-                          <div className="mb-1.5 flex items-center justify-between text-xs font-bold text-[#121526]">
+                          <div className="mb-1.5 flex items-center justify-between text-xs font-bold text-[var(--px-ink)]">
                             <span className="flex items-center gap-1.5">
                               <PixelIcon name="sound" size={16} />
                               <span>{dict.settings.sfxVolumeLabel}</span>
                             </span>
-                            <span className="font-pixel-num text-[#325D79]">
+                            <span className="font-pixel-num text-[var(--px-slate)]">
                               {isMuted ? 0 : sfxVolume}%
                             </span>
                           </div>
@@ -507,7 +507,7 @@ export function MenuModals() {
                       {/* Aksesibilitas: Efek Kilau & Kedip */}
                       <div className="px-inset space-y-2 p-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-1.5 text-xs font-bold text-[#121526]">
+                          <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--px-ink)]">
                             <PixelIcon name="star-full" size={16} />
                             <span>{dict.settings.visualHintsLabel}</span>
                           </div>
@@ -532,7 +532,7 @@ export function MenuModals() {
                             </PixelButton>
                           </div>
                         </div>
-                        <p className="text-sm leading-relaxed text-[#273043]">
+                        <p className="text-sm leading-relaxed text-[var(--px-ink-muted)]">
                           {dict.settings.visualHintsDesc}
                         </p>
                       </div>
@@ -540,19 +540,19 @@ export function MenuModals() {
 
                     {/* Kolom Kanan (5): Ringkasan Kontrol PC & Sentuh */}
                     <div className="px-inset space-y-2 p-3 sm:col-span-5">
-                      <div className="border-b border-[#C3CCD6] pb-1.5 text-xs font-bold text-[#214056]">
+                      <div className="border-b border-[var(--px-sterile-shad)] pb-1.5 text-xs font-bold text-[var(--px-slate-shad)]">
                         {dict.controlsSummary.title}
                       </div>
                       <div className="space-y-2 text-xs">
                         {dict.controlsSummary.rows.map((row) => (
                           <div
                             key={row.keys}
-                            className="border-b border-[#C3CCD6]/70 pb-1.5 last:border-b-0 last:pb-0"
+                            className="border-b border-[var(--px-sterile-shad)]/70 pb-1.5 last:border-b-0 last:pb-0"
                           >
-                            <span className="font-pixel-num inline-block border border-[#121526] bg-[#325D79] px-1.5 py-0.5 text-xs font-bold text-[#F2F4F7]">
+                            <span className="font-pixel-num inline-block border border-[var(--px-ink)] bg-[var(--px-slate)] px-1.5 py-0.5 text-xs font-bold text-[var(--px-paper)]">
                               {row.keys}
                             </span>
-                            <div className="mt-0.5 text-xs text-[#273043]">
+                            <div className="mt-0.5 text-xs text-[var(--px-ink-muted)]">
                               {row.action}
                             </div>
                           </div>
@@ -566,11 +566,11 @@ export function MenuModals() {
                   {/* Ulangi tutorial Kasir yang dipandu */}
                   <div className="px-inset flex flex-wrap items-center justify-between gap-3 p-3">
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5 text-xs font-bold text-[#121526]">
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--px-ink)]">
                         <PixelIcon name="play" size={16} />
                         <span>{dict.tutorial.pengaturanJudul}</span>
                       </div>
-                      <p className="mt-0.5 text-sm leading-relaxed text-[#273043]">
+                      <p className="mt-0.5 text-sm leading-relaxed text-[var(--px-ink-muted)]">
                         {dict.tutorial.pengaturanDesc}
                       </p>
                     </div>
@@ -586,11 +586,11 @@ export function MenuModals() {
 
                   <div className="px-panel-alert flex flex-wrap items-center justify-between gap-3 p-2.5">
                     <div>
-                      <div className="text-xs font-bold tracking-wide text-[#962823]">
+                      <div className="text-xs font-bold tracking-wide text-[var(--px-red-shad)]">
                         {dict.settings.resetLocalDataLabel}
                       </div>
                       {resetDoneNotice ? (
-                        <p className="mt-0.5 text-sm font-bold text-[#469679]">
+                        <p className="mt-0.5 text-sm font-bold text-[var(--px-mint-shad)]">
                           {dict.settings.resetConfirmDone}
                         </p>
                       ) : null}
@@ -612,7 +612,7 @@ export function MenuModals() {
             </div>
 
             {/* Footer Satu Aksi Tutup */}
-            <div className="flex justify-end border-t-2 border-[#C3CCD6] bg-[#DDE3EA] px-3 py-2">
+            <div className="flex justify-end border-t-2 border-[var(--px-sterile-shad)] bg-[var(--px-sterile)] px-3 py-2">
               <PixelButton
                 variant="primary"
                 sfxCue="panel_close"

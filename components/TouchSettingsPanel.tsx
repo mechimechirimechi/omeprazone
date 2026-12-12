@@ -23,7 +23,7 @@ function Baris<T extends string>({
 }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <span className="text-sm font-bold text-[#121526]">{label}</span>
+      <span className="text-sm font-bold text-[var(--px-ink)]">{label}</span>
       <div className="flex flex-wrap gap-1.5">
         {pilihan.map((p) => (
           <PixelButton
@@ -48,7 +48,7 @@ export function TouchSettingsPanel() {
   const langkah = 0.1;
   return (
     <div className="px-inset space-y-2.5 p-3" data-ui="pengaturan-sentuh">
-      <div className="flex items-center gap-1.5 text-sm font-bold text-[#214056]">
+      <div className="flex items-center gap-1.5 text-sm font-bold text-[var(--px-slate-shad)]">
         <PixelIcon name="play" size={16} />
         <span>{t.judulPengaturan}</span>
       </div>
@@ -91,7 +91,7 @@ export function TouchSettingsPanel() {
         onPilih={(v) => s.atur({ getar: v === "ya" })}
       />
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-sm font-bold text-[#121526]">{t.opasitas}</span>
+        <span className="text-sm font-bold text-[var(--px-ink)]">{t.opasitas}</span>
         <div className="flex items-center gap-1.5">
           <PixelButton
             variant="secondary"
@@ -102,7 +102,7 @@ export function TouchSettingsPanel() {
           >
             <span>−</span>
           </PixelButton>
-          <span className="font-pixel-num w-12 text-center text-sm font-bold text-[#121526]">
+          <span className="font-pixel-num w-12 text-center text-sm font-bold text-[var(--px-ink)]">
             {Math.round(s.opasitas * 100)}%
           </span>
           <PixelButton
@@ -116,7 +116,7 @@ export function TouchSettingsPanel() {
           </PixelButton>
         </div>
       </div>
-      <p className="text-sm leading-relaxed text-[#273043]">{t.catatanOtomatis}</p>
+      <p className="text-sm leading-relaxed text-[var(--px-ink-muted)]">{t.catatanOtomatis}</p>
     </div>
   );
 }

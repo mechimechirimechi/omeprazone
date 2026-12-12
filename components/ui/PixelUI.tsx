@@ -349,7 +349,7 @@ export function PixelSegmentedBar({
             key={idx}
             className="relative flex-1"
             style={{
-              backgroundColor: active ? fillHex : "#121526",
+              backgroundColor: active ? fillHex : "var(--px-ink)",
             }}
           >
             {active ? (
@@ -418,13 +418,13 @@ export function PixelVolumeControl({
               aria-label={`${stepVal}%`}
               aria-pressed={clamped === stepVal}
               onClick={() => commit(stepVal)}
-              className="relative flex-1 cursor-pointer border border-[#121526] focus-visible:outline-2 focus-visible:outline-[#E4B03E]"
+              className="relative flex-1 cursor-pointer border border-[var(--px-ink)] focus-visible:outline-2 focus-visible:outline-[var(--px-gold)]"
               style={{
-                backgroundColor: active ? "#5BB393" : "#1D2236",
+                backgroundColor: active ? "var(--px-mint)" : "var(--px-ink-dark)",
               }}
             >
               {active ? (
-                <span className="block h-1 w-full bg-[#78C9AC]" />
+                <span className="block h-1 w-full bg-[var(--px-mint-hi)]" />
               ) : null}
             </button>
           );

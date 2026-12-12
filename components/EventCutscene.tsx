@@ -88,7 +88,7 @@ export function EventCutscene({
       exit={{ opacity: 0 }}
       transition={{ duration: reduceMotion ? 0 : 0.18 }}
       data-ui-modal="true"
-          className="fixed inset-0 z-(--z-modal) overflow-hidden bg-[#121526]/55"
+          className="fixed inset-0 z-(--z-modal) overflow-hidden bg-[var(--px-ink)]/55"
     >
       {/* Letterbox sinematik */}
       <m.div
@@ -108,14 +108,14 @@ export function EventCutscene({
 
       {/* Batas waktu keputusan & catatan tutorial di pita atas */}
       <div className="absolute inset-x-0 top-0 flex h-[7vh] items-center justify-between gap-3 px-4">
-        <span className="truncate text-xs font-bold text-[#F4C76B]">
+        <span className="truncate text-xs font-bold text-[var(--px-gold-hi)]">
           {tutorial
             ? `${formatTeks(dict.tutorial.langkahLabel, { n: tutorial.bagian, total: tutorial.totalBagian })} · ${tutorial.judul}`
             : modal.event.badge}
         </span>
         <div className="flex w-56 shrink-0 items-center gap-2">
           <span
-            className={`font-pixel-num shrink-0 text-xs font-bold ${urgent ? "text-[#DF5952]" : "text-[#F2F4F7]"}`}
+            className={`font-pixel-num shrink-0 text-xs font-bold ${urgent ? "text-[var(--px-red-hi)]" : "text-[var(--px-paper)]"}`}
           >
             {formatTeks(dict.gameplay.eventModalTimer, {
               seconds: modal.remainingSeconds,
@@ -126,8 +126,8 @@ export function EventCutscene({
               value={modal.remainingSeconds}
               max={Math.max(1, modal.totalSeconds)}
               segments={10}
-              fillHex="#C83E37"
-              hiHex="#DF5952"
+              fillHex="var(--px-red)"
+              hiHex="var(--px-red-hi)"
               critical={urgent}
               heightPx={6}
             />
@@ -147,7 +147,7 @@ export function EventCutscene({
             id={modal.speakerId}
             size={200}
             talking={!done}
-            className="hidden drop-shadow-[4px_0_0_#121526] sm:inline-block"
+            className="hidden drop-shadow-[4px_0_0_var(--px-ink)] sm:inline-block"
           />
           <TalkingBust
             id={modal.speakerId}
@@ -175,7 +175,7 @@ export function EventCutscene({
                 onClick={() => onChoose(ch.id)}
                 className="w-full text-xs sm:text-sm"
               >
-                <span className="font-pixel-num shrink-0 border border-[#121526] bg-[#325D79] px-1.5 py-0.5 text-xs font-bold text-[#F2F4F7]">
+                <span className="font-pixel-num shrink-0 border border-[var(--px-ink)] bg-[var(--px-slate)] px-1.5 py-0.5 text-xs font-bold text-[var(--px-paper)]">
                   {idx + 1}
                 </span>
                 <span className="leading-snug">{ch.label}</span>
@@ -187,35 +187,35 @@ export function EventCutscene({
         {/* Kotak dialog */}
         <div
           onClick={finish}
-          className="relative cursor-pointer border-4 border-[#121526] bg-[#1D2236]/95 shadow-[0_0_0_2px_#E4B03E,6px_6px_0_#121526] pl-[128px] sm:pl-[214px]"
+          className="relative cursor-pointer border-4 border-[var(--px-ink)] bg-[var(--px-ink-dark)]/95 shadow-[0_0_0_2px_var(--px-gold),6px_6px_0_var(--px-ink)] pl-[128px] sm:pl-[214px]"
         >
           <div className="absolute -top-4 left-[136px] flex items-center gap-1.5 sm:left-[222px]">
-            <span className="border-2 border-[#121526] bg-[#E4B03E] px-2 py-0.5 text-xs font-bold text-[#121526] shadow-[2px_2px_0_#121526]">
+            <span className="border-2 border-[var(--px-ink)] bg-[var(--px-gold)] px-2 py-0.5 text-xs font-bold text-[var(--px-ink)] shadow-[2px_2px_0_var(--px-ink)]">
               {modal.speakerName}
             </span>
-            <span className="border-2 border-[#121526] bg-[#962823] px-1.5 py-0.5 text-xs font-bold text-[#F4C76B]">
+            <span className="border-2 border-[var(--px-ink)] bg-[var(--px-red-shad)] px-1.5 py-0.5 text-xs font-bold text-[var(--px-gold-hi)]">
               {modal.event.badge}
             </span>
           </div>
           <div className="px-3 pt-5 pb-3 text-left sm:px-4">
-            <h2 className="text-sm leading-snug font-bold text-[#F4C76B] sm:text-base">
+            <h2 className="text-sm leading-snug font-bold text-[var(--px-gold-hi)] sm:text-base">
               {modal.event.title}
             </h2>
             <p
-              className="mt-1 min-h-[3.2em] text-sm leading-relaxed text-[#F2F4F7] sm:text-sm"
+              className="mt-1 min-h-[3.2em] text-sm leading-relaxed text-[var(--px-paper)] sm:text-sm"
               aria-label={fullText}
             >
               {fullText.slice(0, shown)}
               {done ? (
                 <span
                   aria-hidden="true"
-                  className={`ml-1 inline-block text-[#F4C76B] ${reduceMotion ? "" : "px-blink-critical"}`}
+                  className={`ml-1 inline-block text-[var(--px-gold-hi)] ${reduceMotion ? "" : "px-blink-critical"}`}
                 >
                   ▼
                 </span>
               ) : null}
             </p>
-            <p className="mt-1 text-right text-sm font-bold text-[#C3CCD6]">
+            <p className="mt-1 text-right text-sm font-bold text-[var(--px-sterile-shad)]">
               {done ? dict.gameplay.eventChoiceHint : dict.tutorial.klikUntukLanjut}
             </p>
           </div>

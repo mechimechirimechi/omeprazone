@@ -235,7 +235,7 @@ export function LabRacikModal({
       data-ui-modal="true"
       data-ui="lab-racik"
       data-tahap={state.tahap}
-      className="px-safe-pad fixed inset-0 z-(--z-modal) flex items-center justify-center bg-[#121526]/85 p-2 sm:p-5"
+      className="px-safe-pad fixed inset-0 z-(--z-modal) flex items-center justify-center bg-[var(--px-ink)]/85 p-2 sm:p-5"
     >
       <div
         role="dialog"
@@ -244,7 +244,7 @@ export function LabRacikModal({
         className="px-panel-clinical flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden text-left"
       >
         {/* Kepala: resep, pemesan, langkah */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#121526] bg-[#4E3A6E] px-3 py-2 text-[#F2F4F7]">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] bg-[#4E3A6E] px-3 py-2 text-[var(--px-paper)]">
           <div className="min-w-0">
             <h2 className="truncate text-sm font-bold">
               {t.judulLab}: {resep.nama}
@@ -281,17 +281,17 @@ export function LabRacikModal({
           </div>
         </div>
 
-        <ol className="flex shrink-0 gap-1 border-b-2 border-[#121526] bg-[#1D2236] px-2 py-1.5">
+        <ol className="flex shrink-0 gap-1 border-b-2 border-[var(--px-ink)] bg-[var(--px-ink-dark)] px-2 py-1.5">
           {URUTAN_TAHAP.map((tahap, i) => (
             <li
               key={tahap}
               aria-current={i === indeksTahap ? "step" : undefined}
-              className={`flex-1 truncate border border-[#121526] px-1 py-0.5 text-center text-[11px] font-bold ${
+              className={`flex-1 truncate border border-[var(--px-ink)] px-1 py-0.5 text-center text-[11px] font-bold ${
                 i < indeksTahap
-                  ? "bg-[#5BB393] text-[#121526]"
+                  ? "bg-[var(--px-mint)] text-[var(--px-ink)]"
                   : i === indeksTahap
-                    ? "bg-[#F4C76B] text-[#121526]"
-                    : "bg-[#273043] text-[#C3CCD6]"
+                    ? "bg-[var(--px-gold-hi)] text-[var(--px-ink)]"
+                    : "bg-[var(--px-ink-muted)] text-[var(--px-sterile-shad)]"
               }`}
             >
               {i + 1}. {t.tahap[tahap]}
@@ -301,7 +301,7 @@ export function LabRacikModal({
 
         <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2.5 sm:flex-row">
           <div className="min-w-0 flex-1 space-y-2">
-            <p className="px-inset p-2 text-sm font-bold text-[#121526]">
+            <p className="px-inset p-2 text-sm font-bold text-[var(--px-ink)]">
               {state.tahap === "takar" && ditakar
                 ? formatTeks(t.petunjuk.takar, { bahan: namaBahan(ditakar.id) })
                 : t.petunjuk[state.tahap]}
@@ -311,7 +311,7 @@ export function LabRacikModal({
               <p
                 role="alert"
                 data-ui="pesan-racik"
-                className="border-2 border-[#121526] bg-[#F2B8B0] px-2 py-1 text-sm font-bold text-[#5C1712]"
+                className="border-2 border-[var(--px-ink)] bg-[#F2B8B0] px-2 py-1 text-sm font-bold text-[#5C1712]"
               >
                 {pesan}
               </p>
@@ -326,7 +326,7 @@ export function LabRacikModal({
 
             {state.tahap === "takar" && ditakar ? (
               <div
-                className="px-inset space-y-2 p-2.5 text-[#121526]"
+                className="px-inset space-y-2 p-2.5 text-[var(--px-ink)]"
                 data-ui="takar"
               >
                 <div className="flex items-center justify-between">
@@ -335,7 +335,7 @@ export function LabRacikModal({
                   </span>
                   <span
                     data-ui="takaran-terkini"
-                    className="font-pixel-num text-base font-bold text-[#325D79]"
+                    className="font-pixel-num text-base font-bold text-[var(--px-slate)]"
                   >
                     {formatTeks(t.takaranTerkini, {
                       nilai: state.takaran[ditakar.id] ?? 0,
@@ -415,7 +415,7 @@ export function LabRacikModal({
 
             {state.tahap === "campur" ? (
               <div
-                className="px-inset space-y-2 p-2.5 text-[#121526]"
+                className="px-inset space-y-2 p-2.5 text-[var(--px-ink)]"
                 data-ui="campur"
               >
                 <p className="text-sm font-bold" data-ui="homogen">
@@ -459,7 +459,7 @@ export function LabRacikModal({
 
             {state.tahap === "kemas" ? (
               <div
-                className="px-inset space-y-2 p-2.5 text-[#121526]"
+                className="px-inset space-y-2 p-2.5 text-[var(--px-ink)]"
                 data-ui="kemas"
               >
                 <h3 className="text-xs font-bold">{t.wadahJudul}</h3>
@@ -507,7 +507,7 @@ export function LabRacikModal({
 
             {state.tahap === "selesai" && hasil ? (
               <div
-                className="px-inset space-y-2 p-2.5 text-center text-[#121526]"
+                className="px-inset space-y-2 p-2.5 text-center text-[var(--px-ink)]"
                 data-ui="hasil-racik"
                 data-bintang={hasil.bintang}
               >
@@ -543,11 +543,11 @@ export function LabRacikModal({
               </div>
             ) : null}
 
-            <p className="text-[11px] text-[#273043]">{t.disclaimer}</p>
+            <p className="text-[11px] text-[var(--px-ink-muted)]">{t.disclaimer}</p>
           </div>
 
           {sakuTerbuka ? (
-            <aside className="w-full shrink-0 bg-[#1D2236] p-2 sm:w-64">
+            <aside className="w-full shrink-0 bg-[var(--px-ink-dark)] p-2 sm:w-64">
               <PanelBukuSaku
                 resepId={state.resepId}
                 resepTerbuka={modal.resepTerbuka}
@@ -570,7 +570,7 @@ function TahapAmbil({
 }) {
   const t = ambilTeks().lab;
   return (
-    <div className="px-inset space-y-2 p-2.5 text-[#121526]" data-ui="rak-lab">
+    <div className="px-inset space-y-2 p-2.5 text-[var(--px-ink)]" data-ui="rak-lab">
       <h3 className="text-xs font-bold">{t.rakJudul}</h3>
       <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
         {state.rak.map((bahan, i) => {

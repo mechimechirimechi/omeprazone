@@ -48,17 +48,17 @@ export function OrientationGuard() {
           data-ui-modal="true"
           className="px-bg-lobby px-safe-pad fixed inset-0 z-(--z-orientasi) flex items-center justify-center p-4"
         >
-          <div className="px-panel-slate w-full max-w-sm p-3 text-left text-[#F2F4F7]">
-            <div className="mb-3 flex items-center gap-3 border-b-2 border-[#121526] pb-2.5">
+          <div className="px-panel-slate w-full max-w-sm p-3 text-left text-[var(--px-paper)]">
+            <div className="mb-3 flex items-center gap-3 border-b-2 border-[var(--px-ink)] pb-2.5">
               <div className="px-inset-dark flex h-12 w-12 shrink-0 items-center justify-center">
                 <PixelIcon name="rotate" size={24} />
               </div>
-              <h2 className="text-base font-bold leading-snug text-[#F2F4F7]">
+              <h2 className="text-base font-bold leading-snug text-[var(--px-paper)]">
                 {dict.orientation.title}
               </h2>
             </div>
 
-            <p className="mb-4 text-sm leading-relaxed text-[#DDE3EA]">
+            <p className="mb-4 text-sm leading-relaxed text-[var(--px-sterile)]">
               {dict.orientation.description}
             </p>
 
