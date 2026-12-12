@@ -418,6 +418,80 @@ export const SCORING_BALANCE = {
   maxPossibleScoreHardCap: 1_000_000,
 } as const;
 
+/**
+ * Lab Racik (Fase E): pesanan racikan muncul di alur Kasir & Packing.
+ * Semua angka mini-game racik ada di sini; satuan takaran adalah "bagian" (unit permainan, bukan dosis klinis).
+ */
+export const LAB_BALANCE = {
+  /** Peluang satu pesanan baru berupa racikan. */
+  peluangRacikan: {
+    mudah: 0.22,
+    sedang: 0.28,
+    sulit: 0.34,
+  } satisfies Record<DifficultyId, number>,
+  /** Paling banyak pesanan racikan yang menunggu bersamaan di antrean. */
+  maksRacikanAntre: 2,
+  /** Pesanan racikan pertama tidak muncul sebelum detik ini (beri waktu pemanasan). */
+  jedaAwalDetik: 20,
+  /** Tambahan kesabaran pasien/pesanan racikan karena butuh waktu meracik. */
+  bonusKesabaranDetik: {
+    mudah: 60,
+    sedang: 52,
+    sulit: 45,
+  } satisfies Record<DifficultyId, number>,
+  /** Waktu ideal menyelesaikan mini-game (detik waktu nyata). */
+  targetDetik: {
+    mudah: 45,
+    sedang: 40,
+    sulit: 35,
+  } satisfies Record<DifficultyId, number>,
+  /** Tingkat kesulitan resep tertinggi yang boleh muncul pada tiap level. */
+  kesulitanResepMaks: {
+    mudah: 1,
+    sedang: 2,
+    sulit: 3,
+  } satisfies Record<DifficultyId, 1 | 2 | 3>,
+  takar: {
+    /** Langkah tombol +/− dalam bagian. */
+    langkah: 0.5,
+    /** Batas atas penggeser takaran = target × faktor ini (dibulatkan). */
+    faktorMaksSlider: 2,
+  },
+  campur: {
+    /** Tambahan homogenitas per ketukan ritmis. */
+    perKetuk: 0.09,
+    /** Tambahan homogenitas per detik saat ditahan/diaduk. */
+    perDetikTahan: 0.34,
+  },
+  nilai: {
+    /** Pengurangan skor per bahan salah ambil (jebakan nama mirip). */
+    penaltiSalahAmbil: 0.15,
+    /** Pengurangan skor bila urutan memasukkan bahan tidak sesuai resep. */
+    penaltiUrutan: 0.12,
+    /** Pengurangan skor per wadah/etiket salah. */
+    penaltiSalahKemas: 0.1,
+    /** Pengurangan skor maksimum karena waktu (tercapai pada 2× target). */
+    penaltiWaktuMaks: 0.2,
+    ambangTigaBintang: 0.85,
+    ambangDuaBintang: 0.6,
+  },
+  /** Efek ke statistik saat racikan diserahkan, menurut jumlah bintang. */
+  efek: {
+    1: { moral: -4, uang: 10, kacau: 6, stamina: -4 },
+    2: { moral: 3, uang: 30, kacau: -4, stamina: -4 },
+    3: { moral: 7, uang: 45, kacau: -8, stamina: -4 },
+  } satisfies Record<1 | 2 | 3, { moral: number; uang: number; kacau: number; stamina: number }>,
+  /** Syarat pencapaian yang membuka resep di buku resep saku. */
+  pencapaian: {
+    pasienTanpaSalahSatuShift: 5,
+    jawabanBenarTotal: 10,
+    racikanTotal: 5,
+    tigaBintangTotal: 3,
+    pasienTanpaWalkoutSatuShift: 8,
+    bintangMinRacikSulit: 2,
+  },
+} as const;
+
 export const BADGE_BALANCE = {
   minServedForZeroMistake: 3,
   counselorStreakTarget: 5,
