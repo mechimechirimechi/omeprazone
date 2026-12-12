@@ -260,6 +260,29 @@ export function GameHud({
             </span>
           </div>
 
+          {hud.adaLabRacik ? (
+            <PixelButton
+              variant="secondary"
+              sfxCue="panel_open"
+              data-ui="tombol-buku-saku"
+              data-baru={hud.resepBaru ? "true" : "false"}
+              aria-label={
+                hud.resepBaru
+                  ? `${dict.lab.buku.tombolBuka}. ${dict.lab.buku.ariaBaru}`
+                  : dict.lab.buku.tombolBuka
+              }
+              title={dict.lab.buku.tombolBuka}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                onModalAction({ type: "buka_buku_resep" });
+              }}
+              className={`text-xs ${hud.resepBaru ? "px-kilau" : ""}`}
+            >
+              <PixelIcon name="book" size={16} />
+              <span className="hidden md:inline">{dict.lab.buku.tombolBuka}</span>
+            </PixelButton>
+          ) : null}
+
           <PixelButton
             variant="primary"
             sfxCue={hud.paused ? "confirm" : "panel_open"}

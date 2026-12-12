@@ -12,8 +12,10 @@ import { isConfirmCode, parseDigitCode } from "@/lib/game/input";
 import type { TutorialHudView } from "@/lib/game/tutorial";
 import { useGameStore } from "@/lib/store/game-store";
 import { ambilTeks, formatTeks } from "@/lib/teks";
+import { BukuResepModal } from "./BukuResep";
 import { type CutsceneTypingControl, EventCutscene } from "./EventCutscene";
 import type { ModalKeyCodeHandler } from "./GameStage";
+import { LabRacikModal } from "./LabRacikModal";
 import {
   DrugBoxSprite,
   PIXEL_STEP_TRANSITION,
@@ -52,6 +54,10 @@ function getModalIdentityKey(modal: ActiveGameplayModal): string {
       return `vas:${modal.orderCode}`;
     case "packing_count":
       return `pack:${modal.orderCode}`;
+    case "lab_racik":
+      return `lab:${modal.sesi}`;
+    case "buku_resep":
+      return `buku:${modal.mode}`;
   }
 }
 
@@ -69,6 +75,8 @@ export function GameplayModals({
     finish: () => {},
   });
   const modalIdentity = getModalIdentityKey(modal);
+  // Modal Lab Racik & buku resep menangani tombolnya sendiri lewat ref ini.
+  const kunciSubModal = useRef<ModalKeyCodeHandler | null>(null);
 
   // Sorotan keyboard per-modal (tanpa setState di dalam useEffect; hanya berubah saat pemain menekan tombol arah)
   const [highlightState, setHighlightState] = useState<{
@@ -106,7 +114,10 @@ export function GameplayModals({
       return;
     }
 
-    const handleCode: ModalKeyCodeHandler = (code) => {
+    const handleCode: ModalKeyCodeHandler = (code, event) => {
+      if (modal.kind === "lab_racik" || modal.kind === "buku_resep") {
+        return kunciSubModal.current?.(code, event) ?? false;
+      }
       const digit = parseDigitCode(code);
       const isUp = code === "ArrowUp" || code === "KeyW";
       const isDown = code === "ArrowDown" || code === "KeyS";
@@ -280,7 +291,10 @@ export function GameplayModals({
         const decisions = ["approve_handover", "flag_issue"] as const;
         if (digit === 1 || digit === 2) {
           playUiSfx("confirm", sfxVolume);
-          onAction({ type: "resolve_vas_check", decision: decisions[digit - 1]! });
+          onAction({
+            type: "resolve_vas_check",
+            decision: decisions[digit - 1]!,
+          });
           return true;
         }
         if (isUp || isDown) {
@@ -383,6 +397,22 @@ export function GameplayModals({
             onAction({ type: "choose_random_event", choiceId })
           }
         />
+      ) : modal.kind === "lab_racik" ? (
+        <LabRacikModal
+          key={`lab-${modal.sesi}`}
+          modal={modal}
+          onAction={onAction}
+          kunciRef={kunciSubModal}
+        />
+      ) : modal.kind === "buku_resep" ? (
+        <BukuResepModal
+          key={`buku-${modal.mode}`}
+          mode={modal.mode}
+          resepTerbuka={modal.resepTerbuka}
+          resepAktif={modal.resepAktif}
+          onClose={() => onAction({ type: "close_modal" })}
+          kunciRef={kunciSubModal}
+        />
       ) : modal.kind !== "none" ? (
         <m.div
           key="gameplay-modal-backdrop"
@@ -470,44 +500,70 @@ export function GameplayModals({
 
                     {/* Kolom Kanan (8): Isi Resep Obat + Sprite Kotak Obat */}
                     <div className="px-inset space-y-2.5 p-2.5 sm:col-span-8">
-                      <div className="flex items-start gap-2.5 border-b border-[#C3CCD6] pb-2">
-                        <DrugBoxSprite
-                          colorIndex={modal.drug.boxColorIndex}
-                          size={40}
-                        />
-                        <div>
-                          <div className="text-xs font-bold text-[#273043]">
-                            {dict.gameplay.rxDrugLabel}
-                          </div>
+                      {modal.racikan ? (
+                        <div
+                          data-ui="rx-racikan"
+                          data-resep={modal.racikan.resepId}
+                          className="space-y-1.5"
+                        >
+                          <span className="inline-flex items-center gap-1 border border-[#121526] bg-[#7A5BA0] px-1.5 py-0.5 text-xs font-bold text-[#F2F4F7]">
+                            <PixelIcon name="book" size={16} />
+                            {dict.lab.rxRacikanLabel}
+                          </span>
                           <div className="text-base font-bold text-[#121526]">
-                            {modal.drug.nameWithStrength}
+                            {modal.racikan.nama}
                           </div>
                           <div className="text-xs font-bold text-[#325D79]">
-                            {modal.drug.therapeuticClass}
+                            {dict.lab.bentuk[modal.racikan.bentuk]}
                           </div>
+                          <p className="border-2 border-[#121526] bg-[#E9E1F4] px-2.5 py-1.5 text-xs font-bold text-[#4E3A6E]">
+                            {dict.lab.rxRacikanPetunjuk}
+                          </p>
                         </div>
-                      </div>
+                      ) : (
+                        <>
+                          <div className="flex items-start gap-2.5 border-b border-[#C3CCD6] pb-2">
+                            <DrugBoxSprite
+                              colorIndex={modal.drug.boxColorIndex}
+                              size={40}
+                            />
+                            <div>
+                              <div className="text-xs font-bold text-[#273043]">
+                                {dict.gameplay.rxDrugLabel}
+                              </div>
+                              <div className="text-base font-bold text-[#121526]">
+                                {modal.drug.nameWithStrength}
+                              </div>
+                              <div className="text-xs font-bold text-[#325D79]">
+                                {modal.drug.therapeuticClass}
+                              </div>
+                            </div>
+                          </div>
 
-                      <div>
-                        <div className="text-xs font-bold text-[#273043]">
-                          {dict.gameplay.rxDosageLabel}
-                        </div>
-                        <div className="text-xs font-bold text-[#121526]">
-                          {modal.drug.dosageInstruction.id}
-                        </div>
-                      </div>
+                          <div>
+                            <div className="text-xs font-bold text-[#273043]">
+                              {dict.gameplay.rxDosageLabel}
+                            </div>
+                            <div className="text-xs font-bold text-[#121526]">
+                              {modal.drug.dosageInstruction.id}
+                            </div>
+                          </div>
 
-                      <div className="flex items-center gap-2 border-2 border-[#121526] bg-[#DDE3EA] px-2.5 py-1.5 text-xs font-bold text-[#214056]">
-                        <PixelIcon
-                          name={modal.drug.requiresColdChain ? "cold" : "pill"}
-                          size={20}
-                        />
-                        <span>
-                          {modal.drug.requiresColdChain
-                            ? dict.gameplay.rxStorageCold
-                            : dict.gameplay.rxStorageShelf}
-                        </span>
-                      </div>
+                          <div className="flex items-center gap-2 border-2 border-[#121526] bg-[#DDE3EA] px-2.5 py-1.5 text-xs font-bold text-[#214056]">
+                            <PixelIcon
+                              name={
+                                modal.drug.requiresColdChain ? "cold" : "pill"
+                              }
+                              size={20}
+                            />
+                            <span>
+                              {modal.drug.requiresColdChain
+                                ? dict.gameplay.rxStorageCold
+                                : dict.gameplay.rxStorageShelf}
+                            </span>
+                          </div>
+                        </>
+                      )}
                     </div>
                   </div>
 
@@ -924,9 +980,7 @@ export function GameplayModals({
                     variant="primary"
                     sfxCue="confirm"
                     align="between"
-                    onClick={() =>
-                      onAction({ type: "accept_inpatient_order" })
-                    }
+                    onClick={() => onAction({ type: "accept_inpatient_order" })}
                     className="w-full text-sm"
                   >
                     <span className="flex items-center gap-2">

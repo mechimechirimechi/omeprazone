@@ -61,6 +61,8 @@ export function GameStage({ assetRegistry }: GameStageProps) {
       locale: storeSnapshot.locale,
       unlockedBadges: storeSnapshot.unlockedBadges,
       completedRolesHistory: storeSnapshot.completedRolesHistory,
+      progresResep: storeSnapshot.progresResep,
+      onProgresResep: (p) => useGameStore.getState().setProgresResep(p),
       getSfxVolume: () => {
         const s = useGameStore.getState();
         return s.isMuted ? 0 : s.sfxVolume;
@@ -209,6 +211,11 @@ export function GameStage({ assetRegistry }: GameStageProps) {
   const handleTap = useCallback((x: number, y: number) => {
     engineRef.current?.handlePointerInput(x, y);
   }, []);
+  const adaLabRacik = useGameStore((s) => s.hud.adaLabRacik);
+  const resepBaru = useGameStore((s) => s.hud.resepBaru);
+  const handleRecipeBook = useCallback(() => {
+    engineRef.current?.dispatchModalAction({ type: "buka_buku_resep" });
+  }, []);
   const handleHowToPlay = useCallback(() => {
     useGameStore.getState().setActiveModal("how_to_play");
   }, []);
@@ -247,6 +254,8 @@ export function GameStage({ assetRegistry }: GameStageProps) {
         onTap={handleTap}
         onPause={handleTogglePause}
         onHowToPlay={handleHowToPlay}
+        onRecipeBook={adaLabRacik ? handleRecipeBook : undefined}
+        recipeGlow={resepBaru}
       />
     </div>
   );
