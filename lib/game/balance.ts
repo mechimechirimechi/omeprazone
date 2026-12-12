@@ -146,6 +146,25 @@ export const MOVEMENT_BALANCE = {
   interactFacingBiasTiles: 0.55,
 } as const;
 
+/** Joystick virtual & kontrol sentuh (semua dalam px CSS kecuali disebut lain). */
+export const JOYSTICK_BALANCE = {
+  /** Zona mati relatif terhadap radius (±15%). */
+  deadZone: 0.15,
+  /** Pilihan ukuran (radius alas joystick, px CSS). */
+  radiusPx: { kecil: 52, sedang: 64, besar: 80 },
+  defaultSize: "sedang",
+  /** Transparansi default kontrol sentuh (0–1). */
+  defaultOpacity: 0.7,
+  minOpacity: 0.3,
+  maxOpacity: 1,
+  /** Getaran singkat saat tombol aksi ditekan (ms). */
+  vibrateMs: 12,
+  /** Target sentuh minimum (px CSS). */
+  minTouchTargetPx: 44,
+  actionButtonPx: 76,
+  smallButtonPx: 48,
+} as const;
+
 /**
  * Flag kesulitan untuk petunjuk visual tingkat 2 (kedip terang stasiun tujuan):
  * - Mudah = hidup (stasiun tujuan langkah menyala & berdenyut lembut)

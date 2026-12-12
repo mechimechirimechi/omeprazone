@@ -1,3 +1,4 @@
+import { fontKanvas } from "./font-kanvas";
 import {
   type AssetRegistry,
   drawAtlasRegionOrPlaceholder,
@@ -54,11 +55,12 @@ import {
   VisualHintSystem,
 } from "./hints";
 import {
-  arahGerak,
   GameKeyboardInput,
   isConfirmCode,
   isPauseCode,
 } from "./input";
+import { InputGerakTerpadu } from "./input-terpadu";
+import { e2eEventAcakMati, isE2eMode } from "./e2e";
 import { findPathAStar, type GridPoint, isWalkableTile } from "./pathfinding";
 import { PhoneStateMachine, sedangBerbunyi } from "./phone";
 import {
@@ -199,6 +201,8 @@ export class PharmacyGameEngine {
   private debugMode: boolean;
   private hintSystem: VisualHintSystem;
   private keyboardInput: GameKeyboardInput;
+  /** Sumber input terpadu: keyboard + joystick analog + tombol aksi sentuh. */
+  private readonly inputGerak = new InputGerakTerpadu();
   private hoveredEntityId: EntityId | null = null;
   private lastPointerInteractive = false;
   private nearbyInteractable: InteractableEntity | null = null;
@@ -241,6 +245,8 @@ export class PharmacyGameEngine {
     null;
   private worldAnimSeconds = 0;
   private hudSyncAccumulator = 0;
+  private e2eTimeScale = 1;
+  private renderSkipped = false;
 
   private rafId: number | null = null;
   private lastTimestampMs: number | null = null;
@@ -338,6 +344,7 @@ export class PharmacyGameEngine {
       onSystemOrModalCode: (code, event) =>
         this.handleSystemOrModalKeyCode(code, event),
       onFocusLost: () => {
+        this.inputGerak.bersihkan();
         if (!this.shiftEnded) {
           this.setPaused(true);
         }
@@ -426,6 +433,10 @@ export class PharmacyGameEngine {
         this.emitTutorialEvent(nama, target);
       },
     };
+
+    if (e2eEventAcakMati()) {
+      this.eventSpawnTimerSeconds = Number.POSITIVE_INFINITY;
+    }
 
     if (this.isTutorial) {
       this.setupTutorial();
@@ -797,6 +808,49 @@ export class PharmacyGameEngine {
     this.lastTimestampMs = null;
     this.emitHudSnapshot();
     this.rafId = window.requestAnimationFrame(this.loop);
+    if (isE2eMode()) {
+      (window as unknown as { __omz?: unknown }).__omz = {
+        state: () => this.debugSnapshot(),
+        setTimeScale: (n: number) => this.setE2eTimeScale(n),
+        advance: (detik: number) => this.e2eAdvance(detik),
+        analog: (x: number, y: number) => this.setAnalogMove(x, y),
+        action: () => this.triggerAction(),
+        modalAction: (a: GameplayModalAction) => this.dispatchModalAction(a),
+        modal: () => this.resolveTopActiveModal(),
+        pointer: (cx: number, cy: number) => this.handlePointerInput(cx, cy),
+        stasiun: (id: string) => {
+          const st = this.layout.stations.find((x) => x.id === id);
+          if (st) this.interactWithStation(st);
+          this.emitHudSnapshot();
+          return Boolean(st);
+        },
+        paksaEvent: (lewatTelepon = false) => {
+          for (let i = 0; i < 40; i += 1) {
+            const ev = pickNextRandomEvent(this.lastRandomEventId);
+            this.lastRandomEventId = ev.id;
+            if (Boolean(ev.viaTelepon) !== lewatTelepon) continue;
+            if (lewatTelepon) {
+              this.pendingPhoneEvent = ev;
+              this.startPhoneRinging("event");
+            } else {
+              this.openRandomEventModal(ev);
+            }
+            break;
+          }
+          this.emitHudSnapshot();
+        },
+        angkatTelepon: () => {
+          this.answerPhone();
+          this.emitHudSnapshot();
+        },
+        stats: (d: Partial<ShiftStats>) => {
+          applyStatDelta(this.stats, d);
+          this.checkAndHandleGameOver();
+          this.emitHudSnapshot();
+        },
+        stasiunList: () => this.layout.stations.map((x) => x.id),
+      };
+    }
   }
 
   public stop(): void {
@@ -805,7 +859,11 @@ export class PharmacyGameEngine {
       this.rafId = null;
     }
     this.keyboardInput.detach();
+    this.inputGerak.bersihkan();
     syncPhoneRing(false, 0);
+    if (isE2eMode()) {
+      delete (window as unknown as { __omz?: unknown }).__omz;
+    }
     this.hintSystem.destroy();
   }
 
@@ -828,6 +886,71 @@ export class PharmacyGameEngine {
 
   public isPaused(): boolean {
     return this.paused;
+  }
+
+  /** Vektor analog joystick (panjang ≤ 1; kecepatan sebanding panjang). */
+  public setAnalogMove(x: number, y: number): void {
+    this.inputGerak.setAnalog(x, y);
+  }
+
+  public releaseAnalogMove(): void {
+    this.inputGerak.lepasAnalog();
+  }
+
+  /** Tombol aksi sentuh (setara E / Spasi / Enter). */
+  public triggerAction(): void {
+    if (this.paused || this.shiftEnded) return;
+    this.inputGerak.picuAksi();
+  }
+
+  /** Snapshot ringan untuk tes otomatis (`?e2e=1`) — bukan untuk UI. */
+  public debugSnapshot(): {
+    x: number;
+    y: number;
+    moving: boolean;
+    clock: number;
+    stats: { tenaga: number; stamina: number; moral: number; uang: number; kacau: number };
+    served: number;
+    mistakes: number;
+    queued: number;
+    ended: boolean;
+    paused: boolean;
+    modal: string;
+    task: string;
+    score: number | null;
+    earlyReason: string | null;
+  } {
+    return {
+      x: this.player.x,
+      y: this.player.y,
+      moving: this.player.moving,
+      clock: this.clockMinutes,
+      stats: { ...this.stats },
+      served: this.servedCount,
+      mistakes: this.mistakeCount,
+      queued: this.roleController.getQueuedCount(),
+      ended: this.shiftEnded,
+      paused: this.paused,
+      modal: this.resolveTopActiveModal().kind,
+      task: this.roleController.getCurrentTaskText(),
+      score: this.recapData ? this.recapData.scoreBreakdown.finalScore : null,
+      earlyReason: this.recapData ? this.recapData.earlyGameOverReason : null,
+    };
+  }
+
+  /** Percepatan waktu khusus tes otomatis (`?e2e=1`). */
+  public setE2eTimeScale(scale: number): void {
+    this.e2eTimeScale = Math.max(1, Math.min(200, Math.floor(scale)));
+  }
+
+  /** Simulasi tanpa render untuk bot headless (tes): maju `seconds` detik dalam langkah tetap. */
+  public e2eAdvance(seconds: number, stepSeconds = 0.05): void {
+    let sisa = seconds;
+    while (sisa > 0 && !this.shiftEnded) {
+      const dt = Math.min(stepSeconds, sisa);
+      if (!this.paused && !this.isExternalOverlayOpen()) this.update(dt);
+      sisa -= dt;
+    }
   }
 
   /**
@@ -1253,8 +1376,19 @@ export class PharmacyGameEngine {
     const dt = Math.min(Math.max(0, rawDt), CANVAS_BALANCE.maxDeltaSeconds);
 
     if (!this.paused && !this.shiftEnded && !this.isExternalOverlayOpen()) {
-      this.update(dt);
+      for (let i = 0; i < this.e2eTimeScale && !this.shiftEnded; i += 1) {
+        this.update(dt);
+      }
     }
+
+    // Jeda render saat tab tersembunyi (hemat baterai); loop tetap hidup agar cepat kembali
+    if (typeof document !== "undefined" && document.hidden) {
+      this.renderSkipped = true;
+      syncPhoneRing(false, 0);
+      this.rafId = window.requestAnimationFrame(this.loop);
+      return;
+    }
+    this.renderSkipped = false;
 
     // Nada dering berulang hanya saat telepon berdering dan permainan berjalan
     syncPhoneRing(
@@ -1300,9 +1434,11 @@ export class PharmacyGameEngine {
       this.resolveTopActiveModal().kind !== "none" || this.phone.mengunciGerak;
     if (modalOpen) {
       this.keyboardInput.clearAll();
+      this.inputGerak.ambilPemicuAksi();
     }
 
-    if (this.keyboardInput.consumeMovementCancelTrigger()) {
+    const analogMulai = this.inputGerak.ambilAnalogBaruAktif();
+    if (this.keyboardInput.consumeMovementCancelTrigger() || analogMulai) {
       this.player.path = [];
       this.player.pendingStation = null;
       this.player.pendingCustomAction = null;
@@ -1314,7 +1450,7 @@ export class PharmacyGameEngine {
         ? MOVEMENT_BALANCE.lowStaminaSpeedMultiplier
         : 1;
     const tileSpeed = MOVEMENT_BALANCE.baseSpeedTilesPerSecond * speedMult;
-    const moveDir = arahGerak(this.keyboardInput.pressedCodes);
+    const moveDir = this.inputGerak.vektor(this.keyboardInput.pressedCodes);
 
     if (!modalOpen && (moveDir.x !== 0 || moveDir.y !== 0)) {
       this.player.path = [];
@@ -1343,7 +1479,9 @@ export class PharmacyGameEngine {
           this.player.facing,
         );
 
-    if (!modalOpen && this.keyboardInput.consumeInteractTrigger()) {
+    const pemicuKeyboard = this.keyboardInput.consumeInteractTrigger();
+    const pemicuSentuh = this.inputGerak.ambilPemicuAksi();
+    if (!modalOpen && (pemicuKeyboard || pemicuSentuh)) {
       const targetEntity = this.nearbyInteractable;
       if (targetEntity) {
         const st = this.layout.stations.find((s) => s.id === targetEntity.id);
@@ -2242,11 +2380,61 @@ export class PharmacyGameEngine {
     return list;
   }
 
+  /** Lapisan statis (lantai & dinding) di kanvas offscreen; dibangun ulang hanya saat ukuran/DPR/aset berubah. */
+  private lapisanStatis: {
+    lantai: HTMLCanvasElement;
+    dinding: HTMLCanvasElement;
+    kunci: string;
+  } | null = null;
+  private frameSejakUkur = 0;
+
+  private gambarLapisanStatis(
+    ctx: CanvasRenderingContext2D,
+    jenis: "lantai" | "dinding",
+  ): void {
+    const kunci = `${this.viewLogicalW}x${this.viewLogicalH}@${this.dpr}:${this.assets.size}`;
+    if (!this.lapisanStatis || this.lapisanStatis.kunci !== kunci) {
+      const buat = (gambar: (c: CanvasRenderingContext2D) => void) => {
+        const kanvas = document.createElement("canvas");
+        kanvas.width = Math.round(this.viewLogicalW * this.dpr);
+        kanvas.height = Math.round(this.viewLogicalH * this.dpr);
+        const c = kanvas.getContext("2d");
+        if (c) {
+          c.setTransform(
+            this.dpr,
+            0,
+            0,
+            this.dpr,
+            this.dpr * this.viewOffsetX,
+            this.dpr * this.viewOffsetY,
+          );
+          c.imageSmoothingEnabled = false;
+          gambar(c);
+        }
+        return kanvas;
+      };
+      this.lapisanStatis = {
+        lantai: buat((c) => this.renderRoomInteriorFloors(c)),
+        dinding: buat((c) => this.renderRoomWallsAndBorders(c)),
+        kunci,
+      };
+    }
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(this.lapisanStatis[jenis], 0, 0);
+    ctx.restore();
+  }
+
   private render(): void {
     const ctx = this.ctx;
     if (!ctx) return;
 
-    this.syncCanvasResolution();
+    // Ukur ulang kanvas hanya sesekali (resize ditangani event); hindari baca layout tiap frame
+    this.frameSejakUkur += 1;
+    if (this.frameSejakUkur >= 30) {
+      this.frameSejakUkur = 0;
+      this.syncCanvasResolution();
+    }
     ctx.setTransform(
       this.dpr,
       0,
@@ -2268,8 +2456,8 @@ export class PharmacyGameEngine {
     const visualNpcs = this.roleController.getVisualNpcs();
     const { tileSize, gridCols, gridRows, gridOffsetY } = CANVAS_BALANCE;
 
-    // 1. Lantai dalam ruangan terlebih dahulu
-    this.renderRoomInteriorFloors(ctx);
+    // 1. Lantai dalam ruangan terlebih dahulu (dari cache offscreen)
+    this.gambarLapisanStatis(ctx, "lantai");
 
     // 2. Lintasan tunggal bayangan offscreen (setelah lantai, sebelum dinding/perabot/aktor)
     const shadows = this.collectAllShadows(visualNpcs);
@@ -2287,8 +2475,8 @@ export class PharmacyGameEngine {
       SHADOW_BALANCE.globalAlpha,
     );
 
-    // 3. Dinding utara, bingkai ruangan luar, dan pintu masuk
-    this.renderRoomWallsAndBorders(ctx);
+    // 3. Dinding utara, bingkai ruangan luar, dan pintu masuk (dari cache offscreen)
+    this.gambarLapisanStatis(ctx, "dinding");
 
     // 4. Sorotan lantai stasiun & jejak langkah
     this.renderHighlightedStations(ctx);
@@ -3200,10 +3388,8 @@ export class PharmacyGameEngine {
     // Badge aksi mengambang (mis. Rx-101 / DISPENS!)
     if (qNpc.overheadBadge) {
       const bounce = Math.round(Math.sin(this.worldAnimSeconds * 6) * 2);
-      const pixelFont =
-        getComputedStyle(document.body).fontFamily || "monospace";
       ctx.save();
-      ctx.font = `bold 10px ${pixelFont}`;
+      ctx.font = fontKanvas(12);
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       const tw = Math.ceil(ctx.measureText(qNpc.overheadBadge).width + 10);
@@ -3364,10 +3550,8 @@ export class PharmacyGameEngine {
     if (carried) {
       const cx = px + tileSize / 2;
       const by = drawY - 12;
-      const pixelFont =
-        getComputedStyle(document.body).fontFamily || "monospace";
       ctx.save();
-      ctx.font = `bold 10px ${pixelFont}`;
+      ctx.font = fontKanvas(12);
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       const pillW = Math.ceil(ctx.measureText(carried.label).width + 14);
@@ -3415,12 +3599,10 @@ export class PharmacyGameEngine {
     const showObjectivePlaque =
       this.getVisualHintsEnabled() && this.allowStationObjectivePulse();
     const highlighted = new Set(this.targetSaatIni());
-    const pixelFont =
-      getComputedStyle(document.body).fontFamily || "monospace";
     const body = this.playerBodyRect();
 
     ctx.save();
-    ctx.font = `bold 11px ${pixelFont}`;
+    ctx.font = fontKanvas(12);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
 
