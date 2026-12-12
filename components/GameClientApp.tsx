@@ -1,6 +1,6 @@
 "use client";
 
-import { domAnimation, LazyMotion } from "framer-motion";
+import { LazyMotion } from "framer-motion";
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { type AssetRegistry, preloadAllAssets } from "@/lib/game/assets";
@@ -15,6 +15,9 @@ import { LoadingScreen } from "./LoadingScreen";
 import { LobbyDioramaCanvas } from "./LobbyDioramaCanvas";
 import { MainMenu } from "./MainMenu";
 import { OrientationGuard } from "./OrientationGuard";
+
+// Fitur animasi dimuat asinkron agar tidak membebani JS awal menu
+const muatFiturAnimasi = () => import("@/lib/motion-features").then((x) => x.default);
 
 // Dimuat malas: hanya layar loading & menu yang masuk JS awal
 const GameStage = dynamic(() => import("./GameStage").then((x) => x.GameStage), { ssr: false });
@@ -129,7 +132,7 @@ export function GameClientApp() {
     screen === "loading" ? "splash" : screen === "menu" ? "menu" : "setup";
 
   return (
-    <LazyMotion features={domAnimation} strict>
+    <LazyMotion features={muatFiturAnimasi} strict>
     <div className="relative h-dvh w-screen overflow-hidden bg-[#D5C9B1]">
       <AnimatedBrowserIcon />
       <OrientationGuard />

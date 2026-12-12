@@ -15,7 +15,9 @@
 /AGENTS.md
 /PROJECT_RULES.md
 /PROJECT_CONTEXT.md
-/docs/
+/docs/*
+# Dokumen audit (temuan, log, keputusan, laporan tes) ikut dilacak agar terbawa ke PR
+!/docs/audit/
 
 # Environment variables (keep .env.example)
 .env*
