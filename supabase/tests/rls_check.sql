@@ -29,3 +29,31 @@ begin;
 set local role authenticated;
 select public.omz_batas_laju('k', 60, 5, true);             -- permission denied
 rollback;
+
+-- 3. Mode admin (setelah 0003): klien tidak bisa membaca/menulis peran admin, log, atau status blokir
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000000', true);
+select * from public.admin_users limit 1;                   -- permission denied
+rollback;
+
+begin;
+set local role authenticated;
+insert into public.admin_users (user_id) values ('00000000-0000-0000-0000-000000000000');  -- permission denied
+rollback;
+
+begin;
+set local role anon;
+select * from public.admin_audit_log limit 1;               -- permission denied
+rollback;
+
+begin;
+set local role authenticated;
+select public.omz_is_admin('00000000-0000-0000-0000-000000000000');  -- permission denied
+rollback;
+
+begin;
+set local role authenticated;
+update public.profiles set blocked_at = null;               -- permission denied
+rollback;
+

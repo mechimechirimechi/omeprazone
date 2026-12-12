@@ -1,6 +1,6 @@
 -- OmepraZone — Mode admin: peran admin, blokir akun, log audit.
 -- JALANKAN MANUAL lewat Supabase SQL Editor SETELAH 0001 dan 0002 (lihat README). Jangan dijalankan otomatis di produksi.
--- Idempoten (if not exists / or replace / drop policy if exists).
+-- Idempoten (if not exists / or replace), aman dijalankan ulang.
 --
 -- Prinsip keamanan:
 -- * Peran admin HANYA disimpan di tabel public.admin_users, BUKAN di user_metadata (metadata bisa diubah pemilik akun sendiri).
@@ -29,7 +29,7 @@ create table if not exists public.admin_audit_log (
 );
 create index if not exists admin_audit_log_created_idx on public.admin_audit_log (created_at desc);
 
--- 4. Pemeriksa peran (dipakai server dan policy). security definer agar tidak bergantung pada hak tabel pemanggil.
+-- 4. Pemeriksa peran untuk server (service_role). security definer agar tidak bergantung pada hak tabel pemanggil.
 create or replace function public.omz_is_admin(p_user uuid)
 returns boolean
 language sql

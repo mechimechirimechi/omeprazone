@@ -158,6 +158,9 @@ describe("mode admin: peran hanya di database, tak tersentuh klien", () => {
   it("service_role: cek peran & log berjalan; aksi log dibatasi daftar", async () => {
     const r = await sebagai("service_role", null, `select public.omz_is_admin('${A}') as a, public.omz_is_admin('${B}') as b`);
     expect(r.rows).toEqual([{ a: true, b: false }]);
+    await sebagai("service_role", null, "insert into public.admin_audit_log (aksi, target) values ('hapus_skor', 'x')");
+    await sebagai("service_role", null, `insert into public.admin_users (user_id) values ('${B}')`);
+    await sebagai("service_role", null, `delete from public.admin_users where user_id = '${B}'`);
     await expect(sebagai("service_role", null, "insert into public.admin_audit_log (aksi) values ('hapus_semua')")).rejects.toThrow();
   });
   it("menghapus akun ikut menghapus baris admin (tidak ada admin yatim)", async () => {

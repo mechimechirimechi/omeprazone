@@ -241,7 +241,11 @@ class AdminSupabase implements PenyediaAdmin {
 
   async diblokir(userId: string) {
     const { data, error } = await klien().from("profiles").select("blocked_at").eq("id", userId).maybeSingle();
-    if (error) throw new Error("status blokir tidak tersedia");
+    if (error) {
+      // Migrasi 0003 belum dijalankan (kolom belum ada): belum ada akun yang bisa diblokir, login tetap berjalan.
+      if ((error as { code?: string }).code === "42703") return false;
+      throw new Error("status blokir tidak tersedia");
+    }
     return Boolean((data as { blocked_at?: string | null } | null)?.blocked_at);
   }
 

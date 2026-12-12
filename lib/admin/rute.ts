@@ -11,23 +11,49 @@
  */
 import type { NextRequest } from "next/server";
 import { z } from "zod";
-import { asalSama, bacaJsonAman, galat, hashKunci, ipKlien, jawabJson } from "@/lib/auth/http";
-import { BATAS_ADMIN, NAMA_COOKIE_ADMIN, UMUR_MODE_ADMIN_DETIK } from "@/lib/auth/konfigurasi";
+import {
+  asalSama,
+  bacaJsonAman,
+  galat,
+  hashKunci,
+  ipKlien,
+  jawabJson,
+} from "@/lib/auth/http";
+import {
+  BATAS_ADMIN,
+  NAMA_COOKIE_ADMIN,
+  UMUR_MODE_ADMIN_DETIK,
+} from "@/lib/auth/konfigurasi";
 import { ambilLayananAkun } from "@/lib/auth/layanan";
 import type { LayananAkun } from "@/lib/auth/penyedia";
 import { ambilSesi, pasangCookieSesi, type SesiAktif } from "@/lib/auth/sesi";
 import { DIFFICULTY_IDS, ROLE_IDS, SHIFT_LENGTH_IDS } from "@/lib/game/balance";
 import { ambilTeks, formatTeks } from "@/lib/teks";
-import { periksaTokenAdmin, rahasiaModeAdmin, terbitkanTokenAdmin } from "./token-admin";
+import {
+  periksaTokenAdmin,
+  rahasiaModeAdmin,
+  terbitkanTokenAdmin,
+} from "./token-admin";
 
 const T = () => ambilTeks();
 const tidakDitemukan = () => galat(T().admin.tidakDitemukan, 404);
-const OPSI_COOKIE = { httpOnly: true, secure: true, sameSite: "strict" as const, path: "/" };
+const OPSI_COOKIE = {
+  httpOnly: true,
+  secure: true,
+  sameSite: "strict" as const,
+  path: "/",
+};
 
 function terlaluBanyak(detik: number) {
-  return galat(formatTeks(T().akun.galat.terlaluBanyak, { menit: Math.max(1, Math.ceil(detik / 60)) }), 429, {
-    "Retry-After": String(Math.max(1, Math.ceil(detik))),
-  });
+  return galat(
+    formatTeks(T().akun.galat.terlaluBanyak, {
+      menit: Math.max(1, Math.ceil(detik / 60)),
+    }),
+    429,
+    {
+      "Retry-After": String(Math.max(1, Math.ceil(detik))),
+    },
+  );
 }
 
 type Tangani = (req: NextRequest, l: LayananAkun) => Promise<Response>;
@@ -38,22 +64,45 @@ interface KonteksAdmin {
 }
 
 /** Pemeriksaan 1–3. Mengembalikan Response bila ditolak. */
-async function penjagaAdmin(req: NextRequest, l: LayananAkun): Promise<KonteksAdmin | Response> {
+async function penjagaAdmin(
+  req: NextRequest,
+  l: LayananAkun,
+): Promise<KonteksAdmin | Response> {
   if (!asalSama(req)) return tidakDitemukan();
   const sesi = await ambilSesi(req, l);
   if (!sesi) return tidakDitemukan();
   if (!(await l.admin.adalahAdmin(sesi.userId))) return tidakDitemukan();
   const rahasia = rahasiaModeAdmin();
-  const modeAktif = Boolean(rahasia && periksaTokenAdmin(req.cookies.get(NAMA_COOKIE_ADMIN)?.value, sesi.userId, rahasia));
+  const modeAktif = Boolean(
+    rahasia &&
+    periksaTokenAdmin(
+      req.cookies.get(NAMA_COOKIE_ADMIN)?.value,
+      sesi.userId,
+      rahasia,
+    ),
+  );
   return { sesi, modeAktif };
 }
 
 /** Pemeriksaan 1–5 untuk data & aksi admin. */
-async function penjagaModeAdmin(req: NextRequest, l: LayananAkun): Promise<KonteksAdmin | Response> {
+async function penjagaModeAdmin(
+  req: NextRequest,
+  l: LayananAkun,
+): Promise<KonteksAdmin | Response> {
   const k = await penjagaAdmin(req, l);
   if (k instanceof Response) return k;
-  if (!k.modeAktif) return jawab(k, { error: T().admin.galat.kedaluwarsa, perluPassword: true }, 401);
-  const tunggu = await l.batas.periksa(`admin:aksi:${hashKunci(k.sesi.userId)}`, BATAS_ADMIN.aksiPerAkun.jendelaDetik, BATAS_ADMIN.aksiPerAkun.maks, true);
+  if (!k.modeAktif)
+    return jawab(
+      k,
+      { error: T().admin.galat.kedaluwarsa, perluPassword: true },
+      401,
+    );
+  const tunggu = await l.batas.periksa(
+    `admin:aksi:${hashKunci(k.sesi.userId)}`,
+    BATAS_ADMIN.aksiPerAkun.jendelaDetik,
+    BATAS_ADMIN.aksiPerAkun.maks,
+    true,
+  );
   if (tunggu > 0) return terlaluBanyak(tunggu);
   return k;
 }
@@ -86,7 +135,9 @@ export const tanganiStatusAdmin: Tangani = async (req, l) => {
   return jawab(k, { admin: true, username, modeAktif: k.modeAktif });
 };
 
-const skemaPassword = z.object({ password: z.string().min(1).max(200) }).strict();
+const skemaPassword = z
+  .object({ password: z.string().min(1).max(200) })
+  .strict();
 
 export const tanganiMasukAdmin: Tangani = async (req, l) => {
   const badan = await bacaJsonAman(req);
@@ -98,15 +149,30 @@ export const tanganiMasukAdmin: Tangani = async (req, l) => {
 
   const kunciIp = `admin:ip:${hashKunci(ipKlien(req))}`;
   const kunciAkun = `admin:gagal:${hashKunci(k.sesi.userId)}`;
-  const tIp = await l.batas.periksa(kunciIp, BATAS_ADMIN.percobaanPerIp.jendelaDetik, BATAS_ADMIN.percobaanPerIp.maks, true);
+  const tIp = await l.batas.periksa(
+    kunciIp,
+    BATAS_ADMIN.percobaanPerIp.jendelaDetik,
+    BATAS_ADMIN.percobaanPerIp.maks,
+    true,
+  );
   if (tIp > 0) return terlaluBanyak(tIp);
-  const tAkun = await l.batas.periksa(kunciAkun, BATAS_ADMIN.gagalPerAkun.jendelaDetik, BATAS_ADMIN.gagalPerAkun.maks, false);
+  const tAkun = await l.batas.periksa(
+    kunciAkun,
+    BATAS_ADMIN.gagalPerAkun.jendelaDetik,
+    BATAS_ADMIN.gagalPerAkun.maks,
+    false,
+  );
   if (tAkun > 0) return terlaluBanyak(tAkun);
 
   const username = await l.auth.usernameDari(k.sesi.userId);
   const cek = username ? await l.auth.masuk(username, p.data.password) : null;
   if (!cek) {
-    await l.batas.periksa(kunciAkun, BATAS_ADMIN.gagalPerAkun.jendelaDetik, BATAS_ADMIN.gagalPerAkun.maks, true);
+    await l.batas.periksa(
+      kunciAkun,
+      BATAS_ADMIN.gagalPerAkun.jendelaDetik,
+      BATAS_ADMIN.gagalPerAkun.maks,
+      true,
+    );
     return jawab(k, { error: T().admin.galat.password }, 401);
   }
   await l.auth.keluar(cek.akses, "lokal").catch(() => {});
@@ -115,8 +181,16 @@ export const tanganiMasukAdmin: Tangani = async (req, l) => {
   const rahasia = rahasiaModeAdmin();
   if (!rahasia) return galat(T().akun.galat.layananSibuk, 503);
   await l.admin.catatAudit(k.sesi.userId, "masuk_admin", null);
-  const res = jawab(k, { admin: true, username, modeAktif: true }) as ReturnType<typeof jawabJson>;
-  res.cookies.set(NAMA_COOKIE_ADMIN, terbitkanTokenAdmin(k.sesi.userId, rahasia), { ...OPSI_COOKIE, maxAge: UMUR_MODE_ADMIN_DETIK });
+  const res = jawab(k, {
+    admin: true,
+    username,
+    modeAktif: true,
+  }) as ReturnType<typeof jawabJson>;
+  res.cookies.set(
+    NAMA_COOKIE_ADMIN,
+    terbitkanTokenAdmin(k.sesi.userId, rahasia),
+    { ...OPSI_COOKIE, maxAge: UMUR_MODE_ADMIN_DETIK },
+  );
   return res;
 };
 
@@ -144,13 +218,16 @@ export const tanganiDaftarAkunAdmin: Tangani = async (req, l) => {
   if (k instanceof Response) return k;
   const sp = new URL(req.url).searchParams;
   const cari = (sp.get("cari") ?? "").toLowerCase();
-  if (!/^[a-z0-9_]{0,20}$/.test(cari)) return galat(T().akun.galat.permintaan, 400);
+  if (!/^[a-z0-9_]{0,20}$/.test(cari))
+    return galat(T().akun.galat.permintaan, 400);
   const halaman = skemaHalaman.parse(sp.get("halaman") ?? 0);
   const hasil = await l.admin.daftarAkun(cari, halaman, BATAS_HALAMAN);
   return jawab(k, { ...hasil, halaman, batas: BATAS_HALAMAN });
 };
 
-const skemaBlokir = z.object({ userId: z.uuid(), blokir: z.boolean() }).strict();
+const skemaBlokir = z
+  .object({ userId: z.uuid(), blokir: z.boolean() })
+  .strict();
 
 export const tanganiBlokirAkunAdmin: Tangani = async (req, l) => {
   const badan = await bacaJsonAman(req);
@@ -159,14 +236,20 @@ export const tanganiBlokirAkunAdmin: Tangani = async (req, l) => {
   if (k instanceof Response) return k;
   const p = skemaBlokir.safeParse(badan.data);
   if (!p.success) return galat(T().akun.galat.permintaan, 400);
-  if (p.data.userId === k.sesi.userId) return jawab(k, { error: T().admin.galat.diriSendiri }, 422);
+  if (p.data.userId === k.sesi.userId)
+    return jawab(k, { error: T().admin.galat.diriSendiri }, 422);
   const ok = await l.admin.aturBlokir(p.data.userId, p.data.blokir);
   if (!ok) return jawab(k, { error: T().admin.galat.gagal }, 409);
-  await l.admin.catatAudit(k.sesi.userId, p.data.blokir ? "blokir_akun" : "buka_blokir_akun", p.data.userId);
+  await l.admin.catatAudit(
+    k.sesi.userId,
+    p.data.blokir ? "blokir_akun" : "buka_blokir_akun",
+    p.data.userId,
+  );
   return jawab(k, { ok: true });
 };
 
-const enumDari = <T extends string>(xs: readonly T[]) => z.enum(xs as unknown as [T, ...T[]]);
+const enumDari = <T extends string>(xs: readonly T[]) =>
+  z.enum(xs as unknown as [T, ...T[]]);
 const skemaFilterSkor = z
   .object({
     role: enumDari(ROLE_IDS).optional(),
@@ -180,7 +263,9 @@ const skemaFilterSkor = z
 export const tanganiDaftarSkorAdmin: Tangani = async (req, l) => {
   const k = await penjagaModeAdmin(req, l);
   if (k instanceof Response) return k;
-  const mentah = Object.fromEntries([...new URL(req.url).searchParams].filter(([, v]) => v !== ""));
+  const mentah = Object.fromEntries(
+    [...new URL(req.url).searchParams].filter(([, v]) => v !== ""),
+  );
   const f = skemaFilterSkor.safeParse(mentah);
   if (!f.success) return galat(T().akun.galat.permintaan, 400);
   const hasil = await l.admin.daftarSkor({
@@ -203,7 +288,8 @@ export const tanganiHapusSkorAdmin: Tangani = async (req, l) => {
   if (k instanceof Response) return k;
   const p = skemaHapusSkor.safeParse(badan.data);
   if (!p.success) return galat(T().akun.galat.permintaan, 400);
-  if (!(await l.admin.hapusSkor(p.data.id))) return jawab(k, { error: T().admin.galat.gagal }, 404);
+  if (!(await l.admin.hapusSkor(p.data.id)))
+    return jawab(k, { error: T().admin.galat.gagal }, 404);
   await l.admin.catatAudit(k.sesi.userId, "hapus_skor", p.data.id);
   return jawab(k, { ok: true });
 };
