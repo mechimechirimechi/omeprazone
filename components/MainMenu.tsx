@@ -44,33 +44,33 @@ export function MainMenu() {
           initial={{ opacity: 0, y: -6 }}
           animate={{ opacity: 1, y: 0 }}
           transition={PIXEL_STEP_TRANSITION}
-          className="px-panel-slate flex items-center gap-3 px-3.5 py-2 text-left text-[#F2F4F7]"
+          className="px-panel-slate flex items-center gap-3 px-3.5 py-2 text-left text-[var(--px-paper)]"
         >
-          <div className="flex items-center border-2 border-[#121526] bg-[#1D2236] px-1 pt-0.5 shadow-[inset_0_0_0_2px_#E4B03E]">
+          <div className="flex items-center border-2 border-[var(--px-ink)] bg-[var(--px-ink-dark)] px-1 pt-0.5 shadow-[inset_0_0_0_2px_var(--px-gold)]">
             <GameIconBadge size={40} />
           </div>
 
           <div>
             <h1
-              className="font-judul text-xl font-bold tracking-wider text-[#F2F4F7] sm:text-3xl"
-              style={{ textShadow: "2px 2px 0 #121526" }}
+              className="font-judul text-xl font-bold tracking-wider text-[var(--px-paper)] sm:text-3xl"
+              style={{ textShadow: "2px 2px 0 var(--px-ink)" }}
             >
               {GAME_TITLE}
             </h1>
             <div className="mt-1 flex flex-wrap items-center gap-2 text-xs font-bold">
-              <span className="flex items-center gap-1 text-[#E4B03E]">
+              <span className="flex items-center gap-1 text-[var(--px-gold)]">
                 <PixelIcon name="trophy" size={16} />
                 <span className="font-pixel-num">{totalBestScore}</span>
               </span>
-              <span className="text-[#6B7888]">·</span>
-              <span className="flex items-center gap-1 text-[#5BB393]">
+              <span className="text-[var(--px-steel)]">·</span>
+              <span className="flex items-center gap-1 text-[var(--px-mint)]">
                 <PixelIcon name="check" size={16} />
                 <span className="font-pixel-num">
                   {completedRolesHistory.length}/{ROLE_IDS.length}
                 </span>
               </span>
-              <span className="text-[#6B7888]">·</span>
-              <span className="flex items-center gap-1 text-[#F4C76B]">
+              <span className="text-[var(--px-steel)]">·</span>
+              <span className="flex items-center gap-1 text-[var(--px-gold-hi)]">
                 <PixelIcon name="medal" size={16} />
                 <span className="font-pixel-num">
                   {unlockedBadges.length}/{dict.badges.previewList.length}
@@ -157,10 +157,10 @@ export function MainMenu() {
               <span>{dict.tutorial.menuButton}</span>
             </span>
             <span
-              className={`border border-[#121526] px-1.5 py-0.5 text-xs font-bold ${
+              className={`border border-[var(--px-ink)] px-1.5 py-0.5 text-xs font-bold ${
                 tutorialStatus === "selesai"
-                  ? "bg-[#5BB393] text-[#121526]"
-                  : "bg-[#E4B03E] text-[#121526]"
+                  ? "bg-[var(--px-mint)] text-[var(--px-ink)]"
+                  : "bg-[var(--px-gold)] text-[var(--px-ink)]"
               }`}
             >
               {tutorialStatus === "selesai"
@@ -180,7 +180,7 @@ export function MainMenu() {
               <PixelIcon name="book" size={20} />
               <span>{dict.menu.howToPlay}</span>
             </span>
-            <span className="font-pixel-num border border-[#121526] bg-[#325D79] px-1.5 py-0.5 text-xs font-bold text-[#F2F4F7]">
+            <span className="font-pixel-num border border-[var(--px-ink)] bg-[var(--px-slate)] px-1.5 py-0.5 text-xs font-bold text-[var(--px-paper)]">
               [H]
             </span>
           </PixelButton>
@@ -220,7 +220,7 @@ export function MainMenu() {
             <span>{dict.menu.settings}</span>
           </PixelButton>
 
-          <p className="border-t-2 border-[#C3CCD6] pt-1.5 text-sm leading-snug text-[#273043]">
+          <p className="border-t-2 border-[var(--px-sterile-shad)] pt-1.5 text-sm leading-snug text-[var(--px-ink-muted)]">
             {dict.common.educationalDisclaimer}
           </p>
         </m.nav>

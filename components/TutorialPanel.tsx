@@ -133,9 +133,9 @@ export function TutorialPanel({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 8 }}
             transition={PIXEL_STEP_TRANSITION}
-            className="px-panel-alert pointer-events-auto w-full max-w-md p-2.5 text-left text-[#121526]"
+            className="px-panel-alert pointer-events-auto w-full max-w-md p-2.5 text-left text-[var(--px-ink)]"
           >
-            <div className="mb-1 flex items-center gap-1.5 text-sm font-bold text-[#962823]">
+            <div className="mb-1 flex items-center gap-1.5 text-sm font-bold text-[var(--px-red-shad)]">
               <PixelIcon name="alert" size={20} />
               <span>{t.konfirmasiLewatiJudul}</span>
             </div>
@@ -173,18 +173,18 @@ export function TutorialPanel({
             transition={PIXEL_STEP_TRANSITION}
             role="status"
             aria-live="polite"
-            className="pointer-events-auto flex max-w-2xl items-center gap-2 border-2 border-[#121526] bg-[#1D2236]/95 py-1 pr-1 pl-1 text-left shadow-[3px_3px_0_#121526]"
+            className="pointer-events-auto flex max-w-2xl items-center gap-2 border-2 border-[var(--px-ink)] bg-[var(--px-ink-dark)]/95 py-1 pr-1 pl-1 text-left shadow-[3px_3px_0_var(--px-ink)]"
           >
             <TalkingBust
               id="don"
               size={32}
               talking={false}
-              className="border-2 border-[#121526] bg-[#5BB393]"
+              className="border-2 border-[var(--px-ink)] bg-[var(--px-mint)]"
             />
-            <span className="font-pixel-num shrink-0 border border-[#121526] bg-[#E4B03E] px-1.5 py-0.5 text-xs font-bold text-[#121526]">
+            <span className="font-pixel-num shrink-0 border border-[var(--px-ink)] bg-[var(--px-gold)] px-1.5 py-0.5 text-xs font-bold text-[var(--px-ink)]">
               {langkahLabel}
             </span>
-            <span className="min-w-0 text-xs leading-snug font-bold text-[#F2F4F7]">
+            <span className="min-w-0 text-xs leading-snug font-bold text-[var(--px-paper)]">
               {view.tujuan || view.judul}
             </span>
             <PixelButton
@@ -223,37 +223,37 @@ export function TutorialPanel({
                 id="don"
                 size={150}
                 talking={!typingDone}
-                className="drop-shadow-[4px_0_0_#121526]"
+                className="drop-shadow-[4px_0_0_var(--px-ink)]"
               />
             </m.div>
 
             <div
               onClick={advance}
-              className="relative cursor-pointer border-4 border-[#121526] bg-[#1D2236]/95 shadow-[0_0_0_2px_#E4B03E,6px_6px_0_#121526] sm:pl-[150px]"
+              className="relative cursor-pointer border-4 border-[var(--px-ink)] bg-[var(--px-ink-dark)]/95 shadow-[0_0_0_2px_var(--px-gold),6px_6px_0_var(--px-ink)] sm:pl-[150px]"
             >
               {/* Papan nama */}
               <div className="absolute -top-4 left-3 flex items-center gap-1.5 sm:left-[158px]">
-                <span className="border-2 border-[#121526] bg-[#E4B03E] px-2 py-0.5 text-xs font-bold text-[#121526] shadow-[2px_2px_0_#121526]">
+                <span className="border-2 border-[var(--px-ink)] bg-[var(--px-gold)] px-2 py-0.5 text-xs font-bold text-[var(--px-ink)] shadow-[2px_2px_0_var(--px-ink)]">
                   {t.pemanduNama}
                 </span>
-                <span className="font-pixel-num border-2 border-[#121526] bg-[#F2F4F7] px-1.5 py-0.5 text-xs font-bold text-[#121526]">
+                <span className="font-pixel-num border-2 border-[var(--px-ink)] bg-[var(--px-paper)] px-1.5 py-0.5 text-xs font-bold text-[var(--px-ink)]">
                   {langkahLabel}
                 </span>
               </div>
 
               <div className="px-3 pt-5 pb-2 text-left sm:px-4">
-                <h2 className="text-sm leading-snug font-bold text-[#F4C76B] sm:text-base">
+                <h2 className="text-sm leading-snug font-bold text-[var(--px-gold-hi)] sm:text-base">
                   {view.judul}
                 </h2>
                 <p
-                  className="mt-1 min-h-[3.2em] text-sm leading-relaxed text-[#F2F4F7] sm:text-sm"
+                  className="mt-1 min-h-[3.2em] text-sm leading-relaxed text-[var(--px-paper)] sm:text-sm"
                   aria-label={fullText}
                 >
                   {fullText.slice(0, shownChars)}
                   {typingDone ? (
                     <span
                       aria-hidden="true"
-                      className={`ml-1 inline-block text-[#F4C76B] ${reduceMotion ? "" : "px-blink-critical"}`}
+                      className={`ml-1 inline-block text-[var(--px-gold-hi)] ${reduceMotion ? "" : "px-blink-critical"}`}
                     >
                       ▼
                     </span>
@@ -261,13 +261,13 @@ export function TutorialPanel({
                 </p>
 
                 {view.catatan ? (
-                  <p className="mt-1.5 border-2 border-[#121526] bg-[#F2DCD9] px-2 py-1 text-sm leading-relaxed font-bold text-[#962823]">
+                  <p className="mt-1.5 border-2 border-[var(--px-ink)] bg-[var(--px-red-tint)] px-2 py-1 text-sm leading-relaxed font-bold text-[var(--px-red-shad)]">
                     {view.catatan}
                   </p>
                 ) : null}
 
                 <div
-                  className="mt-2 flex flex-wrap items-center justify-between gap-1.5 border-t border-[#325D79] pt-1.5"
+                  className="mt-2 flex flex-wrap items-center justify-between gap-1.5 border-t border-[var(--px-slate)] pt-1.5"
                   onClick={(e) => e.stopPropagation()}
                 >
                   <div className="flex flex-wrap items-center gap-1">
@@ -291,7 +291,7 @@ export function TutorialPanel({
                     </PixelButton>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <span className="hidden text-xs font-bold text-[#C3CCD6] sm:inline">
+                    <span className="hidden text-xs font-bold text-[var(--px-sterile-shad)] sm:inline">
                       {t.klikUntukLanjut}
                     </span>
                     <PixelButton

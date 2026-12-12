@@ -39,11 +39,11 @@ type FlipState = { dir: 1 | -1; from: number; to: number };
 const SPREAD_QUERY = "(min-width: 900px) and (min-height: 500px)";
 const FLIP_TRANSITION = { duration: 0.62, ease: [0.45, 0.05, 0.25, 1] as const };
 const BAB_WARNA: Record<KunciBabPanduan, string> = {
-  isi: "#E4B03E",
-  dasar: "#5BB393",
-  kasir: "#31A2F2",
-  lanjutan: "#C83E37",
-  tutorial: "#B68952",
+  isi: "var(--px-gold)",
+  dasar: "var(--px-mint)",
+  kasir: "var(--px-blue-hi)",
+  lanjutan: "var(--px-red)",
+  tutorial: "var(--px-oak)",
 };
 
 function subscribeSpread(onChange: () => void): () => void {
@@ -73,7 +73,7 @@ function SparkleStrip() {
   return (
     <span
       aria-hidden="true"
-      className="pixel-art inline-block shrink-0 border-2 border-[#121526] bg-[#214056]"
+      className="pixel-art inline-block shrink-0 border-2 border-[var(--px-ink)] bg-[var(--px-slate-shad)]"
       style={{
         width: "128px",
         height: "32px",
@@ -112,16 +112,16 @@ function BookPage({ index, side, onJump, onStartTutorial }: BookPageProps) {
   if (halaman.jenis === "sampul") {
     body = (
       <>
-        <div className="mb-4 border-b-4 border-double border-[#B68952] pb-4 text-center">
+        <div className="mb-4 border-b-4 border-double border-[var(--px-oak)] pb-4 text-center">
           <PixelIcon name="book" size={40} className="mx-auto mb-2 block" />
-          <h2 className="text-3xl font-bold tracking-wide text-[#121526]">
+          <h2 className="text-3xl font-bold tracking-wide text-[var(--px-ink)]">
             {p.judulSampul}
           </h2>
-          <div className="mt-1 text-base font-bold text-[#7A4E32]">
+          <div className="mt-1 text-base font-bold text-[var(--px-wood)]">
             {GAME_TITLE}
           </div>
         </div>
-        <h3 className="mb-2 text-sm font-bold text-[#214056]">
+        <h3 className="mb-2 text-sm font-bold text-[var(--px-slate-shad)]">
           {p.daftarIsi}
         </h3>
         <ol className="space-y-1">
@@ -134,11 +134,11 @@ function BookPage({ index, side, onJump, onStartTutorial }: BookPageProps) {
                     e.stopPropagation();
                     onJump(i);
                   }}
-                  className="flex w-full items-baseline gap-2 px-1 py-0.5 text-left text-xs font-bold text-[#273043] hover:bg-[#F4C76B]/40 focus-visible:bg-[#F4C76B]/40 focus-visible:outline-2 focus-visible:outline-[#E4B03E]"
+                  className="flex w-full items-baseline gap-2 px-1 py-0.5 text-left text-xs font-bold text-[var(--px-ink-muted)] hover:bg-[var(--px-gold-hi)]/40 focus-visible:bg-[var(--px-gold-hi)]/40 focus-visible:outline-2 focus-visible:outline-[var(--px-gold)]"
                 >
                   <PixelIcon name={h.ikon} size={16} />
                   <span className="flex-1">{p.halaman[h.id].judul}</span>
-                  <span className="font-pixel-num text-[#7A4E32]">{i + 1}</span>
+                  <span className="font-pixel-num text-[var(--px-wood)]">{i + 1}</span>
                 </button>
               </li>
             ),
@@ -149,9 +149,9 @@ function BookPage({ index, side, onJump, onStartTutorial }: BookPageProps) {
   } else {
     body = (
       <>
-        <div className="mb-2 flex items-center gap-2 border-b-2 border-[#C3CCD6] pb-1.5">
+        <div className="mb-2 flex items-center gap-2 border-b-2 border-[var(--px-sterile-shad)] pb-1.5">
           <PixelIcon name={halaman.ikon} size={24} />
-          <h2 className="text-lg leading-tight font-bold text-[#121526]">
+          <h2 className="text-lg leading-tight font-bold text-[var(--px-ink)]">
             {teks.judul}
           </h2>
         </div>
@@ -163,7 +163,7 @@ function BookPage({ index, side, onJump, onStartTutorial }: BookPageProps) {
         ) : null}
 
         {teks.pembuka ? (
-          <p className="mb-2 text-sm leading-relaxed text-[#273043]">
+          <p className="mb-2 text-sm leading-relaxed text-[var(--px-ink-muted)]">
             {teks.pembuka}
           </p>
         ) : null}
@@ -171,7 +171,7 @@ function BookPage({ index, side, onJump, onStartTutorial }: BookPageProps) {
         {halaman.ilustrasi === "kilau" ? (
           <div className="mb-2 flex items-center gap-2">
             <SparkleStrip />
-            <span className="border-2 border-[#121526] bg-[#121526] px-1.5 py-0.5 text-xs font-bold text-[#F4C76B] outline-2 outline-[#E4B03E]">
+            <span className="border-2 border-[var(--px-ink)] bg-[var(--px-ink)] px-1.5 py-0.5 text-xs font-bold text-[var(--px-gold-hi)] outline-2 outline-[var(--px-gold)]">
               {dict.hud.interactKeyBadge}
             </span>
           </div>
@@ -186,7 +186,7 @@ function BookPage({ index, side, onJump, onStartTutorial }: BookPageProps) {
               return (
                 <li
                   key={row.label}
-                  className="flex items-start gap-2 border-b border-[#C3CCD6]/80 pb-1.5 last:border-b-0"
+                  className="flex items-start gap-2 border-b border-[var(--px-sterile-shad)]/80 pb-1.5 last:border-b-0"
                 >
                   {lasaPair ? (
                     <span className="flex shrink-0 gap-0.5">
@@ -203,10 +203,10 @@ function BookPage({ index, side, onJump, onStartTutorial }: BookPageProps) {
                     <PixelIcon name={ikon} size={20} />
                   ) : null}
                   <span className="min-w-0 flex-1 text-xs leading-snug">
-                    <span className="font-pixel-num mr-1 inline-block border border-[#121526] bg-[#DDE3EA] px-1 text-xs font-bold text-[#121526]">
+                    <span className="font-pixel-num mr-1 inline-block border border-[var(--px-ink)] bg-[var(--px-sterile)] px-1 text-xs font-bold text-[var(--px-ink)]">
                       {row.label}
                     </span>
-                    <span className="text-[#273043]">{row.isi}</span>
+                    <span className="text-[var(--px-ink-muted)]">{row.isi}</span>
                   </span>
                 </li>
               );
@@ -215,7 +215,7 @@ function BookPage({ index, side, onJump, onStartTutorial }: BookPageProps) {
         ) : null}
 
         {teks.penutup ? (
-          <p className="mt-2 border-l-4 border-[#E4B03E] bg-[#F4C76B]/25 px-2 py-1 text-sm leading-relaxed font-bold text-[#214056]">
+          <p className="mt-2 border-l-4 border-[var(--px-gold)] bg-[var(--px-gold-hi)]/25 px-2 py-1 text-sm leading-relaxed font-bold text-[var(--px-slate-shad)]">
             {teks.penutup}
           </p>
         ) : null}
@@ -244,7 +244,7 @@ function BookPage({ index, side, onJump, onStartTutorial }: BookPageProps) {
   return (
     <div className={`px-book-page px-book-page-${side} relative h-full w-full`}>
       <div className="h-full overflow-y-auto px-4 pt-4 pb-7 sm:px-5">{body}</div>
-      <span className="font-pixel-num pointer-events-none absolute bottom-1.5 left-0 w-full text-center text-xs font-bold text-[#6B7888]">
+      <span className="font-pixel-num pointer-events-none absolute bottom-1.5 left-0 w-full text-center text-xs font-bold text-[var(--px-steel)]">
         {index + 1}
       </span>
       <span
@@ -530,7 +530,7 @@ export function HowToPlayBook({ onClose, onStartTutorial }: HowToPlayBookProps) 
       exit={{ opacity: 0 }}
       transition={PIXEL_STEP_TRANSITION}
       data-ui-modal="true"
-          className="px-safe-pad fixed inset-0 z-(--z-buku) flex items-center justify-center bg-[#121526]/85 p-2 sm:p-4"
+          className="px-safe-pad fixed inset-0 z-(--z-buku) flex items-center justify-center bg-[var(--px-ink)]/85 p-2 sm:p-4"
       onClick={onClose}
     >
       <div
@@ -556,7 +556,7 @@ export function HowToPlayBook({ onClose, onStartTutorial }: HowToPlayBookProps) 
                   type="button"
                   onClick={() => jump(halamanPertamaBab(bab))}
                   aria-current={active ? "page" : undefined}
-                  className={`border-2 border-b-0 border-[#121526] px-2 text-xs font-bold text-[#121526] transition-[padding] focus-visible:outline-2 focus-visible:outline-[#F4C76B] ${
+                  className={`border-2 border-b-0 border-[var(--px-ink)] px-2 text-xs font-bold text-[var(--px-ink)] transition-[padding] focus-visible:outline-2 focus-visible:outline-[var(--px-gold-hi)] ${
                     active ? "pt-2 pb-1.5" : "pt-1 pb-0.5 opacity-85 hover:pt-1.5"
                   }`}
                   style={{ backgroundColor: BAB_WARNA[bab] }}
@@ -611,11 +611,11 @@ export function HowToPlayBook({ onClose, onStartTutorial }: HowToPlayBookProps) 
           <div className="flex flex-col items-center text-center">
             <span
               aria-live="polite"
-              className="font-pixel-num border-2 border-[#121526] bg-[#F2F4F7] px-2 py-0.5 text-xs font-bold text-[#121526]"
+              className="font-pixel-num border-2 border-[var(--px-ink)] bg-[var(--px-paper)] px-2 py-0.5 text-xs font-bold text-[var(--px-ink)]"
             >
               {formatTeks(p.halamanDari, { n: pageLabel, total })}
             </span>
-            <span className="mt-0.5 hidden text-xs font-bold text-[#C3CCD6] md:block">
+            <span className="mt-0.5 hidden text-xs font-bold text-[var(--px-sterile-shad)] md:block">
               {p.petunjukBalik}
             </span>
           </div>

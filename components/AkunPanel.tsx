@@ -17,7 +17,7 @@ import { ambilTeks, formatTeks } from "@/lib/teks";
 import { PixelButton, PixelIcon, PixelSegmentedBar } from "./ui/PixelUI";
 
 type Tab = "masuk" | "daftar";
-const WARNA_KEKUATAN = ["#C83E37", "#E07B39", "#E4B03E", "#5BB393", "#3F8F6F"] as const;
+const WARNA_KEKUATAN = ["var(--px-red)", "#E07B39", "var(--px-gold)", "var(--px-mint)", "#3F8F6F"] as const;
 
 function pesanUsername(a: AlasanUsername, g: ReturnType<typeof ambilTeks>["akun"]["galat"]): string {
   return {
@@ -51,12 +51,12 @@ function Kolom({
   ...props
 }: React.InputHTMLAttributes<HTMLInputElement> & { label: string; ui: string }) {
   return (
-    <label className="block text-xs font-bold text-[#121526]">
+    <label className="block text-xs font-bold text-[var(--px-ink)]">
       <span className="mb-1 block">{label}</span>
       <input
         {...props}
         data-ui={ui}
-        className="px-inset w-full px-2 py-2 text-sm font-normal text-[#121526] outline-none focus-visible:ring-2 focus-visible:ring-[#E4B03E]"
+        className="px-inset w-full px-2 py-2 text-sm font-normal text-[var(--px-ink)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--px-gold)]"
       />
     </label>
   );
@@ -72,9 +72,9 @@ function MeterKekuatan({ nilai }: { nilai: number }) {
         max={5}
         segments={5}
         fillHex={WARNA_KEKUATAN[nilai] ?? WARNA_KEKUATAN[0]}
-        hiHex="#F2F4F7"
+        hiHex="var(--px-paper)"
       />
-      <p className="text-xs font-bold text-[#273043]" aria-live="polite">
+      <p className="text-xs font-bold text-[var(--px-ink-muted)]" aria-live="polite">
         {formatTeks(dict.akun.kekuatanLabel, { nilai: label })}
       </p>
     </div>
@@ -165,12 +165,12 @@ export function AkunPanel() {
   const pesan = (
     <>
       {galat && (
-        <p role="alert" data-ui="galat-akun" className="border-2 border-[#C83E37] bg-[#FBE3E1] px-2 py-1.5 text-sm font-bold text-[#8E2620]">
+        <p role="alert" data-ui="galat-akun" className="border-2 border-[var(--px-red)] bg-[#FBE3E1] px-2 py-1.5 text-sm font-bold text-[#8E2620]">
           {galat}
         </p>
       )}
       {info && (
-        <p role="status" data-ui="info-akun" className="border-2 border-[#469679] bg-[#E2F4EC] px-2 py-1.5 text-sm font-bold text-[#1F5A45]">
+        <p role="status" data-ui="info-akun" className="border-2 border-[var(--px-mint-shad)] bg-[#E2F4EC] px-2 py-1.5 text-sm font-bold text-[#1F5A45]">
           {info}
         </p>
       )}
@@ -196,7 +196,7 @@ export function AkunPanel() {
           <PixelButton type="submit" variant="secondary" sfxCue="confirm" disabled={sibuk} className="w-full text-sm">
             {sibuk ? t.memproses : t.tombolSimpanPassword}
           </PixelButton>
-          <p className="text-xs text-[#273043]">{t.peringatanLupa}</p>
+          <p className="text-xs text-[var(--px-ink-muted)]">{t.peringatanLupa}</p>
         </form>
         <PixelButton variant="warn" sfxCue="click" onClick={() => void keluar()} disabled={sibuk} data-ui="tombol-keluar" className="w-full text-sm">
           {t.tombolKeluar}
@@ -207,8 +207,8 @@ export function AkunPanel() {
 
   return (
     <div data-ui="panel-akun" data-status={statusAkun} className="space-y-3">
-      <p className="text-sm leading-snug text-[#273043]">{t.tamuInfo}</p>
-      <p className="text-sm leading-snug font-bold text-[#214056]">{t.keuntungan}</p>
+      <p className="text-sm leading-snug text-[var(--px-ink-muted)]">{t.tamuInfo}</p>
+      <p className="text-sm leading-snug font-bold text-[var(--px-slate-shad)]">{t.keuntungan}</p>
       <div className="grid grid-cols-2 gap-2" role="tablist">
         {(["masuk", "daftar"] as const).map((x) => (
           <PixelButton
@@ -244,7 +244,7 @@ export function AkunPanel() {
           maxLength={USERNAME_MAKS}
           required
         />
-        {tab === "daftar" && <p className="text-xs text-[#273043]">{t.petunjukUsername}</p>}
+        {tab === "daftar" && <p className="text-xs text-[var(--px-ink-muted)]">{t.petunjukUsername}</p>}
         <Kolom
           label={t.password}
           ui="input-password"
@@ -257,7 +257,7 @@ export function AkunPanel() {
         />
         {tab === "daftar" && (
           <>
-            <p className="text-xs text-[#273043]">{t.petunjukPassword}</p>
+            <p className="text-xs text-[var(--px-ink-muted)]">{t.petunjukPassword}</p>
             {pw && <MeterKekuatan nilai={kekuatanPassword(pw, normalisasiUsername(u))} />}
             <Kolom
               label={t.passwordUlang}

@@ -2,42 +2,54 @@
 
 :root {
   color-scheme: light;
-  /* Palet Resmi Aset Farmasi Simulator (tilesethospital-4.png + Doc Susi) */
-  --px-ink: #121526;
-  --px-ink-dark: #1d2236;
-  --px-ink-muted: #273043;
+  /* Palet "Jendela Pastel" OmepraZone (Fase G): jendela pixel retro dengan title bar biru tegas,
+     isi krem/biru muda, tombol pastel hijau/kuning/pink. Nama token tetap (--px-*) agar semua
+     komponen ikut berganti; seni pixel di kanvas game tidak memakai token ini. */
+  --px-ink: #1c2a6b; /* garis tepi & teks utama (biru tua) */
+  --px-ink-dark: #22337d; /* isi jendela gelap */
+  --px-ink-muted: #33427f; /* teks sekunder */
 
   --px-white: #ffffff;
-  --px-paper: #f2f4f7;
-  --px-sterile: #dde3ea;
-  --px-sterile-shad: #c3ccd6;
-  --px-steel: #6b7888;
+  --px-paper: #fffbea; /* krem */
+  --px-sterile: #dcefff; /* biru muda */
+  --px-sterile-shad: #b7d4f4;
+  --px-steel: #56628f;
 
-  --px-slate: #325d79;
-  --px-slate-hi: #467796;
-  --px-slate-shad: #214056;
+  --px-slate: #3a5fd0; /* title bar biru */
+  --px-slate-hi: #7c9df0;
+  --px-slate-shad: #2a48a8;
 
-  --px-mint: #5bb393;
-  --px-mint-hi: #78c9ac;
-  --px-mint-shad: #469679;
+  --px-mint: #8ad889; /* hijau pastel */
+  --px-mint-hi: #c6f3b8;
+  --px-mint-shad: #2f7d3e;
 
-  --px-oak: #b68952;
-  --px-oak-hi: #cfa26a;
-  --px-wood: #7a4e32;
-  --px-wood-dark: #56341f;
+  --px-oak: #d0a26c;
+  --px-oak-hi: #e6bf8c;
+  --px-wood: #8a5a3a;
+  --px-wood-dark: #5e3a22;
 
-  --px-gold: #e4b03e;
-  --px-gold-hi: #f4c76b;
-  --px-gold-shad: #b38320;
+  --px-gold: #ffd54a; /* kuning */
+  --px-gold-hi: #fff0a0;
+  --px-gold-shad: #8f6510;
 
-  --px-red: #c83e37;
-  --px-red-hi: #df5952;
-  --px-red-shad: #962823;
-  --px-red-tint: #f2dcd9;
+  --px-red: #c9304a; /* bahaya (merah-pink) */
+  --px-red-hi: #ff8a9a;
+  --px-red-shad: #a3203a;
+  --px-red-tint: #ffe3e6;
 
-  --px-blue: #3a5ba0;
-  --px-blue-hi: #31a2f2;
-  --px-blue-shad: #274073;
+  --px-pink: #ff9fd2; /* aksen pastel */
+  --px-pink-hi: #ffd3ec;
+  --px-orange: #ffb27a;
+  --px-orange-tint: #ffe6cf;
+
+  --px-blue: #3a5fd0;
+  --px-blue-hi: #59a8ff;
+  --px-blue-shad: #2a48a8;
+
+  /* Latar layar (di luar kanvas) */
+  --px-latar-atas: #e6f6cc;
+  --px-latar-bawah: #fde3f0;
+  --px-latar-garis: rgb(58 95 208 / 0.13);
 
   /* Skala z-index terpusat: HUD < kontrol sentuh < modal < buku/tutorial < toast < peringatan orientasi */
   --z-hud: 20;
@@ -170,245 +182,279 @@ body {
   padding-left: max(10px, env(safe-area-inset-left));
 }
 
-/* Latar papan ubin halus tanpa gradient/blur */
+/* Latar kertas berpetak pastel (ala layar OS retro) */
 .px-bg-lobby {
-  background-color: var(--px-ink);
-  background-image:
-    repeating-linear-gradient(
-      0deg,
-      var(--px-ink) 0px,
-      var(--px-ink) 46px,
-      var(--px-ink-dark) 46px,
-      var(--px-ink-dark) 48px
-    ),
-    repeating-linear-gradient(
-      90deg,
-      transparent 0px,
-      transparent 46px,
-      var(--px-ink-dark) 46px,
-      var(--px-ink-dark) 48px
-    );
-}
-
-/* ============================================================================
-   PANEL & FRAME 9-SLICE ASLI (border-image 1:1 skala 2x, 0 blur drop-shadow)
-   ============================================================================ */
-.px-panel-clinical,
-.px-panel-slate,
-.px-panel-rx,
-.px-panel-alert {
-  border-style: solid;
-  border-width: 16px;
-  image-rendering: pixelated;
-  box-sizing: border-box;
-}
-
-.px-panel-clinical {
-  border-image: url("/assets/ui/panel-clinical.png") 16 fill stretch;
-  color: var(--px-ink);
-  filter: drop-shadow(4px 4px 0 #121526);
-}
-
-.px-panel-slate {
-  border-image: url("/assets/ui/panel-slate.png") 16 fill stretch;
-  color: var(--px-paper);
-  filter: drop-shadow(4px 4px 0 #121526);
-}
-
-.px-panel-rx {
-  border-image: url("/assets/ui/panel-rx-clipboard.png") 16 fill stretch;
-  color: var(--px-ink);
-  filter: drop-shadow(4px 4px 0 #121526);
-}
-
-.px-panel-alert {
-  border-image: url("/assets/ui/panel-alert.png") 16 fill stretch;
-  color: var(--px-ink);
-}
-
-.px-inset,
-.px-inset-dark {
-  border-style: solid;
-  border-width: 10px;
-  image-rendering: pixelated;
-  box-sizing: border-box;
-}
-
-.px-inset {
-  border-image: url("/assets/ui/panel-inset.png") 12 fill stretch;
-  color: var(--px-ink);
-}
-
-.px-inset-dark {
-  border-image: url("/assets/ui/panel-inset-dark.png") 12 fill stretch;
-  color: var(--px-paper);
-}
-
-.px-bar-frame {
-  border-style: solid;
-  border-width: 6px;
-  border-image: url("/assets/ui/bar-frame.png") 6 fill stretch;
-  image-rendering: pixelated;
-  box-sizing: border-box;
-}
-
-.px-strip-thin,
-.px-ticket-thin {
-  border-style: solid;
-  border-width: 8px;
-  image-rendering: pixelated;
-  box-sizing: border-box;
-  filter: drop-shadow(3px 3px 0 #121526);
-}
-
-.px-strip-thin {
-  border-image: url("/assets/ui/panel-strip-thin.png") 8 fill stretch;
-  color: var(--px-ink);
-}
-
-.px-ticket-thin {
-  border-image: url("/assets/ui/panel-ticket-thin.png") 8 fill stretch;
-  color: var(--px-paper);
-}
-
-/* Input teks pixel-art untuk nama pemain di layar Rekap */
-input[type="text"].px-text-input {
-  user-select: text;
-  -webkit-user-select: text;
-  min-height: 48px;
-  border-style: solid;
-  border-width: 10px;
-  border-image: url("/assets/ui/panel-inset.png") 12 fill stretch;
   background-color: var(--px-paper);
+  background-image:
+    repeating-linear-gradient(0deg, transparent 0 31px, var(--px-latar-garis) 31px 32px),
+    repeating-linear-gradient(90deg, transparent 0 31px, var(--px-latar-garis) 31px 32px),
+    linear-gradient(180deg, var(--px-latar-atas), var(--px-latar-bawah));
   color: var(--px-ink);
-  font-family: var(--font-pixel-ui), monospace;
-  font-weight: 700;
-  outline: none;
-  box-sizing: border-box;
-}
-
-input[type="text"].px-text-input:focus {
-  border-image-source: url("/assets/ui/btn-selected.png");
 }
 
 /* ============================================================================
-   TOMBOL 9-SLICE 5-STATE (normal, hover/focus, pressed, disabled, selected)
-   Target sentuh >= 48px, transisi stepped 80ms
+   JENDELA PIXEL (CSS murni, tanpa gambar): garis tepi biru tua 3 px, title bar
+   berwarna dengan dua kotak kontrol, bayangan keras tanpa blur. Berada di
+   @layer components supaya utilitas Tailwind (padding, posisi, warna) tetap menang.
    ============================================================================ */
-.px-btn {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 48px;
-  min-width: 48px;
-  border-style: solid;
-  border-width: 12px;
-  background: transparent;
-  image-rendering: pixelated;
-  font-family: var(--font-pixel-ui), monospace;
-  font-weight: 700;
-  line-height: 1.2;
-  cursor: pointer;
-  outline: none;
-  box-sizing: border-box;
-  transition: transform 80ms steps(2, end);
-}
+@layer components {
+  .px-panel-clinical,
+  .px-panel-slate,
+  .px-panel-rx,
+  .px-panel-alert {
+    --win-bar: var(--px-slate);
+    --win-body: var(--px-paper);
+    --win-x: var(--px-pink);
+    --win-min: var(--px-gold);
+    --win-bayang: rgb(28 42 107 / 0.28);
+    border-style: solid;
+    border-color: transparent;
+    border-width: 22px 6px 6px 6px;
+    background:
+      linear-gradient(var(--win-x), var(--win-x)) right 6px top 5px / 10px 10px no-repeat border-box,
+      linear-gradient(var(--px-ink), var(--px-ink)) right 4px top 3px / 14px 14px no-repeat border-box,
+      linear-gradient(var(--win-min), var(--win-min)) right 24px top 5px / 10px 10px no-repeat border-box,
+      linear-gradient(var(--px-ink), var(--px-ink)) right 22px top 3px / 14px 14px no-repeat border-box,
+      linear-gradient(rgb(255 255 255 / 0.35), rgb(255 255 255 / 0.35)) left 0 top 2px / 100% 3px no-repeat border-box,
+      linear-gradient(var(--px-ink), var(--px-ink)) left 0 top 19px / 100% 3px no-repeat border-box,
+      linear-gradient(var(--win-bar), var(--win-bar)) left 0 top 0 / 100% 19px no-repeat border-box,
+      var(--win-body);
+    box-shadow:
+      0 0 0 3px var(--px-ink),
+      6px 6px 0 3px var(--win-bayang);
+    image-rendering: pixelated;
+    box-sizing: border-box;
+    color: var(--px-ink);
+  }
 
-.px-btn-inner {
-  display: inline-flex;
-  width: 100%;
-  align-items: center;
-  gap: 8px;
-  transform: translateY(-1px);
-  transition: transform 80ms steps(1, end);
-}
+  /* Jendela utama: isi krem, title bar biru */
+  .px-panel-clinical {
+    --win-body: var(--px-paper);
+  }
 
-.px-btn:active:not(:disabled) .px-btn-inner {
-  transform: translateY(2px);
-}
+  /* Jendela gelap (HUD, plakat judul): isi biru tua, title bar pink */
+  .px-panel-slate {
+    --win-bar: var(--px-pink);
+    --win-body: var(--px-ink-dark);
+    --win-x: var(--px-paper);
+    --win-min: var(--px-mint);
+    color: var(--px-paper);
+  }
 
-/* 1. Primary (Hospital Mint #5BB393) */
-.px-btn-primary {
-  border-image: url("/assets/ui/btn-primary-normal.png") 12 fill stretch;
-  color: var(--px-ink);
-}
-.px-btn-primary:hover:not(:disabled),
-.px-btn-primary:focus-visible:not(:disabled) {
-  border-image-source: url("/assets/ui/btn-primary-hover.png");
-}
-.px-btn-primary:active:not(:disabled) {
-  border-image-source: url("/assets/ui/btn-primary-pressed.png");
-}
+  /* Papan resep: isi biru muda, title bar hijau */
+  .px-panel-rx {
+    --win-bar: var(--px-mint);
+    --win-body: var(--px-sterile);
+  }
 
-/* 2. Secondary Light (#F2F4F7) */
-.px-btn-secondary {
-  border-image: url("/assets/ui/btn-secondary-normal.png") 12 fill stretch;
-  color: var(--px-ink);
-}
-.px-btn-secondary:hover:not(:disabled),
-.px-btn-secondary:focus-visible:not(:disabled) {
-  border-image-source: url("/assets/ui/btn-secondary-hover.png");
-}
-.px-btn-secondary:active:not(:disabled) {
-  border-image-source: url("/assets/ui/btn-secondary-pressed.png");
-}
+  /* Peringatan: title bar merah, isi jingga muda */
+  .px-panel-alert {
+    --win-bar: var(--px-red);
+    --win-body: var(--px-orange-tint);
+    --win-x: var(--px-gold);
+    --win-min: var(--px-orange);
+  }
 
-/* 3. Secondary Dark Slate (#325D79) */
-.px-btn-slate {
-  border-image: url("/assets/ui/btn-slate-normal.png") 12 fill stretch;
-  color: var(--px-paper);
-}
-.px-btn-slate:hover:not(:disabled),
-.px-btn-slate:focus-visible:not(:disabled) {
-  border-image-source: url("/assets/ui/btn-slate-hover.png");
-}
-.px-btn-slate:active:not(:disabled) {
-  border-image-source: url("/assets/ui/btn-slate-pressed.png");
-}
+  /* Kotak isian cekung */
+  .px-inset,
+  .px-inset-dark {
+    border: 3px solid var(--px-ink);
+    box-sizing: border-box;
+    image-rendering: pixelated;
+  }
 
-/* 4. Warning / Hold (#E4B03E) */
-.px-btn-warn {
-  border-image: url("/assets/ui/btn-warn-normal.png") 12 fill stretch;
-  color: var(--px-ink);
-}
-.px-btn-warn:hover:not(:disabled),
-.px-btn-warn:focus-visible:not(:disabled) {
-  border-image-source: url("/assets/ui/btn-warn-hover.png");
-}
-.px-btn-warn:active:not(:disabled) {
-  border-image-source: url("/assets/ui/btn-warn-pressed.png");
-}
+  .px-inset {
+    background-color: var(--px-sterile);
+    box-shadow: inset 3px 3px 0 var(--px-sterile-shad);
+    color: var(--px-ink);
+  }
 
-/* 5. Danger (#C83E37) */
-.px-btn-danger {
-  border-image: url("/assets/ui/btn-danger-normal.png") 12 fill stretch;
-  color: var(--px-paper);
-}
-.px-btn-danger:hover:not(:disabled),
-.px-btn-danger:focus-visible:not(:disabled) {
-  border-image-source: url("/assets/ui/btn-danger-hover.png");
-}
-.px-btn-danger:active:not(:disabled) {
-  border-image-source: url("/assets/ui/btn-danger-pressed.png");
-}
+  .px-inset-dark {
+    background-color: var(--px-ink);
+    box-shadow: inset 3px 3px 0 rgb(0 0 0 / 0.25);
+    color: var(--px-paper);
+  }
 
-/* State Selected (mengunci bingkai emas #E4B03E 2-art-px) */
-.px-btn[data-selected="true"]:not(:disabled) {
-  border-image-source: url("/assets/ui/btn-selected.png");
-  color: var(--px-ink);
-}
+  .px-bar-frame {
+    border: 3px solid var(--px-ink);
+    background-color: var(--px-paper);
+    box-sizing: border-box;
+  }
 
-.px-btn-slate[data-selected="true"]:not(:disabled) {
-  border-image-source: url("/assets/ui/btn-selected-dark.png");
-  color: var(--px-paper);
-}
+  .px-strip-thin,
+  .px-ticket-thin {
+    border: 3px solid var(--px-ink);
+    box-sizing: border-box;
+    box-shadow: 3px 3px 0 var(--px-ink);
+  }
 
-/* State Disabled */
-.px-btn:disabled {
-  border-image-source: url("/assets/ui/btn-disabled.png");
-  color: var(--px-steel);
-  cursor: not-allowed;
+  .px-strip-thin {
+    background-color: var(--px-paper);
+    box-shadow:
+      inset 0 3px 0 var(--px-white),
+      3px 3px 0 var(--px-ink);
+    color: var(--px-ink);
+  }
+
+  .px-ticket-thin {
+    background-color: var(--px-slate);
+    box-shadow:
+      inset 0 3px 0 var(--px-slate-hi),
+      3px 3px 0 var(--px-ink);
+    color: var(--px-paper);
+  }
+
+  /* Isian teks pixel (nama pemain, akun) */
+  input[type="text"].px-text-input,
+  input[type="password"].px-text-input {
+    user-select: text;
+    -webkit-user-select: text;
+    min-height: 48px;
+    border: 3px solid var(--px-ink);
+    background-color: var(--px-white);
+    box-shadow: inset 3px 3px 0 var(--px-sterile-shad);
+    color: var(--px-ink);
+    font-family: var(--font-pixel-ui), monospace;
+    font-weight: 700;
+    outline: none;
+    box-sizing: border-box;
+  }
+
+  input[type="text"].px-text-input:focus,
+  input[type="password"].px-text-input:focus {
+    outline: 3px solid var(--px-gold);
+    outline-offset: 2px;
+  }
+
+  /* ==========================================================================
+     TOMBOL PIXEL 5 KEADAAN (normal, hover/focus, tekan, nonaktif, terpilih)
+     Target sentuh >= 48 px; transisi bertahap 80 ms
+     ========================================================================== */
+  .px-btn {
+    --btn: var(--px-paper);
+    --btn-hi: var(--px-white);
+    --btn-shad: #e4d9a6;
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    min-width: 48px;
+    padding: 8px 14px;
+    border: 3px solid var(--px-ink);
+    background-color: var(--btn);
+    box-shadow:
+      inset -3px -3px 0 var(--btn-shad),
+      inset 3px 3px 0 var(--btn-hi),
+      3px 3px 0 var(--px-ink);
+    font-family: var(--font-pixel-ui), monospace;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--px-ink);
+    cursor: pointer;
+    outline: none;
+    box-sizing: border-box;
+    transition:
+      transform 80ms steps(2, end),
+      box-shadow 80ms steps(2, end);
+  }
+
+  .px-btn-inner {
+    display: inline-flex;
+    width: 100%;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .px-btn:hover:not(:disabled) {
+    --btn: var(--btn-hover, var(--btn-hi));
+  }
+
+  .px-btn:focus-visible {
+    outline: 3px solid var(--px-gold);
+    outline-offset: 3px;
+  }
+
+  .px-btn:active:not(:disabled) {
+    transform: translate(2px, 2px);
+    box-shadow:
+      inset 3px 3px 0 var(--btn-shad),
+      1px 1px 0 var(--px-ink);
+  }
+
+  .px-btn-primary {
+    --btn: var(--px-mint);
+    --btn-hi: var(--px-mint-hi);
+    --btn-shad: #58b65c;
+    --btn-hover: #a3e5a0;
+    color: var(--px-ink);
+  }
+
+  .px-btn-secondary {
+    --btn: var(--px-paper);
+    --btn-hi: var(--px-white);
+    --btn-shad: #e4d9a6;
+    --btn-hover: var(--px-white);
+    color: var(--px-ink);
+  }
+
+  .px-btn-slate {
+    --btn: var(--px-slate);
+    --btn-hi: var(--px-slate-hi);
+    --btn-shad: var(--px-slate-shad);
+    --btn-hover: #4a6fe0;
+    color: var(--px-paper);
+  }
+
+  .px-btn-warn {
+    --btn: var(--px-gold);
+    --btn-hi: var(--px-gold-hi);
+    --btn-shad: #e0ad2a;
+    --btn-hover: #ffe170;
+    color: var(--px-ink);
+  }
+
+  .px-btn-danger {
+    --btn: var(--px-red);
+    --btn-hi: #e5607a;
+    --btn-shad: var(--px-red-shad);
+    --btn-hover: #d63c57;
+    color: var(--px-paper);
+  }
+
+  /* Terpilih: isi kuning muda + cincin kuning tebal */
+  .px-btn[data-selected="true"]:not(:disabled) {
+    --btn: var(--px-gold-hi);
+    --btn-hi: var(--px-white);
+    --btn-shad: #ecd66a;
+    --btn-hover: var(--px-gold-hi);
+    color: var(--px-ink);
+    box-shadow:
+      inset -3px -3px 0 var(--btn-shad),
+      inset 3px 3px 0 var(--btn-hi),
+      0 0 0 3px var(--px-gold),
+      3px 3px 0 3px var(--px-ink);
+  }
+
+  .px-btn-slate[data-selected="true"]:not(:disabled) {
+    --btn: var(--px-slate-shad);
+    --btn-hi: var(--px-slate);
+    --btn-shad: #1e3a8f;
+    --btn-hover: var(--px-slate-shad);
+    color: var(--px-paper);
+  }
+
+  .px-btn:disabled {
+    --btn: #e6e8f2;
+    --btn-hi: #f4f5fa;
+    --btn-shad: #cdd1e2;
+    border-color: var(--px-steel);
+    color: var(--px-steel);
+    cursor: not-allowed;
+    box-shadow:
+      inset -3px -3px 0 var(--btn-shad),
+      inset 3px 3px 0 var(--btn-hi);
+  }
 }
 
 /* Kedip stepped khusus peringatan kritis tanpa efek glow neon */
@@ -660,11 +706,3 @@ input[type="text"].px-text-input:focus {
     min-width: 44px;
   }
 }
-
-/* Warna dasar tombol (tertutup gambar border-image "fill"); dipakai pemeriksa kontras sebagai latar teks */
-.px-btn-primary { background-color: var(--px-mint); }
-.px-btn-secondary { background-color: var(--px-paper); }
-.px-btn-slate { background-color: var(--px-slate); }
-.px-btn-warn { background-color: var(--px-gold); }
-.px-btn-danger { background-color: var(--px-red); }
-.px-btn { background-clip: padding-box; }
