@@ -1,3 +1,5 @@
+import { cobaKunciLandscape } from "./perangkat";
+
 /**
  * Layar penuh browser (Fullscreen API) untuk sesi bermain.
  * Harus dipanggil dari gestur pemain (klik/tombol); gagal diam-diam bila browser menolak (mis. iOS Safari).
@@ -10,7 +12,10 @@ export function enterGameFullscreen(): void {
   if (typeof document === "undefined" || isGameFullscreen()) return;
   const el = document.documentElement;
   if (typeof el.requestFullscreen !== "function") return;
-  void el.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
+  void el
+    .requestFullscreen({ navigationUI: "hide" })
+    .then(() => cobaKunciLandscape())
+    .catch(() => {});
 }
 
 export function exitGameFullscreen(): void {

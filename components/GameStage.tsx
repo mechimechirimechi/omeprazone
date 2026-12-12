@@ -7,7 +7,10 @@ import { PharmacyGameEngine } from "@/lib/game/engine";
 import type { GameplayModalAction } from "@/lib/game/gameplay-types";
 import { fetchShiftSessionToken } from "@/lib/game/leaderboard-client";
 import { useGameStore } from "@/lib/store/game-store";
+import { siapkanFontKanvas } from "@/lib/game/font-kanvas";
+import { lepasWakeLock, mintaWakeLock } from "@/lib/game/perangkat";
 import { GameHud } from "./GameHud";
+import { TouchControls } from "./TouchControls";
 
 export type ModalKeyCodeHandler = (
   code: string,
@@ -81,7 +84,11 @@ export function GameStage({ assetRegistry }: GameStageProps) {
     });
 
     engineRef.current = engine;
-    engine.start();
+    let dibatalkan = false;
+    // Teks kanvas memakai font UI; tunggu font termuat sebelum frame pertama digambar
+    void siapkanFontKanvas().then(() => {
+      if (!dibatalkan) engine.start();
+    });
 
     if (!tutorialMode) {
       void fetchShiftSessionToken(
@@ -94,11 +101,25 @@ export function GameStage({ assetRegistry }: GameStageProps) {
     const handleResize = () => {
       engine.syncCanvasResolution();
     };
+    // Wake Lock saat bermain; diminta ulang ketika tab kembali terlihat
+    void mintaWakeLock();
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") void mintaWakeLock();
+      else engine.releaseAnalogMove();
+    };
 
     window.addEventListener("resize", handleResize);
+    window.addEventListener("orientationchange", handleResize);
+    window.visualViewport?.addEventListener("resize", handleResize);
+    document.addEventListener("visibilitychange", handleVisibility);
 
     return () => {
       window.removeEventListener("resize", handleResize);
+      window.removeEventListener("orientationchange", handleResize);
+      window.visualViewport?.removeEventListener("resize", handleResize);
+      document.removeEventListener("visibilitychange", handleVisibility);
+      dibatalkan = true;
+      void lepasWakeLock();
       engine.stop();
       engineRef.current = null;
     };
@@ -168,8 +189,32 @@ export function GameStage({ assetRegistry }: GameStageProps) {
     engineRef.current?.handlePointerLeave();
   }, []);
 
+  const hudPaused = useGameStore((s) => s.hud.paused);
+  const hudHasRecap = useGameStore((s) => s.hud.recap !== null);
+  const hudModalOpen = useGameStore((s) => s.hud.activeModal.kind !== "none");
+  const menuModalOpen = useGameStore((s) => s.activeModal !== "none");
+  const dialogTutorial = useGameStore((s) => s.hud.tutorial?.butuhKlikLanjut ?? false);
+  const kontrolTersembunyi =
+    hudPaused || hudHasRecap || hudModalOpen || menuModalOpen || dialogTutorial;
+
+  const handleAnalog = useCallback((x: number, y: number) => {
+    engineRef.current?.setAnalogMove(x, y);
+  }, []);
+  const handleRelease = useCallback(() => {
+    engineRef.current?.releaseAnalogMove();
+  }, []);
+  const handleAction = useCallback(() => {
+    engineRef.current?.triggerAction();
+  }, []);
+  const handleTap = useCallback((x: number, y: number) => {
+    engineRef.current?.handlePointerInput(x, y);
+  }, []);
+  const handleHowToPlay = useCallback(() => {
+    useGameStore.getState().setActiveModal("how_to_play");
+  }, []);
+
   return (
-    <div className="relative h-full w-full overflow-hidden bg-[#D5C9B1]">
+    <div className="area-main relative h-full w-full overflow-hidden bg-[#D5C9B1]">
       <GameHud
         onTogglePause={handleTogglePause}
         onRestartShift={tutorialMode ? startTutorial : startShiftSession}
@@ -190,8 +235,19 @@ export function GameStage({ assetRegistry }: GameStageProps) {
           onPointerMove={handlePointerMove}
           onPointerLeave={handlePointerLeave}
           className="pixel-art block h-full w-full touch-none"
+          onContextMenu={(e) => e.preventDefault()}
         />
       </main>
+
+      <TouchControls
+        hidden={kontrolTersembunyi}
+        onAnalog={handleAnalog}
+        onRelease={handleRelease}
+        onAction={handleAction}
+        onTap={handleTap}
+        onPause={handleTogglePause}
+        onHowToPlay={handleHowToPlay}
+      />
     </div>
   );
 }
