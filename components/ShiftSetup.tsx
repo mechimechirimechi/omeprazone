@@ -1,6 +1,6 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import {
   CHARACTER_IDS,
   DIFFICULTY_IDS,
@@ -45,7 +45,7 @@ export function ShiftSetup() {
 
   return (
     <div className="px-safe-pad relative z-10 flex h-full w-full items-center justify-center overflow-y-auto p-3 sm:p-5">
-      <motion.div
+      <m.div
         initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
         transition={PIXEL_STEP_TRANSITION}
@@ -65,12 +65,12 @@ export function ShiftSetup() {
                 <PixelIcon name="arrow-left" size={16} />
                 <span>{dict.common.back}</span>
               </PixelButton>
-              <span className="font-pixel-num text-[11px] font-bold text-[#E4B03E]">
+              <span className="font-pixel-num text-xs font-bold text-[#E4B03E]">
                 08:00–17:00
               </span>
             </div>
 
-            <div className="mb-2 text-[11px] font-bold tracking-wider text-[#78C9AC] uppercase">
+            <div className="mb-2 text-xs font-bold tracking-wider text-[#78C9AC]">
               {dict.setup.stepCharacter}
             </div>
 
@@ -98,7 +98,7 @@ export function ShiftSetup() {
                       {info.title}
                     </div>
                   </div>
-                  <p className="mt-1.5 text-xs leading-relaxed text-[#DDE3EA]">
+                  <p className="mt-1.5 text-sm leading-relaxed text-[#DDE3EA]">
                     {info.bio}
                   </p>
                 </div>
@@ -158,7 +158,7 @@ export function ShiftSetup() {
                 <PixelIcon name="rx" size={20} />
                 <span>{dict.setup.chooseRoleTitle}</span>
               </h2>
-              <span className="border-2 border-[#121526] bg-[#325D79] px-2 py-0.5 text-[11px] font-bold text-[#F2F4F7]">
+              <span className="border-2 border-[#121526] bg-[#325D79] px-2 py-0.5 text-xs font-bold text-[#F2F4F7]">
                 {selectedRole === "kasir"
                   ? dict.setup.phaseNoticeKasir
                   : dict.setup.phaseNoticeSimple}
@@ -194,11 +194,11 @@ export function ShiftSetup() {
                   <span className="text-sm font-bold text-[#121526]">
                     {activeRoleInfo.name}
                   </span>
-                  <span className="border border-[#121526] bg-[#5BB393] px-2 py-0.5 text-[11px] font-bold text-[#121526]">
+                  <span className="border border-[#121526] bg-[#5BB393] px-2 py-0.5 text-xs font-bold text-[#121526]">
                     {activeRoleInfo.badge}
                   </span>
                 </div>
-                <p className="text-xs leading-relaxed text-[#273043]">
+                <p className="text-sm leading-relaxed text-[#273043]">
                   {activeRoleInfo.desc}
                 </p>
               </div>
@@ -208,7 +208,7 @@ export function ShiftSetup() {
           {/* 2. Baris Asimetris 7:5 — Tingkat Kesulitan & Durasi Shift */}
           <div className="grid gap-3 border-t-2 border-[#C3CCD6] pt-3 sm:grid-cols-12">
             <div className="sm:col-span-7">
-              <h3 className="mb-1.5 flex items-center gap-1.5 text-xs font-bold tracking-wider text-[#214056] uppercase">
+              <h3 className="mb-1.5 flex items-center gap-1.5 text-xs font-bold tracking-wider text-[#214056]">
                 <PixelIcon name="kacau" size={16} />
                 <span>{dict.setup.difficultyLabel}</span>
               </h3>
@@ -227,7 +227,7 @@ export function ShiftSetup() {
                     >
                       <span className="flex flex-col items-start leading-tight">
                         <span>{info.name}</span>
-                        <span className="font-pixel-num text-[10px] text-[#7A4E32]">
+                        <span className="font-pixel-num text-xs text-[#7A4E32]">
                           ×{mult}
                         </span>
                       </span>
@@ -235,13 +235,13 @@ export function ShiftSetup() {
                   );
                 })}
               </div>
-              <p className="mt-1.5 text-[11px] text-[#273043]">
+              <p className="mt-1.5 text-sm text-[#273043]">
                 {dict.difficulties[selectedDifficulty].desc}
               </p>
             </div>
 
             <div className="sm:col-span-5">
-              <h3 className="mb-1.5 flex items-center gap-1.5 text-xs font-bold tracking-wider text-[#214056] uppercase">
+              <h3 className="mb-1.5 flex items-center gap-1.5 text-xs font-bold tracking-wider text-[#214056]">
                 <PixelIcon name="clock" size={16} />
                 <span>{dict.setup.durationLabel}</span>
               </h3>
@@ -263,7 +263,7 @@ export function ShiftSetup() {
                     >
                       <span className="flex flex-col items-start leading-tight">
                         <span>{info.name}</span>
-                        <span className="font-pixel-num text-[10px] text-[#325D79]">
+                        <span className="font-pixel-num text-xs text-[#325D79]">
                           ~{estMin}m
                         </span>
                       </span>
@@ -271,13 +271,13 @@ export function ShiftSetup() {
                   );
                 })}
               </div>
-              <p className="mt-1.5 text-[11px] text-[#273043]">
+              <p className="mt-1.5 text-sm text-[#273043]">
                 {dict.shiftLengths[selectedShiftLength].desc}
               </p>
             </div>
           </div>
         </section>
-      </motion.div>
+      </m.div>
     </div>
   );
 }

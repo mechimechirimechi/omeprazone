@@ -3,18 +3,21 @@ import { Pixelify_Sans, Silkscreen } from "next/font/google";
 import { GAME_TITLE } from "@/lib/config";
 import "./globals.css";
 
+// Font teks isi/HUD: Pixelify Sans (OFL) — satu berkas variabel, subset latin, dipreload.
 const pixelifySans = Pixelify_Sans({
   subsets: ["latin"],
-  weight: ["500", "700"],
   variable: "--font-pixel-ui",
   display: "swap",
+  preload: true,
 });
 
+// Font judul pendek saja: Silkscreen (OFL) — tidak dipreload.
 const silkscreen = Silkscreen({
   subsets: ["latin"],
-  weight: ["400", "700"],
-  variable: "--font-pixel-num",
+  weight: ["400"],
+  variable: "--font-pixel-judul",
   display: "swap",
+  preload: false,
 });
 
 export const metadata: Metadata = {

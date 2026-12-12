@@ -38,6 +38,19 @@
   --px-blue: #3a5ba0;
   --px-blue-hi: #31a2f2;
   --px-blue-shad: #274073;
+
+  /* Skala z-index terpusat: HUD < kontrol sentuh < modal < buku/tutorial < toast < peringatan orientasi */
+  --z-hud: 20;
+  --z-kontrol: 22;
+  --z-tutorial: 25;
+  --z-modal: 30;
+  --z-buku: 40;
+  --z-toast: 45;
+  --z-orientasi: 50;
+
+  /* Tinggi area HUD (dipakai kontrol sentuh agar tidak menutupi HUD) */
+  --hud-atas: 64px;
+  --hud-bawah: 44px;
 }
 
 html,
@@ -51,16 +64,97 @@ body {
   font-family: var(--font-pixel-ui), monospace;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
+  overscroll-behavior: none;
+}
+
+/* Area permainan: cegah zoom ketuk-ganda, pan, dan pull-to-refresh */
+.area-main {
+  touch-action: none;
+  overscroll-behavior: none;
+  height: 100dvh;
+}
+
+input,
+textarea {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* Joystick & tombol sentuh pixel */
+.px-joystick-alas {
+  opacity: var(--kontrol-alpha, 0.7);
+  border: 3px solid var(--px-ink);
+  background: rgb(18 21 38 / 0.35);
+  border-radius: 9999px;
+  box-shadow: inset 0 0 0 3px rgb(242 244 247 / 0.45);
+  will-change: transform;
+}
+.px-joystick-kenop {
+  border: 3px solid var(--px-ink);
+  background: var(--px-mint);
+  border-radius: 9999px;
+  box-shadow: inset -3px -3px 0 var(--px-mint-shad), inset 3px 3px 0 var(--px-mint-hi);
+  will-change: transform;
+}
+.px-tombol-sentuh,
+.px-tombol-aksi {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 3px solid var(--px-ink);
+  color: var(--px-paper);
+  background: color-mix(in srgb, var(--px-slate-shad) calc(var(--kontrol-alpha, 0.7) * 100%), transparent);
+  box-shadow: inset -3px -3px 0 var(--px-slate-shad), inset 3px 3px 0 var(--px-slate-hi);
+  border-radius: 10px;
+}
+.px-tombol-aksi {
+  border-radius: 9999px;
+  color: var(--px-ink);
+  background: color-mix(in srgb, var(--px-gold) calc(max(var(--kontrol-alpha, 0.7), 0.85) * 100%), transparent);
+  box-shadow: inset -4px -4px 0 var(--px-gold-shad), inset 4px 4px 0 var(--px-gold-hi);
+}
+.px-tombol-sentuh:active,
+.px-tombol-aksi:active {
+  transform: translateY(2px);
+}
+.px-kilau {
+  animation: px-kilau 0.9s steps(2) infinite;
+}
+@keyframes px-kilau {
+  50% {
+    box-shadow: 0 0 0 3px var(--px-gold-hi), inset -3px -3px 0 var(--px-slate-shad);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .px-kilau {
+    animation: none;
+    box-shadow: 0 0 0 3px var(--px-gold-hi);
+  }
 }
 
 .font-pixel-ui {
   font-family: var(--font-pixel-ui), monospace;
 }
 
+/* Angka memakai font isi yang sama (lebih terbaca) dengan digit sejajar */
 .font-pixel-num {
-  font-family: var(--font-pixel-num), monospace;
+  font-family: var(--font-pixel-ui), monospace;
   font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+/* Silkscreen hanya untuk judul pendek */
+.font-judul {
+  font-family: var(--font-pixel-judul), var(--font-pixel-ui), monospace;
+  letter-spacing: 0.04em;
+}
+
+body {
+  line-height: 1.4;
+  letter-spacing: 0.01em;
 }
 
 .pixel-art {
@@ -551,3 +645,26 @@ input[type="text"].px-text-input:focus {
     inset 2px 2px 0 var(--px-mint-hi),
     inset -2px -2px 0 var(--px-mint-shad);
 }
+
+/* Target sentuh minimal 44 px di perangkat sentuh */
+@media (pointer: coarse) {
+  .px-btn,
+  button,
+  [role="button"],
+  input,
+  select {
+    min-height: 44px;
+  }
+  .px-btn,
+  button {
+    min-width: 44px;
+  }
+}
+
+/* Warna dasar tombol (tertutup gambar border-image "fill"); dipakai pemeriksa kontras sebagai latar teks */
+.px-btn-primary { background-color: var(--px-mint); }
+.px-btn-secondary { background-color: var(--px-paper); }
+.px-btn-slate { background-color: var(--px-slate); }
+.px-btn-warn { background-color: var(--px-gold); }
+.px-btn-danger { background-color: var(--px-red); }
+.px-btn { background-clip: padding-box; }

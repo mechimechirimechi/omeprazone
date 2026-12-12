@@ -1,13 +1,13 @@
 "use client";
 
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m } from "framer-motion";
 import {
   SHIFT_CLOCK_BALANCE,
   STAT_BALANCE,
   TUTORIAL_BALANCE,
 } from "@/lib/game/balance";
 import type { GameplayModalAction } from "@/lib/game/gameplay-types";
-import { useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import {
   isGameFullscreen,
   subscribeFullscreen,
@@ -46,6 +46,34 @@ function formatClock(totalMinutes: number): string {
   return `${String(hours).padStart(2, "0")}:${String(mins).padStart(2, "0")}`;
 }
 
+/**
+ * Mengukur tinggi HUD atas & bawah lalu menulisnya ke variabel CSS `--hud-atas` / `--hud-bawah`
+ * sehingga kontrol sentuh tidak pernah menutupi HUD (tanpa setState React).
+ */
+function HudUkur({
+  atasRef,
+  bawahRef,
+}: {
+  atasRef: React.RefObject<HTMLDivElement | null>;
+  bawahRef: React.RefObject<HTMLDivElement | null>;
+}) {
+  useEffect(() => {
+    const root = document.documentElement;
+    const tulis = () => {
+      const a = atasRef.current?.getBoundingClientRect().height ?? 64;
+      const b = bawahRef.current?.getBoundingClientRect().height ?? 0;
+      root.style.setProperty("--hud-atas", `${Math.ceil(a) + 6}px`);
+      root.style.setProperty("--hud-bawah", `${Math.max(44, Math.ceil(b) + 6)}px`);
+    };
+    tulis();
+    const ro = new ResizeObserver(tulis);
+    if (atasRef.current) ro.observe(atasRef.current);
+    if (bawahRef.current) ro.observe(bawahRef.current);
+    return () => ro.disconnect();
+  });
+  return null;
+}
+
 export function GameHud({
   onTogglePause,
   onRestartShift,
@@ -57,6 +85,8 @@ export function GameHud({
   onTutorialUlangi,
   onTutorialLewati,
 }: GameHudProps) {
+  const hudAtasRef = useRef<HTMLDivElement | null>(null);
+  const hudBawahRef = useRef<HTMLDivElement | null>(null);
   const locale = useGameStore((s) => s.locale);
   const selectedRole = useGameStore((s) => s.selectedRole);
   const selectedDifficulty = useGameStore((s) => s.selectedDifficulty);
@@ -129,9 +159,10 @@ export function GameHud({
 
   return (
     <>
+      <HudUkur atasRef={hudAtasRef} bawahRef={hudBawahRef} />
       {/* DEK HUD ATAS ASIMETRIS: Jam RS (kiri) · 4 Vitalitas + Register Uang (tengah) · Ledger & Jeda 48px (kanan) */}
       {/* HUD melayang di atas kanvas layar penuh: ukuran kanvas tidak lagi berubah saat teks tugas membungkus */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col">
+      <div ref={hudAtasRef} data-ui="hud-atas" className="pointer-events-none absolute inset-x-0 top-0 z-(--z-hud) flex flex-col">
       <header className="pointer-events-auto flex w-full flex-wrap items-center justify-between gap-2 border-b-2 border-[#121526] bg-[#214056] px-2.5 py-1.5 text-left text-[#F2F4F7]">
         {/* Klaster Kiri: Jam Dinding & Unit */}
         <div className="flex items-center gap-2">
@@ -147,7 +178,7 @@ export function GameHud({
                 ? `${dict.tutorial.hudLabel} · ${dict.roles.kasir.name}`
                 : `${dict.roles[selectedRole].name} · ${sessionLabel}`}
             </div>
-            <div className="text-[11px] text-[#DDE3EA]">
+            <div className="text-xs text-[#DDE3EA]">
               {tutorialView
                 ? dict.difficulties[TUTORIAL_BALANCE.difficulty].name
                 : dict.difficulties[selectedDifficulty].name}{" "}
@@ -168,12 +199,12 @@ export function GameHud({
                   : "border-[#121526]"
               }`}
             >
-              <div className="mb-0.5 flex items-center justify-between gap-1 text-[10px] font-bold">
+              <div className="mb-0.5 flex items-center justify-between gap-1 text-xs font-bold">
                 <span className="flex items-center gap-1 text-[#DDE3EA]">
                   <PixelIcon name={m.id} size={16} />
                   <span className="hidden lg:inline">{m.label}</span>
                 </span>
-                <span className="font-pixel-num text-[11px] text-[#F2F4F7]">
+                <span className="font-pixel-num text-xs text-[#F2F4F7]">
                   {m.value}
                 </span>
               </div>
@@ -194,7 +225,7 @@ export function GameHud({
           >
             <PixelIcon name="uang" size={20} />
             <div className="leading-none">
-              <div className="text-[9px] font-bold text-[#C3CCD6]">
+              <div className="text-xs font-bold text-[#C3CCD6]">
                 {dict.hud.uang}
               </div>
               <div className="font-pixel-num text-xs font-bold text-[#E4B03E]">
@@ -206,7 +237,7 @@ export function GameHud({
 
         {/* Klaster Kanan: Catatan Loket & Tombol Jeda (>= 48px) */}
         <div className="flex items-center gap-2">
-          <div className="hidden items-center gap-2 border-2 border-[#121526] bg-[#1D2236] px-2 py-1 text-[11px] font-bold xl:flex">
+          <div className="hidden items-center gap-2 border-2 border-[#121526] bg-[#1D2236] px-2 py-1 text-xs font-bold xl:flex">
             <span className="text-[#DDE3EA]">
               {dict.hud.servedShort}:{" "}
               <strong className="font-pixel-num text-[#5BB393]">
@@ -262,14 +293,14 @@ export function GameHud({
       {/* BARIS PAPAN KLIP TUGAS & TIKET AKTIF — di bawah layar (di atas dinding bawah ruangan) agar tidak menutupi plakat stasiun.
           Disembunyikan saat tutorial karena dialog/pita tujuan Doc Don sudah memandu. */}
       {tutorialView ? null : (
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-wrap items-end justify-between gap-2 px-2.5 pb-1.5 text-left">
+      <div ref={hudBawahRef} data-ui="hud-bawah" className="pointer-events-none absolute inset-x-0 bottom-0 z-(--z-hud) flex flex-wrap items-end justify-between gap-2 px-2.5 pb-1.5 text-left">
         <div
           className="px-strip-thin flex max-w-[min(56rem,68vw)] min-w-0 items-center gap-2 px-1.5 py-0.5 text-[#121526]"
           title={hud.currentTaskText}
         >
           <PixelIcon name="rx" size={20} />
           <div className="min-w-0 truncate leading-snug">
-            <span className="mr-2 border border-[#121526] bg-[#B68952] px-1.5 py-0.5 text-[10px] font-bold text-[#121526] uppercase">
+            <span className="mr-2 border border-[#121526] bg-[#B68952] px-1.5 py-0.5 text-xs font-bold text-[#121526]">
               {dict.hud.currentTask}
             </span>
             <span className="text-xs font-bold text-[#121526]">
@@ -286,10 +317,10 @@ export function GameHud({
               style={{ backgroundColor: hud.activeOrderChip.accentHex }}
             />
             <div>
-              <div className="font-pixel-num text-[11px] font-bold text-[#E4B03E]">
+              <div className="font-pixel-num text-xs font-bold text-[#E4B03E]">
                 {hud.activeOrderChip.code} · {hud.activeOrderChip.title}
               </div>
-              <div className="text-[11px] font-bold text-[#DDE3EA]">
+              <div className="text-xs font-bold text-[#DDE3EA]">
                 {hud.activeOrderChip.subtitle}
               </div>
             </div>
@@ -299,10 +330,10 @@ export function GameHud({
       )}
 
       {/* TOAST UMPAN BALIK BAWAH KIRI (9-slice tipis panel-ticket-thin) */}
-      <div className="pointer-events-none absolute bottom-14 left-3 z-20 flex max-w-md flex-col items-start gap-1">
+      <div className="pointer-events-none absolute bottom-14 left-3 z-(--z-toast) flex max-w-md flex-col items-start gap-1">
         <AnimatePresence>
           {hud.toastText ? (
-            <motion.div
+            <m.div
               key={hud.toastText}
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
@@ -311,7 +342,7 @@ export function GameHud({
               className="px-ticket-thin px-2.5 py-1 text-left text-xs font-bold text-[#F4C76B]"
             >
               {hud.toastText}
-            </motion.div>
+            </m.div>
           ) : null}
         </AnimatePresence>
       </div>
@@ -340,13 +371,14 @@ export function GameHud({
       {/* Modal Jeda 9-Slice + Ringkasan Kontrol */}
       <AnimatePresence>
         {hud.paused && hud.recap === null ? (
-          <motion.div
+          <m.div
             key="pause-modal"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={PIXEL_STEP_TRANSITION}
-            className="px-safe-pad fixed inset-0 z-30 flex items-center justify-center bg-[#121526]/85 p-3 sm:p-4"
+            data-ui-modal="true"
+          className="px-safe-pad fixed inset-0 z-(--z-modal) flex items-center justify-center bg-[#121526]/85 p-3 sm:p-4"
           >
             <div className="px-panel-slate max-h-[92vh] w-full max-w-2xl overflow-y-auto p-3 text-left text-[#F2F4F7] sm:p-4">
               <div className="mb-2.5 flex items-center gap-2 border-b-2 border-[#121526] pb-2">
@@ -380,7 +412,7 @@ export function GameHud({
                       sfxCue="panel_open"
                       align="left"
                       onClick={() => setActiveModal("how_to_play")}
-                      className="w-full text-[11px]"
+                      className="w-full text-xs"
                     >
                       <PixelIcon name="book" size={16} />
                       <span>{dict.hud.openHowToPlayButton}</span>
@@ -391,7 +423,7 @@ export function GameHud({
                       sfxCue="panel_open"
                       align="left"
                       onClick={() => setActiveModal("settings")}
-                      className="w-full text-[11px]"
+                      className="w-full text-xs"
                     >
                       <PixelIcon name="gear" size={16} />
                       <span>{dict.settings.title}</span>
@@ -437,13 +469,13 @@ export function GameHud({
                   <div className="border-b border-[#325D79] pb-1 text-xs font-bold text-[#F4C76B]">
                     {dict.controlsSummary.title}
                   </div>
-                  <div className="space-y-1.5 text-[11px]">
+                  <div className="space-y-1.5 text-xs">
                     {dict.controlsSummary.rows.map((row) => (
                       <div
                         key={row.keys}
                         className="flex flex-wrap items-baseline justify-between gap-1 border-b border-[#325D79]/40 pb-1 last:border-b-0 last:pb-0"
                       >
-                        <span className="font-pixel-num border border-[#121526] bg-[#325D79] px-1.5 py-0.5 text-[10px] font-bold text-[#F2F4F7]">
+                        <span className="font-pixel-num border border-[#121526] bg-[#325D79] px-1.5 py-0.5 text-xs font-bold text-[#F2F4F7]">
                           {row.keys}
                         </span>
                         <span className="text-right text-[#DDE3EA]">
@@ -455,7 +487,7 @@ export function GameHud({
                 </div>
               </div>
             </div>
-          </motion.div>
+          </m.div>
         ) : null}
       </AnimatePresence>
 

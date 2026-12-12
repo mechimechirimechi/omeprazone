@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, m, useReducedMotion } from "framer-motion";
 import type { TutorialHudView } from "@/lib/game/tutorial";
 import { ambilTeks, formatTeks } from "@/lib/teks";
 import { TalkingBust } from "./TalkingBust";
@@ -121,10 +121,10 @@ export function TutorialPanel({
   if (modalOpen && !confirmSkip) return null;
 
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[25] flex justify-center px-2 pb-2">
+    <div className="pointer-events-none absolute inset-x-0 bottom-0 z-(--z-tutorial) flex justify-center px-2 pb-2">
       <AnimatePresence mode="wait">
         {confirmSkip ? (
-          <motion.div
+          <m.div
             key="skip-confirm"
             role="alertdialog"
             aria-modal="false"
@@ -139,7 +139,7 @@ export function TutorialPanel({
               <PixelIcon name="alert" size={20} />
               <span>{t.konfirmasiLewatiJudul}</span>
             </div>
-            <p className="mb-2 text-xs leading-relaxed">{t.konfirmasiLewatiIsi}</p>
+            <p className="mb-2 text-sm leading-relaxed">{t.konfirmasiLewatiIsi}</p>
             <div className="flex flex-wrap justify-end gap-1.5">
               <PixelButton
                 variant="secondary"
@@ -162,10 +162,10 @@ export function TutorialPanel({
                 <span>{t.konfirmasiLewatiYa}</span>
               </PixelButton>
             </div>
-          </motion.div>
+          </m.div>
         ) : hidden ? (
           /* Pita tujuan ringkas: permainan tetap lapang, petunjuk selalu bisa dibuka lagi */
-          <motion.div
+          <m.div
             key={`goal-${petunjukKey}`}
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
@@ -181,7 +181,7 @@ export function TutorialPanel({
               talking={false}
               className="border-2 border-[#121526] bg-[#5BB393]"
             />
-            <span className="font-pixel-num shrink-0 border border-[#121526] bg-[#E4B03E] px-1.5 py-0.5 text-[10px] font-bold text-[#121526]">
+            <span className="font-pixel-num shrink-0 border border-[#121526] bg-[#E4B03E] px-1.5 py-0.5 text-xs font-bold text-[#121526]">
               {langkahLabel}
             </span>
             <span className="min-w-0 text-xs leading-snug font-bold text-[#F2F4F7]">
@@ -192,15 +192,15 @@ export function TutorialPanel({
               sfxCue="panel_open"
               onClick={onUlangi}
               aria-label={t.tombolUlangi}
-              className="shrink-0 text-[11px]"
+              className="shrink-0 text-xs"
             >
               <PixelIcon name="book" size={16} />
               <span className="hidden sm:inline">{t.tombolPetunjuk}</span>
             </PixelButton>
-          </motion.div>
+          </m.div>
         ) : (
           /* Cutscene dialog visual novel */
-          <motion.section
+          <m.section
             key={petunjukKey}
             role="dialog"
             aria-modal="false"
@@ -212,7 +212,7 @@ export function TutorialPanel({
             className="pointer-events-auto relative w-full max-w-[980px]"
           >
             {/* Doc Don setengah badan di kiri; mulut bergerak selama teks diketik */}
-            <motion.div
+            <m.div
               aria-hidden="true"
               initial={reduceMotion ? false : { x: -40, opacity: 0 }}
               animate={{ x: 0, opacity: 1 }}
@@ -225,7 +225,7 @@ export function TutorialPanel({
                 talking={!typingDone}
                 className="drop-shadow-[4px_0_0_#121526]"
               />
-            </motion.div>
+            </m.div>
 
             <div
               onClick={advance}
@@ -236,7 +236,7 @@ export function TutorialPanel({
                 <span className="border-2 border-[#121526] bg-[#E4B03E] px-2 py-0.5 text-xs font-bold text-[#121526] shadow-[2px_2px_0_#121526]">
                   {t.pemanduNama}
                 </span>
-                <span className="font-pixel-num border-2 border-[#121526] bg-[#F2F4F7] px-1.5 py-0.5 text-[10px] font-bold text-[#121526]">
+                <span className="font-pixel-num border-2 border-[#121526] bg-[#F2F4F7] px-1.5 py-0.5 text-xs font-bold text-[#121526]">
                   {langkahLabel}
                 </span>
               </div>
@@ -246,7 +246,7 @@ export function TutorialPanel({
                   {view.judul}
                 </h2>
                 <p
-                  className="mt-1 min-h-[3.2em] text-xs leading-relaxed text-[#F2F4F7] sm:text-sm"
+                  className="mt-1 min-h-[3.2em] text-sm leading-relaxed text-[#F2F4F7] sm:text-sm"
                   aria-label={fullText}
                 >
                   {fullText.slice(0, shownChars)}
@@ -261,7 +261,7 @@ export function TutorialPanel({
                 </p>
 
                 {view.catatan ? (
-                  <p className="mt-1.5 border-2 border-[#121526] bg-[#F2DCD9] px-2 py-1 text-xs leading-relaxed font-bold text-[#962823]">
+                  <p className="mt-1.5 border-2 border-[#121526] bg-[#F2DCD9] px-2 py-1 text-sm leading-relaxed font-bold text-[#962823]">
                     {view.catatan}
                   </p>
                 ) : null}
@@ -276,7 +276,7 @@ export function TutorialPanel({
                         variant="slate"
                         sfxCue="panel_close"
                         onClick={() => setHiddenKey(petunjukKey)}
-                        className="text-[11px]"
+                        className="text-xs"
                       >
                         <span>{t.tombolSembunyikan}</span>
                       </PixelButton>
@@ -285,13 +285,13 @@ export function TutorialPanel({
                       variant="slate"
                       sfxCue="click"
                       onClick={() => setConfirmSkip(true)}
-                      className="text-[11px]"
+                      className="text-xs"
                     >
                       <span>{t.tombolLewati}</span>
                     </PixelButton>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <span className="hidden text-[10px] font-bold text-[#C3CCD6] sm:inline">
+                    <span className="hidden text-xs font-bold text-[#C3CCD6] sm:inline">
                       {t.klikUntukLanjut}
                     </span>
                     <PixelButton
@@ -313,7 +313,7 @@ export function TutorialPanel({
                 </div>
               </div>
             </div>
-          </motion.section>
+          </m.section>
         )}
       </AnimatePresence>
     </div>

@@ -1,7 +1,5 @@
 export const idDictionary = {
   common: {
-    gameSubtitle:
-      "Simulasi shift farmasi rumah sakit: skrining Rx, waspadai obat LASA, dan layani pasien tepat waktu.",
     educationalDisclaimer:
       "Untuk tujuan edukasi & simulasi — bukan clinical guideline atau medical advice.",
     close: "Tutup",
@@ -963,6 +961,34 @@ export const idDictionary = {
     toastBerdering: "Telepon klinis berdering — hampiri dan angkat (E / klik).",
     toastTidakDiangkat:
       "Telepon tidak diangkat — penelepon kecewa (Moral turun, Kacau naik).",
+  },
+  sentuh: {
+    joystickAria: "Joystick gerak (sentuh dan geser)",
+    aksi: "Aksi",
+    aksiAria: "Interaksi dengan objek terdekat",
+    jeda: "Jeda",
+    caraMain: "Cara main",
+    resep: "Resep",
+    resepAria: "Buka Buku Resep saku",
+    judulPengaturan: "Kontrol sentuh",
+    mode: "Tampilkan kontrol",
+    modeOtomatis: "Otomatis",
+    modeAktif: "Selalu",
+    modeMati: "Mati",
+    ukuran: "Ukuran joystick",
+    ukuranKecil: "Kecil",
+    ukuranSedang: "Sedang",
+    ukuranBesar: "Besar",
+    opasitas: "Transparansi",
+    sisi: "Posisi joystick",
+    sisiKiri: "Kiri",
+    sisiKanan: "Kanan",
+    getar: "Getaran",
+    getarHidup: "Hidup",
+    getarMati: "Mati",
+    catatanOtomatis:
+      "Otomatis: tampil di perangkat sentuh atau setelah sentuhan pertama. Di PC tampil bila dipilih Selalu.",
+    layarPenuh: "Layar penuh",
   },
   controlsSummary: {
     title: "Ringkasan Kontrol PC & Sentuh",

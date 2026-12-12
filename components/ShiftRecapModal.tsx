@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { playUiSfx } from "@/lib/game/audio";
 import type { ShiftRecapData } from "@/lib/game/gameplay-types";
 import {
@@ -108,13 +108,14 @@ export function ShiftRecapModal({
   };
 
   return (
-    <motion.div
+    <m.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={PIXEL_STEP_TRANSITION}
-      className="px-safe-pad fixed inset-0 z-40 flex items-center justify-center overflow-y-auto bg-[#121526]/90 p-3 sm:p-5"
+      data-ui-modal="true"
+          className="px-safe-pad fixed inset-0 z-(--z-buku) flex items-center justify-center overflow-y-auto bg-[#121526]/90 p-3 sm:p-5"
     >
-      <motion.div
+      <m.div
         initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
         transition={PIXEL_STEP_TRANSITION}
@@ -125,7 +126,7 @@ export function ShiftRecapModal({
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span
-                className={`border-2 border-[#121526] px-2 py-0.5 text-xs font-bold uppercase ${
+                className={`border-2 border-[#121526] px-2 py-0.5 text-xs font-bold ${
                   isGameOver
                     ? "bg-[#C83E37] text-[#F2F4F7]"
                     : "bg-[#5BB393] text-[#121526]"
@@ -137,7 +138,7 @@ export function ShiftRecapModal({
               </span>
 
               {recap.isNewPersonalBest ? (
-                <span className="border-2 border-[#121526] bg-[#E4B03E] px-2 py-0.5 text-[11px] font-bold text-[#121526]">
+                <span className="border-2 border-[#121526] bg-[#E4B03E] px-2 py-0.5 text-xs font-bold text-[#121526]">
                   {dict.recap.personalBestTag}
                 </span>
               ) : null}
@@ -146,7 +147,7 @@ export function ShiftRecapModal({
             <h2 className="text-lg font-bold leading-snug text-[#F2F4F7] sm:text-xl">
               {title}
             </h2>
-            <p className="text-xs font-bold text-[#78C9AC]">
+            <p className="text-sm font-bold text-[#78C9AC]">
               {formatTemplate(dict.recap.subtitleSummary, {
                 role: dict.roles[recap.role].name,
                 difficulty: dict.difficulties[recap.difficulty].name,
@@ -166,7 +167,7 @@ export function ShiftRecapModal({
                 ))}
               </div>
               <div className="text-right">
-                <div className="text-[10px] font-bold tracking-wider text-[#C3CCD6] uppercase">
+                <div className="text-xs font-bold tracking-wider text-[#C3CCD6]">
                   {dict.recap.totalScoreLabel}
                 </div>
                 <div className="font-pixel-num text-2xl font-bold text-[#E4B03E]">
@@ -178,7 +179,7 @@ export function ShiftRecapModal({
 
           {/* Stat Akhir Shift */}
           <div className="px-inset-dark space-y-1 p-2.5 text-xs">
-            <div className="mb-1 text-[11px] font-bold tracking-wider text-[#78C9AC] uppercase">
+            <div className="mb-1 text-xs font-bold tracking-wider text-[#78C9AC]">
               {dict.recap.finalStatsTitle}
             </div>
             <div className="flex justify-between">
@@ -219,7 +220,7 @@ export function ShiftRecapModal({
           <div className="space-y-2.5">
             {/* Ringkasan Kinerja Pelayanan */}
             <div className="px-inset p-2 text-xs">
-              <h3 className="mb-1 text-xs font-bold tracking-wider text-[#325D79] uppercase">
+              <h3 className="mb-1 text-xs font-bold tracking-wider text-[#325D79]">
                 {dict.recap.metricsTitle}
               </h3>
               <div className="grid grid-cols-2 gap-x-4 gap-y-1">
@@ -270,7 +271,7 @@ export function ShiftRecapModal({
 
             {/* Rincian Perhitungan Skor */}
             <div className="px-inset space-y-0.5 p-2 text-xs">
-              <h3 className="mb-1 text-xs font-bold tracking-wider text-[#325D79] uppercase">
+              <h3 className="mb-1 text-xs font-bold tracking-wider text-[#325D79]">
                 {dict.recap.scoreBreakdownTitle}
               </h3>
               <div className="grid grid-cols-2 gap-x-4 gap-y-0.5">
@@ -355,7 +356,7 @@ export function ShiftRecapModal({
                   ))}
                 </div>
               ) : (
-                <p className="text-xs text-[#273043]">
+                <p className="text-sm text-[#273043]">
                   {dict.recap.noNewBadgesNote}
                 </p>
               )}
@@ -426,7 +427,7 @@ export function ShiftRecapModal({
                   </div>
 
                   {submitState.status === "error" ? (
-                    <p className="text-xs font-bold text-[#C83E37]">
+                    <p className="text-sm font-bold text-[#C83E37]">
                       {submitState.message}
                     </p>
                   ) : null}
@@ -476,7 +477,7 @@ export function ShiftRecapModal({
             </div>
           </div>
         </section>
-      </motion.div>
-    </motion.div>
+      </m.div>
+    </m.div>
   );
 }

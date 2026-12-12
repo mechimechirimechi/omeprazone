@@ -1,3 +1,4 @@
+import { fontKanvas } from "./font-kanvas";
 import {
   type CharacterId,
   type ChibiCharacterId,
@@ -733,7 +734,7 @@ function drawLabeledPlaceholder(
   ctx.lineWidth = 2;
   ctx.strokeRect(x + 1, y + 1, Math.max(2, w - 2), Math.max(2, h - 2));
   ctx.fillStyle = "#F7F9FC";
-  ctx.font = "bold 9px monospace";
+  ctx.font = fontKanvas(12);
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(

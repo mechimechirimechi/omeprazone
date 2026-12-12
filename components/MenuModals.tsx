@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m } from "framer-motion";
 import {
   DIFFICULTY_IDS,
   type DifficultyId,
@@ -23,6 +23,7 @@ import {
   PixelIcon,
   PixelVolumeControl,
 } from "./ui/PixelUI";
+import { TouchSettingsPanel } from "./TouchSettingsPanel";
 
 export function MenuModals() {
   const activeModal = useGameStore((s) => s.activeModal);
@@ -107,16 +108,17 @@ export function MenuModals() {
           onStartTutorial={startTutorial}
         />
       ) : activeModal !== "none" ? (
-        <motion.div
+        <m.div
           key="menu-modal-backdrop"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={PIXEL_STEP_TRANSITION}
-          className="px-safe-pad fixed inset-0 z-40 flex items-center justify-center bg-[#121526]/85 p-3 sm:p-5"
+          data-ui-modal="true"
+          className="px-safe-pad fixed inset-0 z-(--z-buku) flex items-center justify-center bg-[#121526]/85 p-3 sm:p-5"
           onClick={closeModal}
         >
-          <motion.div
+          <m.div
             key={activeModal}
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
@@ -212,12 +214,12 @@ export function MenuModals() {
               {activeModal === "leaderboard" && (
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-xs font-bold text-[#273043]">
+                    <p className="text-sm font-bold text-[#273043]">
                       {dict.leaderboard.subtitle}
                     </p>
                     <div className="flex items-center gap-2">
                       <span
-                        className={`border-2 border-[#121526] px-2 py-0.5 text-[11px] font-bold ${
+                        className={`border-2 border-[#121526] px-2 py-0.5 text-xs font-bold ${
                           lbMode === "online"
                             ? "bg-[#5BB393] text-[#121526]"
                             : "bg-[#E4B03E] text-[#121526]"
@@ -330,7 +332,7 @@ export function MenuModals() {
                             >
                               <span className="font-pixel-num col-span-2 font-bold sm:col-span-1">
                                 <span
-                                  className={`inline-block border border-[#121526] px-1.5 py-0.5 text-[11px] ${
+                                  className={`inline-block border border-[#121526] px-1.5 py-0.5 text-xs ${
                                     rank === 1
                                       ? "bg-[#E4B03E] text-[#121526]"
                                       : isTop3
@@ -365,7 +367,7 @@ export function MenuModals() {
               {activeModal === "badges" && (
                 <div className="space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-xs font-bold text-[#273043]">
+                    <p className="text-sm font-bold text-[#273043]">
                       {dict.badges.subtitle}
                     </p>
                     <span className="font-pixel-num border-2 border-[#121526] bg-[#E4B03E] px-2 py-0.5 text-xs font-bold text-[#121526]">
@@ -400,7 +402,7 @@ export function MenuModals() {
                                 {badge.title}
                               </h4>
                               <span
-                                className={`shrink-0 border border-[#121526] px-1.5 py-0.5 text-[10px] font-bold uppercase ${
+                                className={`shrink-0 border border-[#121526] px-1.5 py-0.5 text-xs font-bold ${
                                   unlocked
                                     ? "bg-[#E4B03E] text-[#121526]"
                                     : "bg-[#C3CCD6] text-[#273043]"
@@ -411,7 +413,7 @@ export function MenuModals() {
                                   : dict.badges.lockedLabel}
                               </span>
                             </div>
-                            <p className="mt-1 text-xs leading-snug text-[#273043]">
+                            <p className="mt-1 text-sm leading-snug text-[#273043]">
                               {badge.desc}
                             </p>
                           </div>
@@ -521,7 +523,7 @@ export function MenuModals() {
                             </PixelButton>
                           </div>
                         </div>
-                        <p className="text-[11px] leading-relaxed text-[#273043]">
+                        <p className="text-sm leading-relaxed text-[#273043]">
                           {dict.settings.visualHintsDesc}
                         </p>
                       </div>
@@ -538,10 +540,10 @@ export function MenuModals() {
                             key={row.keys}
                             className="border-b border-[#C3CCD6]/70 pb-1.5 last:border-b-0 last:pb-0"
                           >
-                            <span className="font-pixel-num inline-block border border-[#121526] bg-[#325D79] px-1.5 py-0.5 text-[10px] font-bold text-[#F2F4F7]">
+                            <span className="font-pixel-num inline-block border border-[#121526] bg-[#325D79] px-1.5 py-0.5 text-xs font-bold text-[#F2F4F7]">
                               {row.keys}
                             </span>
-                            <div className="mt-0.5 text-[11px] text-[#273043]">
+                            <div className="mt-0.5 text-xs text-[#273043]">
                               {row.action}
                             </div>
                           </div>
@@ -550,6 +552,8 @@ export function MenuModals() {
                     </div>
                   </div>
 
+                  <TouchSettingsPanel />
+
                   {/* Ulangi tutorial Kasir yang dipandu */}
                   <div className="px-inset flex flex-wrap items-center justify-between gap-3 p-3">
                     <div className="min-w-0 flex-1">
@@ -557,7 +561,7 @@ export function MenuModals() {
                         <PixelIcon name="play" size={16} />
                         <span>{dict.tutorial.pengaturanJudul}</span>
                       </div>
-                      <p className="mt-0.5 text-[11px] leading-relaxed text-[#273043]">
+                      <p className="mt-0.5 text-sm leading-relaxed text-[#273043]">
                         {dict.tutorial.pengaturanDesc}
                       </p>
                     </div>
@@ -573,11 +577,11 @@ export function MenuModals() {
 
                   <div className="px-panel-alert flex flex-wrap items-center justify-between gap-3 p-2.5">
                     <div>
-                      <div className="text-xs font-bold tracking-wide text-[#962823] uppercase">
+                      <div className="text-xs font-bold tracking-wide text-[#962823]">
                         {dict.settings.resetLocalDataLabel}
                       </div>
                       {resetDoneNotice ? (
-                        <p className="mt-0.5 text-xs font-bold text-[#469679]">
+                        <p className="mt-0.5 text-sm font-bold text-[#469679]">
                           {dict.settings.resetConfirmDone}
                         </p>
                       ) : null}
@@ -609,8 +613,8 @@ export function MenuModals() {
                 <span>{dict.common.close}</span>
               </PixelButton>
             </div>
-          </motion.div>
-        </motion.div>
+          </m.div>
+        </m.div>
       ) : null}
     </AnimatePresence>
   );

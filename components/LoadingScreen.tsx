@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { GAME_TITLE } from "@/lib/config";
 import { playUiSfx, unlockWebAudio } from "@/lib/game/audio";
 import { toggleGameFullscreen } from "@/lib/game/fullscreen";
@@ -86,7 +86,7 @@ export function LoadingScreen() {
           BAGIAN ATAS: PLAKAT JUDUL RINGKAS + TOMBOL SUARA / LAYAR PENUH
          ====================================================================== */}
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <motion.header
+        <m.header
           initial={{ opacity: 0, y: -8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={PIXEL_STEP_TRANSITION}
@@ -98,16 +98,13 @@ export function LoadingScreen() {
 
           <div>
             <h1
-              className="text-2xl font-bold tracking-wider text-[#F2F4F7] sm:text-4xl"
+              className="font-judul text-2xl font-bold tracking-wider text-[#F2F4F7] sm:text-4xl"
               style={{ textShadow: "3px 3px 0 #121526" }}
             >
               {GAME_TITLE}
             </h1>
-            <p className="mt-0.5 max-w-md text-[11px] font-bold leading-snug text-[#DDE3EA]">
-              {dict.common.gameSubtitle}
-            </p>
           </div>
-        </motion.header>
+        </m.header>
 
         <div className="flex items-center gap-2">
           <PixelButton
@@ -143,7 +140,7 @@ export function LoadingScreen() {
           Kiri: Potret bicara Doc Susi + Tips Klinis (klik untuk ganti tip)
           Kanan: Bar muat aset -> berganti langsung menjadi tombol SAYA SUDAH SIAP!
          ====================================================================== */}
-      <motion.section
+      <m.section
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={PIXEL_STEP_TRANSITION}
@@ -161,14 +158,14 @@ export function LoadingScreen() {
 
           <div className="min-w-0 flex-1">
             <div className="mb-0.5 flex items-center gap-2">
-              <span className="text-[10px] font-bold tracking-wider text-[#F4C76B] uppercase">
+              <span className="text-xs font-bold tracking-wider text-[#F4C76B]">
                 {dict.characters.susi.name} · {dict.loading.tipsLabel}
               </span>
-              <span className="font-pixel-num border border-[#121526] bg-[#1D2236] px-1.5 py-0.5 text-[9px] font-bold text-[#78C9AC]">
+              <span className="font-pixel-num border border-[#121526] bg-[#1D2236] px-1.5 py-0.5 text-xs font-bold text-[#78C9AC]">
                 {tipIndex + 1}/{dict.loading.tips.length}
               </span>
             </div>
-            <p className="text-xs leading-snug text-[#F2F4F7]">
+            <p className="text-sm leading-snug text-[#F2F4F7]">
               {currentTip}
             </p>
           </div>
@@ -191,7 +188,7 @@ export function LoadingScreen() {
                 </span>
                 <PixelIcon name="arrow-right" size={16} />
               </PixelButton>
-              <div className="text-[10px] font-bold text-[#C3CCD6]">
+              <div className="text-xs font-bold text-[#C3CCD6]">
                 {dict.loading.pressEnterHint}
               </div>
             </div>
@@ -214,7 +211,7 @@ export function LoadingScreen() {
             </div>
           )}
         </div>
-      </motion.section>
+      </m.section>
     </div>
   );
 }
