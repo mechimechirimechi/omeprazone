@@ -30,3 +30,18 @@ Dikerjakan:
 Hasil tes: lint lulus, typecheck lulus, build lulus, unit 41/41 lulus (22 tes resep/racik/progres termasuk properti fast-check, 4 tes integrasi engine tanpa browser untuk Kasir & Packing), `npm audit` 0, pemindaian rahasia 0, test:perf: JS awal 192,3 KB gzip (target ≤ 200 KB).
 Ditulis tetapi belum bisa dijalankan di sini: `tests/e2e/lab-racik.spec.ts` (alur racik penuh desktop & mobile, buku saku terbuka/terkunci, Perpustakaan) dan tambahan `tests/layout/layout.spec.ts` (resep racikan, tombol buku saku, Lab Racik, panel saku, buku lengkap) karena Chromium tidak tersedia (D-09).
 Temuan saat tes integrasi: ringkasan dari UI sengaja dinilai terhadap resep pesanan asli (D-12), sudah sesuai rancangan.
+
+## 2026-12-12 — Fase F selesai (login username + password dan keamanan)
+
+Dikerjakan:
+- Rute `/api/auth/register`, `/login`, `/logout`, `/me`, `/password` dan `/api/progress` (logika di `lib/auth/rute.ts`), Supabase Auth dengan email sintetis (D-14), cookie sesi `__Host-` HttpOnly, batas laju di Postgres gagal-tertutup (D-16), jawaban login seragam.
+- `/api/scores` ditulis ulang (`lib/skor/rute.ts`): khusus akun, nama = username, token shift sekali pakai, zod strict (AUD-08, AUD-09, AUD-11, AUD-12).
+- Migrasi `supabase/migrations/0002_auth_progress.sql`: `profiles`, `player_progress`, `auth_rate_limits`, `scores.user_id`, `scores.shift_nonce`, RLS di semua tabel. Tidak dijalankan ke produksi; langkah manual di README 6.0.
+- CSP ber-nonce lewat `proxy.ts` + header keamanan di `next.config.ts` (D-15, AUD-10).
+- UI: tombol Akun di menu, panel Masuk/Daftar dengan meter kekuatan dan peringatan lupa password, ganti password, keluar; rekap shift menampilkan "Skor dikirim sebagai …" atau ajakan masuk; progres buku resep disinkronkan saat login dan setelah berubah (D-20).
+- `tests/security/`: aturan (14), API dengan penyedia memori (29), RLS di Postgres PGlite (10), HTTP ke `next start` hasil build (4), statis (4), Playwright browser (2). `docs/SECURITY_AUDIT.md`.
+- `scripts/bundle-size.mjs` mengambil HTML dari `next start` karena halaman kini dinamis.
+
+Hasil tes: lint lulus, typecheck lulus, build lulus, unit + security vitest 102/102 lulus, `npm audit` 0 (0 high/critical), pemindaian rahasia 0, test:perf: JS awal 194 KB gzip (target ≤ 200 KB).
+Belum bisa dijalankan di sini: `tests/security/browser.spec.ts` (Playwright, Chromium tidak tersedia, D-09). RLS di Supabase asli belum terverifikasi; diuji di PGlite.
+

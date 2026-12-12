@@ -44,8 +44,10 @@ flowchart LR
   Player["Pemain (PC / Mobile)"] -->|"Input Keyboard & Sentuh"| Engine["Canvas 2D Engine (lib/game/engine.ts)"]
   Engine -->|"Snapshot HUD (~6.6 Hz)"| Store["Zustand Store (lib/store/game-store.ts)"]
   Store -->|"Render HUD & Modal"| UI["React + Tailwind 9-Slice UI"]
-  UI -->|"GET /api/scores?session=1 & POST /api/scores"| API["Next.js Route Handler (app/api/scores/route.ts)"]
-  API -->|"Validasi HMAC, Plausibility, & Rate Limit"| DB["Supabase PostgreSQL (public.scores)"]
+  UI -->|"/api/auth/* (cookie HttpOnly)"| Auth["Rute akun (lib/auth/rute.ts)"]
+  UI -->|"GET /api/scores?session=1 & POST /api/scores"| API["Rute skor (lib/skor/rute.ts)"]
+  Auth -->|"Supabase Auth + profiles/player_progress"| DB["Supabase PostgreSQL (RLS)"]
+  API -->|"Sesi akun, HMAC, Plausibility, Rate Limit di DB"| DB
   UI -.->|"Fallback Offline / Tanpa Env"| Local["Browser localStorage"]
 ```
 
@@ -113,8 +115,20 @@ npm run build
 
 ## 6. Konfigurasi Database Supabase
 
+### 6.0 Langkah manual pemilik untuk Fase F (akun username + password)
+
+Kode tidak pernah menjalankan migrasi ke database produksi dan tidak mengubah env Vercel. Lakukan sendiri:
+
+1. Buka **Supabase Dashboard → SQL Editor**, tempel isi `supabase/migrations/0002_auth_progress.sql`, jalankan. Skrip aman dijalankan ulang. Ia membuat `profiles`, `player_progress`, `auth_rate_limits`, fungsi batas laju, kolom `scores.user_id` dan `scores.shift_nonce`, serta RLS di semua tabel. Data skor lama tetap ada.
+2. **Authentication → Providers → Email**: biarkan provider Email aktif (akun memakai email sintetis `<username>@users.omeprazone.invalid` yang tidak pernah ditampilkan). Konfirmasi email tidak perlu dimatikan karena server membuat akun dengan status terkonfirmasi.
+3. **Authentication → Rate Limits**: semua login lewat server Vercel, jadi batas per IP bawaan Supabase dihitung per IP Vercel. Bila banyak pemain login bersamaan dan muncul "Layanan akun sedang tidak bisa dihubungi", naikkan batas "sign-in/sign-up". Batas per pemain tetap ditegakkan aplikasi di tabel `auth_rate_limits`.
+4. **Env Vercel tidak berubah**: tetap `SUPABASE_URL` dan `SUPABASE_SERVICE_ROLE_KEY` (lihat `.env.example`). Jangan set `E2E_ALLOW` di Vercel (diabaikan juga oleh kode).
+5. Opsional, di Supabase lokal/staging: jalankan `supabase/tests/rls_check.sql` untuk memeriksa RLS. Tes otomatis yang sama berjalan di `npm run test:security` memakai PGlite.
+
+Catatan: setelah migrasi, skor global hanya bisa dikirim akun yang masuk. Tamu tetap bisa bermain dan skornya tersimpan di papan peringkat lokal perangkat.
+
 ### 6.1 Jalankan Migrasi SQL
-Buat proyek baru di [Supabase](https://supabase.com/), buka **SQL Editor**, lalu jalankan skrip dari `supabase/migrations/0001_scores.sql`:
+Buat proyek baru di [Supabase](https://supabase.com/), buka **SQL Editor**, lalu jalankan skrip dari `supabase/migrations/0001_scores.sql`, lalu `0002_auth_progress.sql` (Bagian 6.0):
 
 ```sql
 create table public.scores (
@@ -146,14 +160,15 @@ SUPABASE_SERVICE_ROLE_KEY=sb_secret_...
 ```
 
 **Catatan Keamanan**:
-1. **Jangan pernah** menambahkan awalan `NEXT_PUBLIC_` pada `SUPABASE_SERVICE_ROLE_KEY`. Kunci ini hanya dibaca di sisi server (`lib/supabase/server.ts` & `app/api/scores/route.ts`).
-2. Endpoint `POST /api/scores` memvalidasi tipe/enum, menyaring nama pemain (`1–20` karakter), mewajibkan token sesi shift bertanda tangan HMAC-SHA256 beserta durasi minimal bermain, memeriksa batas kewajaran skor & jumlah layanan berdasarkan `computeMaxPlausibleMetrics` di `lib/game/balance.ts`, serta menerapkan pembatas laju dan deteksi duplikat berbasis database Supabase lintas-*instance*.
+1. **Jangan pernah** menambahkan awalan `NEXT_PUBLIC_` pada `SUPABASE_SERVICE_ROLE_KEY`. Kunci ini hanya dibaca di sisi server (`lib/supabase/server.ts`, `lib/auth/*`).
+2. `POST /api/scores` hanya menerima akun yang masuk (nama di papan = username), memvalidasi dengan zod, mewajibkan token shift HMAC sekali pakai dan durasi minimal, memeriksa batas kewajaran `computeMaxPlausibleMetrics`, dan membatasi laju per akun di database.
+3. Rincian lengkap keamanan akun, CSP, dan RLS ada di `docs/SECURITY_AUDIT.md`.
 
 ---
 
 ## 7. Langkah Deploy ke Vercel
 
-1. Buat project di **Supabase** dan jalankan SQL pada Bagian 6.1 di **SQL Editor**.
+1. Buat project di **Supabase** dan jalankan SQL pada Bagian 6.1 dan 6.0 di **SQL Editor**.
 2. Uji terlebih dahulu secara lokal dengan mengisi `.env.local` lalu memastikan `npm run build` lulus tanpa error maupun warning.
 3. *Push* repositori proyek ke **GitHub** (pastikan `.env*` tercantum di `.gitignore`).
 4. Masuk ke [Vercel](https://vercel.com/), klik **Add New... -> Project**, lalu **Import** repositori GitHub tersebut.
