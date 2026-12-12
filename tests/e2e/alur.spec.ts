@@ -52,6 +52,8 @@ test("rotasi/resize tidak merusak state", async ({ page }) => {
   await mulaiShift(page);
   const a = await state(page);
   const vp = page.viewportSize()!;
+  // Mulai Shift meminta layar penuh; jendela layar penuh tidak bisa diubah ukurannya oleh Playwright
+  await page.evaluate(() => (document.fullscreenElement ? document.exitFullscreen() : undefined));
   await page.setViewportSize({ width: vp.height + 200, height: vp.width > 500 ? 420 : vp.width });
   await page.setViewportSize(vp);
   const b = await state(page);

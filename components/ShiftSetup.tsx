@@ -3,6 +3,7 @@
 import { m } from "framer-motion";
 import { useState } from "react";
 import { percepatAsetTertunda } from "@/lib/game/assets";
+import { enterGameFullscreen } from "@/lib/game/fullscreen";
 import {
   CHARACTER_IDS,
   DIFFICULTY_IDS,
@@ -39,6 +40,8 @@ export function ShiftSetup() {
   const [menyiapkan, setMenyiapkan] = useState(false);
   const mulaiShift = () => {
     if (menyiapkan) return;
+    // Layar penuh wajib diminta langsung di gestur klik (sebelum menunggu sprite)
+    enterGameFullscreen();
     setMenyiapkan(true);
     void percepatAsetTertunda().then(() => {
       setMenyiapkan(false);

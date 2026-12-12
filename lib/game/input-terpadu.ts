@@ -67,6 +67,11 @@ export class InputGerakTerpadu {
     }
   }
 
+  /** Joystick sedang ditahan ke suatu arah (dipakai tes e2e). */
+  public get analogAktif(): boolean {
+    return this.analog.x !== 0 || this.analog.y !== 0;
+  }
+
   public lepasAnalog(): void {
     this.analog = { x: 0, y: 0 };
   }
