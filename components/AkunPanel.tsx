@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { statusAdmin } from "@/lib/admin/klien";
 import {
   kekuatanPassword,
   normalisasiUsername,
@@ -126,6 +128,19 @@ export function AkunPanel() {
   const [sibuk, setSibuk] = useState(false);
   const [galat, setGalat] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  /** Hanya untuk menampilkan tautan; halaman & API admin tetap memeriksa peran di server. */
+  const [adminUntuk, setAdminUntuk] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (statusAkun !== "masuk" || !username) return;
+    let batal = false;
+    void statusAdmin().then((h) => {
+      if (!batal && h.ok) setAdminUntuk(username);
+    });
+    return () => {
+      batal = true;
+    };
+  }, [statusAkun, username]);
 
   const bersihkanPassword = () => {
     setPw("");
@@ -241,6 +256,11 @@ export function AkunPanel() {
           >
             {t.tombolKeluar}
           </PixelButton>
+          {adminUntuk === username ? (
+            <Link href="/admin" data-ui="tautan-admin" className="px-btn px-btn-slate w-full text-sm">
+              <span className="px-btn-inner justify-center">{t.tombolAdmin}</span>
+            </Link>
+          ) : null}
         </div>
         <form
           onSubmit={ganti}
@@ -367,28 +387,19 @@ export function AkunPanel() {
             }
             required
           />
-          <Kolom
-            label={t.password}
-            ui="input-password"
-            type="password"
-            autoComplete={
-              tab === "daftar" ? "new-password" : "current-password"
-            }
-            aria-describedby={
-              tab === "daftar" ? "petunjuk-password" : undefined
-            }
-            value={pw}
-            onChange={(e) => setPw(e.target.value)}
-            maxLength={200}
-            required
-          />
-          {tab === "daftar" && (
-            <>
-              {pw && (
-                <MeterKekuatan
-                  nilai={kekuatanPassword(pw, normalisasiUsername(u))}
-                />
-              )}
+          <div className={tab === "daftar" ? "grid gap-2 sm:grid-cols-2" : ""}>
+            <Kolom
+              label={t.password}
+              ui="input-password"
+              type="password"
+              autoComplete={tab === "daftar" ? "new-password" : "current-password"}
+              aria-describedby={tab === "daftar" ? "petunjuk-password" : undefined}
+              value={pw}
+              onChange={(e) => setPw(e.target.value)}
+              maxLength={200}
+              required
+            />
+            {tab === "daftar" && (
               <Kolom
                 label={t.passwordUlang}
                 ui="input-password-ulang"
@@ -399,8 +410,9 @@ export function AkunPanel() {
                 maxLength={200}
                 required
               />
-            </>
-          )}
+            )}
+          </div>
+          {tab === "daftar" && pw && <MeterKekuatan nilai={kekuatanPassword(pw, normalisasiUsername(u))} />}
           <PixelButton
             type="submit"
             variant="primary"
