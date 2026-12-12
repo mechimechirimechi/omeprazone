@@ -401,9 +401,9 @@ export function GameHud({
             exit={{ opacity: 0 }}
             transition={PIXEL_STEP_TRANSITION}
             data-ui-modal="true"
-          className="px-safe-pad fixed inset-0 z-(--z-modal) flex items-center justify-center bg-[var(--px-ink)]/85 p-3 sm:p-4"
+          className="px-safe-pad fixed inset-0 z-(--z-modal) flex items-center justify-center bg-[var(--px-ink)]/85 p-2 sm:p-3"
           >
-            <div className="px-panel-slate max-h-[92vh] w-full max-w-2xl overflow-y-auto p-3 text-left text-[var(--px-paper)] sm:p-4">
+            <div className="px-panel-slate max-h-full w-full max-w-2xl overflow-y-auto p-3 text-left text-[var(--px-paper)] sm:p-3">
               <div className="mb-2.5 flex items-center gap-2 border-b-2 border-[var(--px-ink)] pb-2">
                 <PixelIcon name="pause" size={24} />
                 <h2 className="text-lg font-bold text-[var(--px-paper)]">
@@ -414,7 +414,7 @@ export function GameHud({
                 {dict.hud.pausedAutoHint}
               </p>
 
-              <div className="grid gap-3 sm:grid-cols-12">
+              <div className="grid gap-2 sm:grid-cols-12">
                 {/* Kolom Kiri (6): Aksi Jeda */}
                 <div className="space-y-2 sm:col-span-6">
                   {/* Satu Aksi Utama: Lanjutkan */}

@@ -242,3 +242,21 @@ test("Lab Racik, buku resep saku & perpustakaan", async ({ page, isMobile }) => 
   await page.evaluate(() => (window as unknown as O).__omz.stasiun("perpustakaan"));
   laporkan("buku-resep-lengkap", await periksa(page, "18-buku-resep-lengkap", isMobile));
 });
+
+test("dialog Akun rapat: muat tanpa gulir", async ({ page, isMobile }) => {
+  await bukaMenu(page);
+  await page.locator('[data-ui="tombol-akun"]').first().click();
+  await page.locator('[data-ui="tab-daftar"]').click();
+  laporkan("akun-daftar", await periksa(page, "15-akun-daftar", isMobile));
+  const tinggi = page.viewportSize()?.height ?? 0;
+  // Layar ponsel paling pendek (360 px) boleh menggulir sedikit; layar lain harus muat utuh.
+  test.skip(tinggi < 390, "Viewport 360 px terlalu pendek untuk formulir daftar penuh");
+  const gulir = await page.locator('[data-ui="panel-akun"]').evaluate((el) => {
+    for (let n = el.parentElement; n; n = n.parentElement) {
+      const cs = getComputedStyle(n);
+      if (/(auto|scroll)/.test(cs.overflowY)) return { isi: n.scrollHeight, tampak: n.clientHeight };
+    }
+    return { isi: 0, tampak: 0 };
+  });
+  expect(gulir.isi, `isi ${gulir.isi}px > tampak ${gulir.tampak}px`).toBeLessThanOrEqual(gulir.tampak + 1);
+});

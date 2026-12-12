@@ -115,16 +115,16 @@ export function ShiftRecapModal({
       animate={{ opacity: 1 }}
       transition={PIXEL_STEP_TRANSITION}
       data-ui-modal="true"
-          className="px-safe-pad fixed inset-0 z-(--z-buku) flex items-center justify-center overflow-y-auto bg-[var(--px-ink)]/90 p-3 sm:p-5"
+          className="px-safe-pad fixed inset-0 z-(--z-buku) flex items-center justify-center overflow-y-auto bg-[var(--px-ink)]/90 p-2 sm:p-3"
     >
       <m.div
         initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
         transition={PIXEL_STEP_TRANSITION}
-        className="grid max-h-[92vh] w-full max-w-4xl gap-3 overflow-y-auto text-left sm:grid-cols-12"
+        className="grid max-h-full w-full max-w-4xl gap-2 overflow-y-auto text-left sm:grid-cols-12"
       >
         {/* KOLOM KIRI (5 kolom): Stempel Hasil, Bintang Pixel, Skor Akhir, & Stat Akhir */}
-        <section className="px-panel-slate flex flex-col justify-between space-y-3 p-3 text-[var(--px-paper)] sm:col-span-5 sm:p-4">
+        <section className="px-panel-slate flex flex-col justify-between space-y-2 p-3 text-[var(--px-paper)] sm:col-span-5 sm:p-3">
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span
@@ -218,7 +218,7 @@ export function ShiftRecapModal({
         </section>
 
         {/* KOLOM KANAN (7 kolom): Buku Besar Kinerja, Kirim Skor Leaderboard, Lencana, & Aksi */}
-        <section className="px-panel-clinical flex flex-col justify-between space-y-2.5 p-3 text-[var(--px-ink)] sm:col-span-7 sm:p-4">
+        <section className="px-panel-clinical flex flex-col justify-between space-y-2.5 p-3 text-[var(--px-ink)] sm:col-span-7 sm:p-3">
           <div className="space-y-2.5">
             {/* Ringkasan Kinerja Pelayanan */}
             <div className="px-inset p-2 text-xs">

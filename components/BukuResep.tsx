@@ -187,28 +187,28 @@ export function BukuResepModal({
       data-ui-modal="true"
       data-ui="buku-resep"
       data-mode={mode}
-      className="px-safe-pad fixed inset-0 z-(--z-modal) flex items-center justify-center bg-[var(--px-ink)]/85 p-3 sm:p-5"
+      className="px-safe-pad fixed inset-0 z-(--z-modal) flex items-center justify-center bg-[var(--px-ink)]/85 p-2 sm:p-3"
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label={mode === "lengkap" ? t.buku.judulLengkap : t.buku.judulSaku}
-        className="px-panel-rx flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden text-left"
+        className="px-panel-rx flex max-h-full w-full max-w-xl flex-col overflow-hidden text-left"
       >
-        <div className="flex items-center justify-between gap-2 border-b-2 border-[var(--px-wood)] bg-[var(--px-slate-shad)] px-3 py-2 text-[var(--px-paper)]">
+        <div className="px-titlebar">
           <div className="flex min-w-0 items-center gap-2">
             <PixelIcon name="book" size={24} />
             <div className="min-w-0">
               <h2 className="truncate text-sm font-bold">
                 {mode === "lengkap" ? t.buku.judulLengkap : t.buku.judulSaku}
               </h2>
-              <p className="truncate text-xs text-[var(--px-sterile-shad)]">
+              <p className="truncate text-xs text-[var(--px-paper)]">
                 {mode === "lengkap" ? t.buku.sublLengkap : t.buku.sublSaku}
               </p>
             </div>
           </div>
           <PixelButton
-            variant="slate"
+            variant="secondary"
             sfxCue="panel_close"
             aria-label={t.buku.tutup}
             onClick={onClose}

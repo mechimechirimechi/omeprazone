@@ -81,16 +81,16 @@ export function LoadingScreen() {
   const currentTip = dict.loading.tips[tipIndex] ?? dict.loading.tips[0] ?? "";
 
   return (
-    <div className="px-safe-pad relative z-10 flex h-full w-full flex-col justify-between overflow-y-auto p-3 sm:p-5">
+    <div className="px-safe-pad relative z-10 flex h-full w-full flex-col justify-between overflow-y-auto p-2.5 sm:p-3">
       {/* ======================================================================
           BAGIAN ATAS: PLAKAT JUDUL RINGKAS + TOMBOL SUARA / LAYAR PENUH
          ====================================================================== */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <m.header
           initial={{ opacity: 0, y: -8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={PIXEL_STEP_TRANSITION}
-          className="px-panel-slate flex items-center gap-3 px-3.5 py-2 text-left sm:px-4 sm:py-2.5"
+          className="px-panel-slate flex items-center gap-2 px-3.5 py-2 text-left sm:px-4 sm:py-2.5"
         >
           <div className="flex items-center border-2 border-[var(--px-ink)] bg-[var(--px-ink-dark)] px-1 pt-0.5 shadow-[inset_0_0_0_2px_var(--px-gold)]">
             <GameIconBadge size={40} />
@@ -144,13 +144,13 @@ export function LoadingScreen() {
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={PIXEL_STEP_TRANSITION}
-        className="px-panel-slate mx-auto flex w-full max-w-4xl flex-col gap-3 p-3 text-left text-[var(--px-paper)] sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-4 sm:py-3"
+        className="px-panel-slate mx-auto flex w-full max-w-4xl flex-col gap-2 p-3 text-left text-[var(--px-paper)] sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-4 sm:py-3"
       >
         {/* Kiri: Doc Susi + Tips Farmasi Klinis */}
         <button
           type="button"
           onClick={cycleTip}
-          className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
+          className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left"
         >
           <div className="shrink-0 border-2 border-[var(--px-ink)] bg-[var(--px-mint)] p-0.5 shadow-[inset_0_0_0_2px_var(--px-gold)]">
             <TalkingBust id="susi" size={56} talking={!shiftPrepared} />

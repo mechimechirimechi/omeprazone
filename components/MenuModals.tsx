@@ -64,7 +64,8 @@ export function MenuModals() {
 
   const dict = ambilTeks(locale);
   const activeQueryKey = `${lbRole}|${lbDiff}|${lbLen}|${refreshNonce}`;
-  const lbLoading = activeModal === "leaderboard" && lbData?.key !== activeQueryKey;
+  const lbLoading =
+    activeModal === "leaderboard" && lbData?.key !== activeQueryKey;
   const lbScores = lbData?.scores ?? [];
   const lbMode = lbData?.mode ?? "local";
 
@@ -116,7 +117,7 @@ export function MenuModals() {
           exit={{ opacity: 0 }}
           transition={PIXEL_STEP_TRANSITION}
           data-ui-modal="true"
-          className="px-safe-pad fixed inset-0 z-(--z-buku) flex items-center justify-center bg-[var(--px-ink)]/85 p-3 sm:p-5"
+          className="px-safe-pad fixed inset-0 z-(--z-buku) flex items-center justify-center bg-[var(--px-ink)]/85 p-2 sm:p-3"
           onClick={closeModal}
         >
           <m.div
@@ -126,11 +127,11 @@ export function MenuModals() {
             exit={{ opacity: 0, y: 6 }}
             transition={PIXEL_STEP_TRANSITION}
             onClick={(e) => e.stopPropagation()}
-            className="px-panel-clinical flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden text-left text-[var(--px-ink)]"
+            className={`px-panel-clinical flex max-h-full w-full flex-col overflow-hidden text-left text-[var(--px-ink)] ${activeModal === "akun" ? "max-w-4xl" : "max-w-3xl"}`}
           >
-            {/* Header Konter Slate */}
-            <div className="flex items-center justify-between gap-3 border-b-2 border-[var(--px-ink)] bg-[var(--px-slate-shad)] px-3 py-2 text-[var(--px-paper)]">
-              <div className="flex items-center gap-2 text-base font-bold">
+            {/* Title bar jendela */}
+            <div className="px-titlebar shrink-0">
+              <div className="flex items-center gap-2 text-sm font-bold sm:text-base">
                 {activeModal === "tutorial_offer" && (
                   <>
                     <PixelIcon name="play" size={24} />
@@ -164,28 +165,29 @@ export function MenuModals() {
               </div>
 
               <PixelButton
-                variant="slate"
+                variant="secondary"
                 sfxCue="panel_close"
                 aria-label={dict.common.close}
                 onClick={closeModal}
-                className="px-1"
+                className="px-1 py-0.5"
               >
                 <PixelIcon name="close" size={16} />
               </PixelButton>
             </div>
 
             {/* Body */}
-            <div className="overflow-y-auto p-3 text-sm sm:p-4">
+            <div className="min-h-0 overflow-y-auto p-2.5 text-sm sm:p-3">
               {activeModal === "tutorial_offer" && (
-                <div className="space-y-3">
-                  <div className="px-panel-rx flex items-start gap-3 p-3">
+                <div className="space-y-2">
+                  <div className="px-panel-rx flex items-start gap-2 p-3">
                     <span
                       aria-hidden="true"
                       className="pixel-art inline-block shrink-0 border-2 border-[var(--px-ink)] bg-[var(--px-mint)]"
                       style={{
                         width: "64px",
                         height: "64px",
-                        backgroundImage: 'url("/assets/characters/don-idle.webp")',
+                        backgroundImage:
+                          'url("/assets/characters/don-idle.webp")',
                         backgroundRepeat: "no-repeat",
                         backgroundSize: "512px 64px",
                         backgroundPosition: "0px 0px",
@@ -219,7 +221,7 @@ export function MenuModals() {
               )}
 
               {activeModal === "leaderboard" && (
-                <div className="space-y-3">
+                <div className="space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-sm font-bold text-[var(--px-ink-muted)]">
                       {dict.leaderboard.subtitle}
@@ -264,7 +266,7 @@ export function MenuModals() {
                   </div>
 
                   {/* Filter Kesulitan & Durasi */}
-                  <div className="flex flex-wrap gap-3">
+                  <div className="flex flex-wrap gap-2">
                     <div className="flex flex-wrap gap-1.5">
                       {DIFFICULTY_IDS.map((d) => (
                         <PixelButton
@@ -314,11 +316,11 @@ export function MenuModals() {
                     </div>
 
                     {lbLoading ? (
-                      <div className="p-4 text-left text-xs font-bold text-[var(--px-slate)]">
+                      <div className="p-3 text-left text-xs font-bold text-[var(--px-slate)]">
                         {dict.leaderboard.loadingState}
                       </div>
                     ) : lbScores.length === 0 ? (
-                      <div className="p-4 text-left text-xs text-[var(--px-ink-muted)]">
+                      <div className="p-3 text-left text-xs text-[var(--px-ink-muted)]">
                         {dict.leaderboard.emptyState}
                       </div>
                     ) : (
@@ -395,7 +397,9 @@ export function MenuModals() {
                         >
                           <div
                             className={`flex h-10 w-10 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] ${
-                              unlocked ? "bg-[var(--px-mint)]" : "bg-[var(--px-sterile-shad)]"
+                              unlocked
+                                ? "bg-[var(--px-mint)]"
+                                : "bg-[var(--px-sterile-shad)]"
                             }`}
                           >
                             <PixelIcon
@@ -435,16 +439,18 @@ export function MenuModals() {
 
               {activeModal === "settings" && (
                 <div className="space-y-3.5">
-                  <div className="grid gap-3 sm:grid-cols-12">
+                  <div className="grid gap-2 sm:grid-cols-12">
                     {/* Kolom Kiri (7): Suara & Efek Kilau/Kedip */}
-                    <div className="space-y-3 sm:col-span-7">
-                      <div className="px-inset space-y-3 p-3">
+                    <div className="space-y-2 sm:col-span-7">
+                      <div className="px-inset space-y-2 p-3">
                         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--px-sterile-shad)] pb-2">
                           <div className="text-xs font-bold text-[var(--px-ink)]">
                             <span>{dict.settings.muteShortcutLabel}: </span>
                             <span
                               className={
-                                isMuted ? "text-[var(--px-red)]" : "text-[var(--px-mint-shad)]"
+                                isMuted
+                                  ? "text-[var(--px-red)]"
+                                  : "text-[var(--px-mint-shad)]"
                               }
                             >
                               {isMuted
@@ -564,7 +570,7 @@ export function MenuModals() {
                   <TouchSettingsPanel />
 
                   {/* Ulangi tutorial Kasir yang dipandu */}
-                  <div className="px-inset flex flex-wrap items-center justify-between gap-3 p-3">
+                  <div className="px-inset flex flex-wrap items-center justify-between gap-2 p-3">
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--px-ink)]">
                         <PixelIcon name="play" size={16} />
@@ -584,7 +590,7 @@ export function MenuModals() {
                     </PixelButton>
                   </div>
 
-                  <div className="px-panel-alert flex flex-wrap items-center justify-between gap-3 p-2.5">
+                  <div className="px-panel-alert flex flex-wrap items-center justify-between gap-2 p-2.5">
                     <div>
                       <div className="text-xs font-bold tracking-wide text-[var(--px-red-shad)]">
                         {dict.settings.resetLocalDataLabel}
@@ -609,18 +615,6 @@ export function MenuModals() {
                   </div>
                 </div>
               )}
-            </div>
-
-            {/* Footer Satu Aksi Tutup */}
-            <div className="flex justify-end border-t-2 border-[var(--px-sterile-shad)] bg-[var(--px-sterile)] px-3 py-2">
-              <PixelButton
-                variant="primary"
-                sfxCue="panel_close"
-                onClick={closeModal}
-                className="text-xs"
-              >
-                <span>{dict.common.close}</span>
-              </PixelButton>
             </div>
           </m.div>
         </m.div>

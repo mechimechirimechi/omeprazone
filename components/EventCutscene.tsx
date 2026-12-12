@@ -107,7 +107,7 @@ export function EventCutscene({
       />
 
       {/* Batas waktu keputusan & catatan tutorial di pita atas */}
-      <div className="absolute inset-x-0 top-0 flex h-[7vh] items-center justify-between gap-3 px-4">
+      <div className="absolute inset-x-0 top-0 flex h-[7vh] items-center justify-between gap-2 px-4">
         <span className="truncate text-xs font-bold text-[var(--px-gold-hi)]">
           {tutorial
             ? `${formatTeks(dict.tutorial.langkahLabel, { n: tutorial.bagian, total: tutorial.totalBagian })} · ${tutorial.judul}`

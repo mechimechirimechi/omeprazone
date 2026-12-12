@@ -95,13 +95,22 @@ test("multitouch: tombol aksi bekerja sambil joystick ditahan", async ({ page })
   });
   await sentuh("touchStart", [{ x: ox, y: oy, id: 1 }]);
   await sentuh("touchMove", [{ x: ox, y: oy - 50, id: 1 }]);
+  const sebelum = await state(page);
+  expect(sebelum.analog, `joystick belum aktif sebelum aksi: ${JSON.stringify(sebelum)}`).toBe(true);
   await sentuh("touchStart", [{ x: ox, y: oy - 50, id: 1 }, { x: ab.x + ab.width / 2, y: ab.y + ab.height / 2, id: 2 }]);
   await sentuh("touchEnd", [{ x: ox, y: oy - 50, id: 1 }]);
   const n = await page.evaluate(() => (window as unknown as { __omz: { __n?: number } }).__omz.__n);
   expect(n).toBe(1);
   // Joystick tetap aktif setelah tombol aksi, kecuali aksi membuka modal (kontrol disembunyikan & joystick dilepas).
   // Karakter bisa saja tertahan dinding (moving=false), jadi yang diperiksa adalah vektor joystick-nya.
+  // Bila aksi membuka sesuatu (modal, telepon), kontrol sentuh disembunyikan dan joystick memang dilepas.
+  const kontrolTampil = await page
+    .locator('[data-ui="kontrol-sentuh"]')
+    .evaluate((el) => getComputedStyle(el).visibility !== "hidden");
   const s = await state(page);
-  expect(s.analog || s.moving || s.modal !== "none").toBe(true);
+  expect(
+    s.analog || s.moving || s.modal !== "none" || !kontrolTampil,
+    `joystick terlepas setelah aksi: ${JSON.stringify({ ...s, kontrolTampil })}`,
+  ).toBe(true);
   await sentuh("touchEnd", []);
 });
