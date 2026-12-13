@@ -165,18 +165,8 @@ export const GUDANG_ROOM_LAYOUT: RoleRoomLayout = {
       benchPart: "single",
     },
   ],
-  patients: [
-    {
-      id: "g-kahoca",
-      patientId: "kahoca",
-      spawn: { col: 7, row: 7 },
-      waypoints: [
-        { col: 7, row: 7 },
-        { col: 11, row: 7 },
-      ],
-      defaultFacing: "up",
-    },
-  ],
+  // Pasien hanya menunggu di ruang tunggu Kasir; ruangan ini tidak punya pasien latar
+  patients: [],
   staffAndVehicles: [
   ],
 };

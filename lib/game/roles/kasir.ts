@@ -35,6 +35,7 @@ import {
   buildWalkableForActor,
   type RoleRoomLayout,
   type StationLabelKey,
+  type TitikKerjaStaf,
   type WaitingSeat,
 } from "./types";
 
@@ -351,6 +352,16 @@ const OVERFLOW_STANDING_SLOTS: readonly GridPoint[] = [
   { col: 16, row: 7 },
 ];
 
+/** Loket DISPENSING 2: tempat pasien berdiri dan tempat Doc Towa melayani saat antrean ramai (D-41). */
+const COUNTER2_FRONT_SLOT: GridPoint = { col: 15, row: 7 };
+export const TITIK_LOKET2_STAF: TitikKerjaStaf = {
+  col: 15,
+  row: 5,
+  hadap: 0,
+  aktivitas: "melayani",
+  sibuk: true,
+};
+
 const ENTRANCE_TILE: GridPoint = { col: 9, row: 9 };
 const EXIT_TILE: GridPoint = { col: 10, row: 9 };
 const COUNTER_INTERACT_TILE: GridPoint = { col: 10, row: 5 };
@@ -440,6 +451,12 @@ export class KasirRoleController implements RoleSessionController {
   private tutorialDrugId: string | null = null;
   private tutorialSpawnPending = false;
 
+  // Loket 2 dibuka rekan apoteker saat antrean ramai (D-41)
+  private pembantuLoketSiap = false;
+  private pasienLoket2: KasirPatientOrder | null = null;
+  private sisaLayanLoket2 = 0;
+  private loket2Dibuka = false;
+
   constructor(difficulty: DifficultyId) {
     this.difficulty = difficulty;
   }
@@ -518,6 +535,9 @@ export class KasirRoleController implements RoleSessionController {
     for (const walkoutPt of walkoutsToProcess) {
       this.handlePatientWalkout(walkoutPt, walkable, seats, callbacks, dict);
     }
+
+    // 4b. Loket 2: rekan apoteker melayani satu pasien saat antrean ramai
+    this.updateLoket2(dt, walkable, seats, callbacks, dict);
 
     // 5. Update NPC yang sedang berdiri keluar / berjalan keluar pintu
     for (let i = this.departingNpcs.length - 1; i >= 0; i -= 1) {
@@ -1027,6 +1047,26 @@ export class KasirRoleController implements RoleSessionController {
       });
     }
 
+    const p2 = this.pasienLoket2;
+    if (p2) {
+      const diKursi = p2.phase === "standing" || p2.phase === "sitting" || p2.phase === "seated";
+      list.push({
+        id: p2.id,
+        patientId: p2.spriteId,
+        x: p2.x,
+        y: p2.y,
+        facing: p2.facing,
+        moving: p2.moving,
+        animTime: p2.animTime,
+        patienceRatio: -1,
+        overheadBadge: p2.phase === "served" ? getDictionary().gameplay.badgeLoket2 : null,
+        overheadColorHex: "#325D79",
+        phase: p2.phase,
+        seatRow: diKursi && p2.seatTileRow !== null ? p2.seatTileRow : undefined,
+        seatedPose: diKursi ? p2.seatedPose : undefined,
+      });
+    }
+
     for (const dep of this.departingNpcs) {
       const onChairPhase = dep.phase === "standing" || dep.phase === "sitting";
       list.push({
@@ -1276,6 +1316,7 @@ export class KasirRoleController implements RoleSessionController {
     pt: KasirPatientOrder,
     walkable: readonly (readonly boolean[])[] | null,
     seats: WaitingSeat[],
+    slot: GridPoint = COUNTER_FRONT_SLOT,
   ): void {
     if (
       pt.phase === "standing" ||
@@ -1292,6 +1333,7 @@ export class KasirRoleController implements RoleSessionController {
     ) {
       pt.phase = "standing";
       pt.postStandDestination = "counter";
+      pt.targetSlot = slot;
       pt.transitionFrom = { x: pt.x, y: pt.y };
       pt.transitionTo = {
         x: pt.approachTile.col,
@@ -1308,16 +1350,16 @@ export class KasirRoleController implements RoleSessionController {
     this.releasePatientSeat(pt, seats);
     pt.seatedPose = undefined;
     pt.phase = "toCounter";
-    pt.targetSlot = COUNTER_FRONT_SLOT;
+    pt.targetSlot = slot;
     const startTile: GridPoint = {
       col: Math.round(pt.x),
       row: Math.round(pt.y),
     };
     if (walkable) {
       const actorWalkable = buildWalkableForActor(walkable, seats, pt.id);
-      pt.path = findPathAStar(actorWalkable, startTile, COUNTER_FRONT_SLOT);
+      pt.path = findPathAStar(actorWalkable, startTile, slot);
     } else {
-      pt.path = [COUNTER_FRONT_SLOT];
+      pt.path = [slot];
     }
     pt.moving = pt.path.length > 0;
     if (!pt.moving && pt.path.length === 0) {
@@ -1451,9 +1493,9 @@ export class KasirRoleController implements RoleSessionController {
         this.releasePatientSeat(pt, seats);
 
         pt.phase = "toCounter";
-        pt.targetSlot = COUNTER_FRONT_SLOT;
+        const slot = pt.targetSlot;
         const actorWalkable = buildWalkableForActor(walkable, seats, pt.id);
-        pt.path = findPathAStar(actorWalkable, approach, COUNTER_FRONT_SLOT);
+        pt.path = findPathAStar(actorWalkable, approach, slot);
         pt.moving = pt.path.length > 0;
         if (!pt.moving && pt.path.length === 0) {
           pt.phase = "served";
@@ -1821,6 +1863,81 @@ export class KasirRoleController implements RoleSessionController {
     this.removeAndSendPatientToExit(pt, this.lastWalkable, this.lastSeats);
     this.resetActiveWorkflow();
     callbacks.requestHudSync();
+  }
+
+  public getBantuanLoket(): { tokoh: "towa"; titik: TitikKerjaStaf } | null {
+    return this.loket2Dibuka ? { tokoh: "towa", titik: TITIK_LOKET2_STAF } : null;
+  }
+
+  public setPembantuLoketSiap(siap: boolean): void {
+    this.pembantuLoketSiap = siap;
+  }
+
+  /**
+   * Loket 2 dibuka saat antrean mencapai ambang dan ditutup lagi setelah antrean reda dan
+   * pasien terakhirnya selesai. Rekan hanya memanggil pasien bila ia sudah berdiri di loket;
+   * pasien yang dilayaninya keluar tanpa mengubah stat atau skor pemain.
+   */
+  private updateLoket2(
+    dt: number,
+    walkable: readonly (readonly boolean[])[],
+    seats: WaitingSeat[],
+    callbacks: RoleControllerCallbacks,
+    dict: ReturnType<typeof getDictionary>,
+  ): void {
+    const b = KASIR_BALANCE.bantuanLoket;
+    if (this.tutorialMode) {
+      this.loket2Dibuka = false;
+      return;
+    }
+    const ambang = b.ambangAntrean[this.difficulty];
+    if (!this.loket2Dibuka && this.queue.length >= ambang) {
+      this.loket2Dibuka = true;
+      callbacks.showToast(dict.gameplay.toastLoket2Dibuka);
+      callbacks.requestHudSync();
+    } else if (
+      this.loket2Dibuka &&
+      this.pasienLoket2 === null &&
+      this.queue.length < Math.max(2, ambang - 1)
+    ) {
+      this.loket2Dibuka = false;
+    }
+
+    const p2 = this.pasienLoket2;
+    if (p2) {
+      this.stepPatientStateMachine(p2, -1, dt, walkable, seats);
+      if (p2.phase === "served" && !p2.moving && p2.path.length === 0) {
+        p2.facing = "up";
+        // Rekan dipanggil pergi (mis. menyampaikan pesan): pasien menunggu di loket
+        if (this.pembantuLoketSiap) this.sisaLayanLoket2 -= dt;
+        if (this.sisaLayanLoket2 <= 0) {
+          this.pasienLoket2 = null;
+          this.removeAndSendPatientToExit(p2, walkable, seats);
+          callbacks.showToast(
+            formatTemplate(dict.gameplay.toastLoket2Selesai, { patient: p2.patientName }),
+          );
+          callbacks.requestHudSync();
+        }
+      }
+      return;
+    }
+
+    if (!this.loket2Dibuka || !this.pembantuLoketSiap) return;
+    // Pasien kedua di antrean (pasien terdepan tetap untuk pemain) yang sudah menunggu
+    for (let i = 1; i < this.queue.length; i += 1) {
+      const pt = this.queue[i];
+      if (!pt || pt.id === this.activePatientId) continue;
+      const siapDipanggil =
+        (pt.phase === "seated" && pt.seatedDuration >= MIN_SEATED_BEFORE_CALL_SECONDS) ||
+        (pt.phase === "arriving" && pt.seatId === null && !pt.moving && pt.path.length === 0);
+      if (!siapDipanggil) continue;
+      this.queue.splice(i, 1);
+      this.pasienLoket2 = pt;
+      this.sisaLayanLoket2 = b.lamaLayanDetik[this.difficulty];
+      this.promotePatientToCounterNow(pt, walkable, seats, COUNTER2_FRONT_SLOT);
+      callbacks.requestHudSync();
+      return;
+    }
   }
 
   private resetActiveWorkflow(): void {

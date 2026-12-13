@@ -411,6 +411,7 @@ export class PharmacyGameEngine {
   >();
   /** Staf ruangan tetangga di peta gabungan yang ikut bekerja (rutinitas saja, tanpa event). */
   private readonly stafTetangga = new Map<RoleId, PengaturStaf>();
+  private tokohLoketBantuan: StaffCharacterId | null = null;
   /** Kanvas kerja kecil untuk menggambar & menyinari staf tetangga (dipakai ulang tiap frame). */
   private kanvasStafTetangga: HTMLCanvasElement | null = null;
   private salinanStafTetangga: HTMLCanvasElement | null = null;
@@ -2402,6 +2403,22 @@ export class PharmacyGameEngine {
       bolehBicara,
     );
     if (datang) this.bukaCutsceneKedatangan(datang);
+    this.aturLoketBantuan(pengatur);
+  }
+
+  /** Rekan apoteker membuka loket di sebelah saat antrean ramai (D-41). */
+  private aturLoketBantuan(pengatur: PengaturStaf): void {
+    const rc = this.roleController;
+    if (!rc.getBantuanLoket) return;
+    const bantuan = rc.getBantuanLoket();
+    if (bantuan) {
+      pengatur.tahanDi(bantuan.tokoh, bantuan.titik);
+      this.tokohLoketBantuan = bantuan.tokoh;
+    } else if (this.tokohLoketBantuan) {
+      pengatur.tahanDi(this.tokohLoketBantuan, null);
+      this.tokohLoketBantuan = null;
+    }
+    rc.setPembantuLoketSiap?.(bantuan ? pengatur.diTitikTahan(bantuan.tokoh) : false);
   }
 
   private bukaCutsceneKedatangan(datang: KedatanganStaf): void {

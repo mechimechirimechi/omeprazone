@@ -124,18 +124,8 @@ export const VAS_ROOM_LAYOUT: RoleRoomLayout = {
       benchPart: "rightHalf",
     },
   ],
-  patients: [
-    {
-      id: "v-kahoca",
-      patientId: "kahoca",
-      spawn: { col: 8, row: 5 },
-      waypoints: [
-        { col: 8, row: 5 },
-        { col: 10, row: 5 },
-      ],
-      defaultFacing: "down",
-    },
-  ],
+  // Pasien hanya menunggu di ruang tunggu Kasir; ruangan ini tidak punya pasien latar
+  patients: [],
   staffAndVehicles: [
     {
       id: "car1",

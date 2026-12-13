@@ -300,6 +300,10 @@ export const idDictionary = {
       "Waktu habis! Pasien bingung karena tidak mendapat penjelasan tepat waktu.",
     toastPatientWalkout:
       "{patient} kecewa menunggu terlalu lama dan meninggalkan antrean!",
+    toastLoket2Dibuka:
+      "Antrean ramai: Doc Towa membuka loket DISPENSING 2 untuk membantu.",
+    toastLoket2Selesai: "Doc Towa selesai melayani {patient} di loket 2.",
+    badgeLoket2: "LOKET 2",
     toastNeedRxFirst:
       "Ambil Prescription (Rx) pasien di loket DISPENSING terlebih dahulu!",
 

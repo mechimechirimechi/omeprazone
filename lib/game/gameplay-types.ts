@@ -5,13 +5,14 @@ import type {
   ChibiCharacterId,
   RoleId,
   ShiftLengthId,
+  StaffCharacterId,
 } from "./balance";
 import type { DrugEntry } from "./drugs";
 import type { RandomGameEvent } from "./events";
 import type { RingkasanRacik } from "./racik";
 import type { BentukSediaan } from "./recipes";
 import type { GridPoint } from "./pathfinding";
-import type { StationLabelKey, WaitingSeat } from "./roles/types";
+import type { StationLabelKey, TitikKerjaStaf, WaitingSeat } from "./roles/types";
 import type { ScoreBreakdown } from "./scoring";
 import type { NamaEventTutorial } from "./tutorial";
 import type { EarlyGameOverReason, ShiftStats } from "./stats";
@@ -282,4 +283,11 @@ export interface RoleSessionController {
     hasil: { kode: string; resepId: string; bintang: 1 | 2 | 3 },
     callbacks: RoleControllerCallbacks,
   ): void;
+  /**
+   * Opsional (Kasir): antrean ramai sehingga rekan apoteker perlu membuka loket di sebelah
+   * (`titik` = tempat rekan berdiri melayani, koordinat ruangan). null bila tidak perlu.
+   */
+  getBantuanLoket?(): { tokoh: StaffCharacterId; titik: TitikKerjaStaf } | null;
+  /** Opsional (Kasir): engine memberi tahu apakah rekan sudah berdiri di loket bantuan. */
+  setPembantuLoketSiap?(siap: boolean): void;
 }

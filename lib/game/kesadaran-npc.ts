@@ -205,6 +205,7 @@ export class PengaturStaf {
   private readonly walkable: boolean[][];
   private kedatanganTerakhir: StafHidup | null = null;
   private aktivitasTitipan: AktivitasStaf | null = null;
+  private readonly tahanan = new Map<StafHidup, TitikKerjaStaf>();
 
   constructor(
     layout: RoleRoomLayout,
@@ -272,6 +273,35 @@ export class PengaturStaf {
     }
     this.mulaiTemuiPemain(peminta, ev, tokoh);
     return true;
+  }
+
+  /**
+   * Tahan staf `tokoh` di satu titik kerja (mis. Doc Towa membuka loket 2 saat antrean ramai, D-41).
+   * Staf berjalan ke titik itu begitu tidak punya tugas pesan, lalu berdiam di sana sampai dilepas
+   * (`titik` null) dan kembali ke rutinitasnya.
+   */
+  tahanDi(tokoh: StaffCharacterId, titik: TitikKerjaStaf | null): void {
+    const s = this.staf.find((x) => x.tokoh === tokoh);
+    if (!s) return;
+    if (titik) {
+      this.tahanan.set(s, titik);
+    } else if (this.tahanan.delete(s) && s.tugas === null && s.titikKini !== s.meja) {
+      s.sisaDiam = 0;
+    }
+  }
+
+  /** Staf `tokoh` sudah berdiri di titik tahannya dan tidak sedang membawa pesan. */
+  diTitikTahan(tokoh: StaffCharacterId): boolean {
+    const s = this.staf.find((x) => x.tokoh === tokoh);
+    if (!s) return false;
+    const t = this.tahanan.get(s);
+    return (
+      t !== undefined &&
+      s.tugas === null &&
+      s.titikKini === t &&
+      !s.bergerak &&
+      s.jalur.length === 0
+    );
   }
 
   /** Cutscene ditutup: staf yang bicara kembali ke rutinitasnya. */
@@ -411,6 +441,15 @@ export class PengaturStaf {
       return null;
     }
 
+    // Ditahan di satu titik (loket bantuan): menuju ke sana dulu
+    const tahan = this.tahanan.get(s);
+    if (tahan && s.titikKini !== tahan) {
+      s.titikKini = tahan;
+      this.berangkat(s, tahan);
+      if (s.jalur.length === 0) this.tiba(s);
+      return null;
+    }
+
     // Rutinitas biasa: berjalan ke titik kerja, berdiam sesuai aktivitas, lalu pindah
     if (s.jalur.length > 0 || s.bergerak) {
       this.jalan(s, dt);
@@ -418,7 +457,10 @@ export class PengaturStaf {
       return null;
     }
     s.sisaDiam -= dt;
-    if (s.sisaDiam <= 0) this.pilihTitikBerikut(s);
+    if (s.sisaDiam <= 0) {
+      if (tahan) s.sisaDiam = 1;
+      else this.pilihTitikBerikut(s);
+    }
     return null;
   }
 

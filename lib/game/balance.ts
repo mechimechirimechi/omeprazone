@@ -423,6 +423,16 @@ export const KASIR_BALANCE = {
     patientWalkoutMoral: 12,
     patientWalkoutKacau: 16,
   },
+  /**
+   * Rekan apoteker (Doc Towa) membuka loket DISPENSING 2 saat antrean ramai (D-41).
+   * Ia melayani satu pasien sekali jalan; pasien itu keluar tanpa menambah skor pemain.
+   */
+  bantuanLoket: {
+    /** Jumlah pasien di antrean (termasuk yang sedang dilayani pemain) agar loket 2 dibuka. */
+    ambangAntrean: { mudah: 3, sedang: 4, sulit: 4 } satisfies Record<DifficultyId, number>,
+    /** Lama rekan melayani satu pasien di loket 2 (detik). */
+    lamaLayanDetik: { mudah: 9, sedang: 11, sulit: 13 } satisfies Record<DifficultyId, number>,
+  },
 } as const;
 
 export const ROLE_WORKFLOW_BALANCE = {
