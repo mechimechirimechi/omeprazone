@@ -163,7 +163,7 @@ export function GameHud({
       {/* DEK HUD ATAS ASIMETRIS: Jam RS (kiri) · 4 Vitalitas + Register Uang (tengah) · Ledger & Jeda 48px (kanan) */}
       {/* HUD melayang di atas kanvas layar penuh: ukuran kanvas tidak lagi berubah saat teks tugas membungkus */}
       <div ref={hudAtasRef} data-ui="hud-atas" className="pointer-events-none absolute inset-x-0 top-0 z-(--z-hud) flex flex-col">
-      <header className="pointer-events-auto flex w-full flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] bg-[var(--px-slate-shad)] px-2.5 py-1.5 text-left text-[var(--px-paper)]">
+      <header className="pointer-events-auto flex w-full flex-wrap items-center justify-between gap-2 max-lg:flex-nowrap max-lg:gap-1.5 max-lg:py-1 border-b-2 border-[var(--px-ink)] bg-[var(--px-slate-shad)] px-2.5 py-1.5 text-left text-[var(--px-paper)]">
         {/* Klaster Kiri: Jam Dinding & Unit */}
         <div className="flex items-center gap-2">
           <div className="px-inset-dark flex items-center gap-1.5 px-2 py-0.5">
@@ -172,7 +172,7 @@ export function GameHud({
               {formatClock(hud.clockMinutes)}
             </span>
           </div>
-          <div className="hidden leading-tight sm:block">
+          <div className="hidden leading-tight lg:block">
             <div className="text-xs font-bold text-[var(--px-mint-hi)]">
               {tutorialView
                 ? `${dict.tutorial.hudLabel} · ${dict.roles.kasir.name}`
@@ -189,11 +189,11 @@ export function GameHud({
         </div>
 
         {/* Klaster Tengah: 4 Bar Vitalitas Segmented + Kas Uang */}
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5 max-lg:min-w-0 max-lg:flex-nowrap max-lg:gap-1">
           {vitalBars.map((m) => (
             <div
               key={m.id}
-              className={`flex min-w-[74px] flex-col border-2 bg-[var(--px-ink-dark)] px-1.5 py-1 ${sorot(`hud:${m.id}`)} ${
+              className={`flex min-w-[54px] flex-col border-2 lg:min-w-[74px] bg-[var(--px-ink-dark)] px-1.5 py-1 ${sorot(`hud:${m.id}`)} ${
                 m.critical
                   ? "px-blink-critical border-[var(--px-red)]"
                   : "border-[var(--px-ink)]"
@@ -225,7 +225,7 @@ export function GameHud({
           >
             <PixelIcon name="uang" size={20} />
             <div className="leading-none">
-              <div className="text-xs font-bold text-[var(--px-sterile-shad)]">
+              <div className="hidden text-xs font-bold text-[var(--px-sterile-shad)] lg:block">
                 {dict.hud.uang}
               </div>
               <div className="font-pixel-num text-xs font-bold text-[var(--px-gold)]">
@@ -236,7 +236,7 @@ export function GameHud({
         </div>
 
         {/* Klaster Kanan: Catatan Loket & Tombol Jeda (>= 48px) */}
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2 max-lg:gap-1">
           <div className="hidden items-center gap-2 border-2 border-[var(--px-ink)] bg-[var(--px-ink-dark)] px-2 py-1 text-xs font-bold xl:flex">
             <span className="text-[var(--px-sterile)]">
               {dict.hud.servedShort}:{" "}
@@ -279,7 +279,7 @@ export function GameHud({
               className={`text-xs ${hud.resepBaru ? "px-kilau" : ""}`}
             >
               <PixelIcon name="book" size={16} />
-              <span className="hidden md:inline">{dict.lab.buku.tombolBuka}</span>
+              <span className="hidden xl:inline">{dict.lab.buku.tombolBuka}</span>
             </PixelButton>
           ) : null}
 
@@ -287,10 +287,12 @@ export function GameHud({
             variant="primary"
             sfxCue={hud.paused ? "confirm" : "panel_open"}
             onClick={onTogglePause}
+            aria-label={hud.paused ? dict.hud.resume : dict.hud.pause}
+            title={hud.paused ? dict.hud.resume : dict.hud.pause}
             className="text-xs"
           >
             <PixelIcon name={hud.paused ? "play" : "pause"} size={16} />
-            <span>{hud.paused ? dict.hud.resume : dict.hud.pause}</span>
+            <span className="hidden lg:inline">{hud.paused ? dict.hud.resume : dict.hud.pause}</span>
           </PixelButton>
 
           <PixelButton
@@ -305,7 +307,7 @@ export function GameHud({
             className="text-xs"
           >
             <PixelIcon name="rotate" size={16} />
-            <span className="hidden md:inline">
+            <span className="hidden xl:inline">
               {fullscreen ? dict.hud.fullscreenOff : dict.hud.fullscreenOn}
             </span>
           </PixelButton>

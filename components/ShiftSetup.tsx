@@ -63,12 +63,12 @@ export function ShiftSetup() {
         initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
         transition={PIXEL_STEP_TRANSITION}
-        className="grid max-h-[94vh] w-full max-w-5xl gap-2 overflow-y-auto text-left sm:grid-cols-12 sm:gap-4"
+        className="grid max-h-[94vh] w-full max-w-5xl items-start gap-2 overflow-y-auto text-left sm:grid-cols-12 sm:gap-3"
       >
         {/* KOLOM KIRI (4 kolom): ID Card Apoteker Bertugas + Ringkasan & Satu Aksi Utama */}
-        <aside className="px-panel-slate flex flex-col justify-between p-3 sm:col-span-4">
+        <aside className="px-panel-slate flex flex-col gap-2.5 p-2.5 sm:col-span-4">
           <div>
-            <div className="mb-3 flex items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] pb-2">
+            <div className="mb-2 flex items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] pb-2">
               <PixelButton
                 variant="slate"
                 sfxCue="cancel"
@@ -95,26 +95,24 @@ export function ShiftSetup() {
                 <div
                   key={charId}
                   onClick={() => setSelectedCharacter(charId)}
-                  className="px-inset-dark mb-3 p-2.5"
+                  className="px-inset-dark flex items-start gap-2.5 p-2"
                 >
-                  <div className="flex items-center gap-2.5">
-                    <div className="border-2 border-[var(--px-ink)] bg-[var(--px-mint)] p-1 shadow-[inset_0_0_0_2px_var(--px-gold)]">
-                      <TalkingBust id={charId} size={64} talking={false} />
-                    </div>
-                    <CharacterSpritePreview spriteId={charId} sizePx={60} />
+                  <div className="shrink-0 border-2 border-[var(--px-ink)] bg-[var(--px-mint)] p-1 shadow-[inset_0_0_0_2px_var(--px-gold)]">
+                    <TalkingBust id={charId} size={48} talking={false} />
                   </div>
-                  <div className="mt-2">
-                    <div className="flex items-center gap-1.5 text-base font-bold text-[var(--px-paper)]">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 text-sm font-bold text-[var(--px-paper)]">
                       {isSel ? <PixelIcon name="check" size={16} /> : null}
                       <span>{info.name}</span>
                     </div>
                     <div className="text-xs font-bold text-[var(--px-gold)]">
                       {info.title}
                     </div>
+                    <p className="mt-1 text-xs leading-snug text-[var(--px-sterile)]">
+                      {info.bio}
+                    </p>
                   </div>
-                  <p className="mt-1.5 text-sm leading-relaxed text-[var(--px-sterile)]">
-                    {info.bio}
-                  </p>
+                  <CharacterSpritePreview spriteId={charId} sizePx={44} className="shrink-0 max-lg:hidden" />
                 </div>
               );
             })}
@@ -165,7 +163,7 @@ export function ShiftSetup() {
         </aside>
 
         {/* KOLOM KANAN (8 kolom): Papan Klip Penugasan Unit & Parameter Shift */}
-        <section className="px-panel-rx flex flex-col justify-between space-y-3.5 p-3 sm:col-span-8 sm:p-3">
+        <section className="px-panel-rx flex flex-col gap-2.5 p-2.5 sm:col-span-8">
           {/* 1. Pemilihan Unit Farmasi dengan Sprite Aset Khas Tiap Unit */}
           <div>
             <div className="mb-2 flex items-center justify-between">
@@ -192,10 +190,10 @@ export function ShiftSetup() {
                     selected={selected}
                     align="left"
                     onClick={() => setSelectedRole(roleId)}
-                    className="text-xs sm:text-sm"
+                    className="text-xs leading-tight max-lg:flex-col max-lg:items-center max-lg:gap-1 max-lg:px-1.5 max-lg:text-center sm:text-sm"
                   >
                     <RoleAssetSprite role={roleId} />
-                    <span className="truncate">{info.name}</span>
+                    <span className="min-w-0 break-words whitespace-normal">{info.name}</span>
                   </PixelButton>
                 );
               })}
