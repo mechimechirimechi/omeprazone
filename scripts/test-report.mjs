@@ -1,4 +1,4 @@
-// Pembuat docs/audit/TEST_REPORT.md dari hasil Vitest, Playwright, cakupan, perf, dan pemindaian rahasia.
+// Pembuat reports/TEST_REPORT.md dari hasil Vitest, Playwright, cakupan, perf, dan pemindaian rahasia.
 import fs from "node:fs";
 import path from "node:path";
 
@@ -71,7 +71,7 @@ if (cov) {
 }
 
 const perf = baca("reports/perf/summary.json");
-const base = baca("docs/audit/baseline.json");
+const base = baca("reports/baseline.json");
 if (perf) {
   tulis("## Metrik performa (sebelum → sesudah)");
   tulis("");
@@ -97,6 +97,6 @@ tulis("- Vitest HTML: `reports/unit/index.html`; cakupan: `reports/coverage/inde
 tulis("- Lighthouse: `reports/perf/lighthouse-menu.html` (JSON di sebelahnya)");
 tulis("- Pemindaian rahasia: `reports/security/secrets.json`");
 
-fs.mkdirSync("docs/audit", { recursive: true });
-fs.writeFileSync("docs/audit/TEST_REPORT.md", baris.join("\n") + "\n");
-console.log("docs/audit/TEST_REPORT.md diperbarui");
+fs.mkdirSync("reports", { recursive: true });
+fs.writeFileSync("reports/TEST_REPORT.md", baris.join("\n") + "\n");
+console.log("reports/TEST_REPORT.md diperbarui");

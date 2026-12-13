@@ -190,12 +190,12 @@ tulisRingkasan();
 const meleset = hasil.metrics.filter((m) => !m.lulus);
 console.log(`test:perf: ${hasil.metrics.length} metrik, ${meleset.length} di luar target`);
 for (const m of hasil.metrics) console.log(` ${m.lulus ? "✓" : "✗"} ${m.nama}: ${m.nilai} (target ${m.target})`);
-// Metrik yang meleset dicatat (dan dijelaskan di docs/audit/AUDIT.md), tidak menggagalkan suite;
+// Metrik yang meleset dicatat di ringkasan, tidak menggagalkan suite;
 // kegagalan teknis pengukuran tetap menggagalkan.
 process.exit(gagal ? 1 : 0);
 
 function tulisRingkasan() {
-  const base = (() => { try { return JSON.parse(fs.readFileSync("docs/audit/baseline.json", "utf8")); } catch { return {}; } })();
+  const base = (() => { try { return JSON.parse(fs.readFileSync("reports/baseline.json", "utf8")); } catch { return {}; } })();
   for (const m of hasil.metrics) m.sebelum = base[m.id] ?? null;
   fs.writeFileSync(path.join(OUT, "summary.json"), JSON.stringify(hasil, null, 2));
   const md = [
