@@ -5,6 +5,7 @@ import type { BadgeId } from "@/lib/game/badges";
 import {
   type CharacterId,
   type DifficultyId,
+  ROLE_IDS,
   type RoleId,
   SHIFT_CLOCK_BALANCE,
   type ShiftLengthId,
@@ -302,26 +303,43 @@ export const useGameStore = create<GameUiState>((set, get) => ({
         STORAGE_KEYS.tutorialStatus,
       );
 
+      // Tiap kunci dibaca terpisah: satu nilai rusak tidak boleh mereset pengaturan lain (AUD-24).
+      const volume = (mentah: string | null, bawaan: number) => {
+        const n = mentah === null ? NaN : Number(mentah);
+        return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : bawaan;
+      };
+      const jsonAman = (mentah: string | null): unknown => {
+        if (!mentah) return null;
+        try {
+          return JSON.parse(mentah) as unknown;
+        } catch {
+          return null;
+        }
+      };
+      const daftarTeks = (v: unknown): string[] =>
+        Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+      const skorTersimpan = jsonAman(savedScores);
+      const skorBersih: Partial<Record<RoleId, number>> = {};
+      if (skorTersimpan && typeof skorTersimpan === "object" && !Array.isArray(skorTersimpan)) {
+        for (const [k, v] of Object.entries(skorTersimpan as Record<string, unknown>)) {
+          if ((ROLE_IDS as readonly string[]).includes(k) && typeof v === "number" && Number.isFinite(v)) {
+            skorBersih[k as RoleId] = v;
+          }
+        }
+      }
+
       set({
         locale: "id",
-        musicVolume:
-          savedMusic !== null
-            ? Math.max(0, Math.min(100, Number(savedMusic)))
-            : 70,
-        sfxVolume:
-          savedSfx !== null ? Math.max(0, Math.min(100, Number(savedSfx))) : 85,
+        musicVolume: volume(savedMusic, 70),
+        sfxVolume: volume(savedSfx, 85),
         isMuted: savedMuted === "1",
         visualHintsEnabled:
           savedVisualHints !== null ? savedVisualHints !== "0" : true,
-        localBestScores: savedScores
-          ? (JSON.parse(savedScores) as Partial<Record<RoleId, number>>)
-          : {},
-        unlockedBadges: savedBadges
-          ? (JSON.parse(savedBadges) as string[])
-          : [],
-        completedRolesHistory: savedRoles
-          ? (JSON.parse(savedRoles) as RoleId[])
-          : [],
+        localBestScores: skorBersih,
+        unlockedBadges: daftarTeks(jsonAman(savedBadges)),
+        completedRolesHistory: daftarTeks(jsonAman(savedRoles)).filter(
+          (r): r is RoleId => (ROLE_IDS as readonly string[]).includes(r),
+        ),
         tutorialStatus:
           savedTutorial === "selesai" || savedTutorial === "dilewati"
             ? savedTutorial

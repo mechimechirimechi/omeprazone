@@ -45,3 +45,16 @@ Dikerjakan:
 Hasil tes: lint lulus, typecheck lulus, build lulus, unit + security vitest 102/102 lulus, `npm audit` 0 (0 high/critical), pemindaian rahasia 0, test:perf: JS awal 194 KB gzip (target ≤ 200 KB).
 Belum bisa dijalankan di sini: `tests/security/browser.spec.ts` (Playwright, Chromium tidak tersedia, D-09). RLS di Supabase asli belum terverifikasi; diuji di PGlite.
 
+
+## 2026-12-12 s.d. 2026-12-13 — Fase G (audit ulang, bot, aset, UI, admin, kamera)
+
+Dikerjakan:
+- Bot headless Kasir penuh di 3 kesulitan (`tests/unit/bot-kasir.test.ts`), AUD-15.
+- Aset: WebP lossless, cache-first SW v6, `Cache-Control` immutable, sprite shift disiapkan sebelum mulai (D-21, AUD-16).
+- UI: gaya jendela pixel pastel untuk seluruh UI, kontras ≥ 4,5:1, tata letak rapat, dialog Akun dua kolom (D-22, D-23, AUD-17, AUD-18).
+- Mode admin: peran di database, konfirmasi password, 404 seragam, batas laju, blokir akun, hapus skor, log audit, migrasi `0003_admin.sql` (belum dijalankan ke produksi), langkah manual README 6.0b (D-24, AUD-21..23).
+- Permintaan pemilik 2026-12-13: HUD ponsel satu baris, layar Pilih Unit tanpa gap, kamera mengikuti pemain dengan peta diperbesar, garis bantu cahaya ke tujuan, pencahayaan tiap ruangan, untuk semua unit (D-25, D-26, AUD-19). "Semua map terhubung" masuk BACKLOG.
+- Audit ulang: tidak ada `console.log`/`TODO`/`any` di kode aplikasi, listener dan timer seimbang, tidak ada `eval`/`dangerouslySetInnerHTML`, `npm audit` 0, pembacaan `localStorage` diperkuat (AUD-24), catatan format (AUD-25).
+
+Hasil tes lokal: lint, typecheck, build lulus; vitest 157/157 lulus (unit + keamanan); `npm audit` 0.
+E2E, layout, dan perf dijalankan oleh CI (Chromium tidak tersedia di sini, D-09).
