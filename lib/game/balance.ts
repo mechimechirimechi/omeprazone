@@ -152,6 +152,21 @@ export const DYNAMIC_LIGHT_BALANCE = {
   kecepatanKedip: 2.4,
 } as const;
 
+/** Animasi stasiun Lab Racik di kanvas: gelembung labu & uap (backlog). */
+export const LAB_ANIM_BALANCE = {
+  gelembung: 3,
+  /** Putaran naik per detik (normal / saat Lab Racik sedang jadi target tugas). */
+  kecepatan: 0.6,
+  kecepatanAktif: 1.3,
+  /** Tinggi naik gelembung (piksel logis). */
+  tinggi: 20,
+  uap: 2,
+  kecepatanUap: 0.35,
+  tinggiUap: 26,
+  warnaGelembung: "#B9F3E4",
+  warnaUap: "#F2F4F7",
+} as const;
+
 /** Diorama latar menu/pembuka (bukan gameplay). */
 export const DIORAMA_BALANCE = {
   /** Batas frame per detik animasi latar (menghemat CPU HP lambat). */

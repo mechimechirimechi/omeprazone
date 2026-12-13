@@ -15,6 +15,7 @@ import {
   CANVAS_BALANCE,
   GUIDE_BALANCE,
   DYNAMIC_LIGHT_BALANCE,
+  LAB_ANIM_BALANCE,
   LIGHTING_BALANCE,
   type CharacterId,
   type DifficultyId,
@@ -3403,6 +3404,7 @@ export class PharmacyGameEngine {
       item.obj = null;
     }
 
+    this.gambarAnimasiLab(ctx);
     this.gambarCahayaDinamis(ctx);
 
     const dict = ambilTeks(this.locale);
@@ -3520,6 +3522,41 @@ export class PharmacyGameEngine {
   private readonly kolamGambar: ItemGambarUrut[] = [];
   private readonly urutanGambar: ItemGambarUrut[] = [];
   private jumlahGambar = 0;
+
+  /** Gelembung naik dari labu dan uap tipis di atas meja Lab Racik (lebih ramai saat jadi target). */
+  private gambarAnimasiLab(ctx: CanvasRenderingContext2D): void {
+    if (this.hintSystem.isReducedMotion()) return;
+    const { tileSize, gridOffsetY } = CANVAS_BALANCE;
+    const L = LAB_ANIM_BALANCE;
+    const target = this.targetSaatIni();
+    for (const st of this.layout.stations) {
+      if (st.labelKey !== "labRacik") continue;
+      const aktif = target.includes(st.id);
+      const laju = aktif ? L.kecepatanAktif : L.kecepatan;
+      const t = this.worldAnimSeconds;
+      const x0 = Math.round((st.col + st.widthTiles * 0.3) * tileSize);
+      const y0 = Math.round(gridOffsetY + st.row * tileSize + 6);
+      ctx.save();
+      ctx.fillStyle = L.warnaGelembung;
+      for (let k = 0; k < L.gelembung; k += 1) {
+        const fase = (t * laju + k / L.gelembung) % 1;
+        ctx.globalAlpha = 0.9 * (1 - fase);
+        const x = x0 + Math.round(Math.sin(t * 3 + k * 2.1) * 2) + k * 3;
+        const y = y0 - Math.round(fase * L.tinggi);
+        const ukuran = fase < 0.5 ? 3 : 2;
+        ctx.fillRect(x, y, ukuran, ukuran);
+      }
+      ctx.fillStyle = L.warnaUap;
+      for (let k = 0; k < L.uap; k += 1) {
+        const fase = (t * L.kecepatanUap + k / L.uap) % 1;
+        ctx.globalAlpha = (aktif ? 0.45 : 0.3) * Math.sin(fase * Math.PI);
+        const x = x0 + 14 + Math.round(Math.sin(t * 1.3 + k * 3) * 3);
+        const y = y0 - 4 - Math.round(fase * L.tinggiUap);
+        ctx.fillRect(x, y, 5 + Math.round(fase * 3), 3);
+      }
+      ctx.restore();
+    }
+  }
 
   // ---------------------------------------------------------------------------
   // Cahaya dinamis: pendar sumber cahaya stasiun + siklus pagi → sore (backlog)
