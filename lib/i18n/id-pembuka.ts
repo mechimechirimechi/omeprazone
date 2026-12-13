@@ -31,6 +31,7 @@ export const pembukaMenuControl = {
   fullscreenAria: "Layar Penuh",
   muteAria: "Suara (M)",
   susiName: "Doc Susi",
+  menuUtamaAria: "Menu Utama",
 } as const;
 
 export const pembukaRoleDefaultTasks = {

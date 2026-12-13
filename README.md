@@ -23,6 +23,26 @@ Game web simulasi pelayanan instalasi farmasi rumah sakit 2D *top-down pixel-art
 
 ---
 
+## Pembaruan Terbaru: 14 Desember 2026 (branch `audit/mobile-lab-auth`)
+
+Ringkasan perubahan terbaru. Alasan tiap keputusan ada di [`docs/audit/DECISIONS.md`](docs/audit/DECISIONS.md) (D-41 s.d. D-48) dan temuan audit di [`docs/audit/AUDIT.md`](docs/audit/AUDIT.md) (AUD-26 s.d. AUD-36).
+
+| Bagian | Perubahan |
+|---|---|
+| Pasien dan staf | Pasien hanya menunggu di ruang tunggu Kasir. Saat antrean ramai, Doc Towa membuka loket 2 dan ikut melayani. Keluhan pasien di ruangan lain dibawa staf yang berjalan mendekat (Ezra di Unit VAS, Suster Sooda di Rawat Inap, Doc Towa dari Kasir). |
+| Kurir Ezra | Mengambil paket dari rak atau mobil, membawanya, lalu menaruhnya di meja. Kurir Gudang membawa paket ke dok. |
+| Visual | Barang di atas meja dan perabot punya bayangan. Bayangan lantai yang hilang di lobi ditambahkan. |
+| Aset | Gambar yang gagal dimuat di sebagian browser kini diganti gambar biasa, dicoba ulang 2 kali, dan dimuat lagi saat internet kembali. |
+| Tutorial | Akhir tutorial ditutup tirai transisi sebelum layar pilih shift, tidak lagi langsung berganti. |
+| Mode Mudah | Saat sisa waktu shift tinggal setengah, jalur cahaya dan panah "Ambil di sini/Antar ke sini" muncul otomatis di stasiun tujuan. |
+| Kinerja menu | Render React di layar pembuka dikurangi (satu render saat aset siap, potret bicara memakai animasi CSS). |
+
+Pemeriksaan lokal setelah perubahan: typecheck, lint, dan build lulus; tes unit 227 dari 227 lulus; tes keamanan 100 dari 100 lulus; pemindai rahasia 0 temuan; `npm audit` 0 kerentanan. Tes browser (E2E, tata letak, kinerja) berjalan di GitHub Actions.
+
+Langkah manual pemilik tidak berubah: jalankan migrasi `0002`, `0003`, dan `0004` di Supabase SQL Editor (Bagian 6) bila belum. Tidak ada env Vercel baru. Merge ke `main` menunggu persetujuan pemilik.
+
+---
+
 ## 2. Metode Pengembangan
 
 Proyek ini dikembangkan menggunakan pendekatan **Iterative & Incremental Phased Development** (pengembangan bertahap dan berulang):

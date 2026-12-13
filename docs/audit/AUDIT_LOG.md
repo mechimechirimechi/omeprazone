@@ -121,3 +121,10 @@ Dikerjakan:
 Dikerjakan:
 - Ditemukan pasien acak masih muncul sebagai pembicara cutscene di Unit VAS dan Rawat Inap. Sekarang keluhan dibawa Ezra (VAS) dan Suster Sooda (Rawat Inap) yang berjalan mendekat; Doc Towa menyusul bila karakter Kasir sedang di ruangan lain.
 - Tes engine headless baru untuk D-46 (toast dan jalur saat petunjuk visual mati). Unit 227/227 lulus.
+
+## 2026-12-14 — Dokumentasi audit ulang
+
+Dikerjakan:
+- `docs/audit/AUDIT.md`: temuan AUD-26 s.d. AUD-36.
+- `README.md`: bagian "Pembaruan Terbaru" setelah tabel teknologi (ditempatkan di luar bagian yang diubah PR dokumentasi #1 agar tidak bentrok).
+- Teks `aria-label` Menu Utama dipindah ke kamus teks.
