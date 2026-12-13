@@ -119,6 +119,16 @@ class AuthMemori implements PenyediaAuth {
     for (const [k, v] of this.segar) if (v === userId) this.segar.delete(k);
   }
 
+  async hapusAkun(userId: string) {
+    const p = this.penggunaId.get(userId);
+    if (!p) return false;
+    this.cabutSemua(userId);
+    this.penggunaId.delete(userId);
+    this.akun.delete(p.username);
+    this.progres.delete(userId);
+    return true;
+  }
+
   async muatProgres(userId: string) {
     return this.progres.get(userId)?.progres ?? null;
   }
@@ -195,6 +205,10 @@ class SkorMemori implements PenyimpanSkor {
     };
     this.baris.push({ ...entry, userId: s.userId, nonce: s.shiftNonce });
     return { ok: true, entry };
+  }
+  async hapusMilik(userId: string) {
+    this.baris = this.baris.filter((b) => b.userId !== userId);
+    return true;
   }
 }
 

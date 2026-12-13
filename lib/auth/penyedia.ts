@@ -30,6 +30,8 @@ export interface PenyediaAuth {
   usernameDari(userId: string): Promise<string | null>;
   muatProgres(userId: string): Promise<unknown | null>;
   simpanProgres(userId: string, progres: ProgresResep, resepTerbuka: readonly string[]): Promise<boolean>;
+  /** Hapus akun beserta profil & progres (cascade). Semua sesi ikut tidak berlaku. */
+  hapusAkun(userId: string): Promise<boolean>;
 }
 
 export interface PenyimpanBatasLaju {
@@ -74,6 +76,8 @@ export interface PenyimpanSkor {
   daftar(role: string, difficulty: string, shiftLength: string, batas: number): Promise<BarisSkor[] | null>;
   /** Menolak nonce yang sudah dipakai dan skor identik dari akun yang sama dalam 5 menit. */
   simpan(skor: SkorBaru): Promise<HasilSimpanSkor>;
+  /** Hapus semua skor milik akun (dipakai saat pemilik menghapus akunnya). */
+  hapusMilik(userId: string): Promise<boolean>;
 }
 
 export interface RingkasanAdmin {
