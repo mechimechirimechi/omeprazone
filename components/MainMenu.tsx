@@ -1,14 +1,13 @@
 "use client";
 
-import { m } from "framer-motion";
 import { GAME_TITLE } from "@/lib/config";
 import { ROLE_IDS } from "@/lib/game/balance";
 import { toggleGameFullscreen } from "@/lib/game/fullscreen";
 import { useGameStore } from "@/lib/store/game-store";
+import { pembukaMenuControl } from "@/lib/i18n/id-pembuka";
 import { ambilTeks } from "@/lib/teks";
 import {
   GameIconBadge,
-  PIXEL_STEP_TRANSITION,
   PixelButton,
   PixelIcon,
 } from "./ui/PixelUI";
@@ -40,11 +39,8 @@ export function MainMenu() {
              (Hanya berada di atas dinding utara sehingga tidak menutupi karakter)
          ====================================================================== */}
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <m.header
-          initial={{ opacity: 0, y: -6 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={PIXEL_STEP_TRANSITION}
-          className="px-panel-slate flex items-center gap-2 px-3.5 py-2 text-left text-[var(--px-paper)]"
+        <header
+          className="px-panel-slate px-masuk-turun flex items-center gap-2 px-3.5 py-2 text-left text-[var(--px-paper)]"
         >
           <div className="flex items-center border-2 border-[var(--px-ink)] bg-[var(--px-ink-dark)] px-1 pt-0.5 shadow-[inset_0_0_0_2px_var(--px-gold)]">
             <GameIconBadge size={40} />
@@ -78,7 +74,7 @@ export function MainMenu() {
               </span>
             </div>
           </div>
-        </m.header>
+        </header>
 
         <div className="flex items-center gap-2">
           <PixelButton
@@ -123,12 +119,9 @@ export function MainMenu() {
              Seluruh karakter staf & pasien di kanvas latar terlihat utuh tanpa tertutup!
          ====================================================================== */}
       <div className="my-auto flex w-full items-center justify-center sm:justify-end">
-        <m.nav
-          aria-label="Menu Utama"
-          initial={{ opacity: 0, x: 8 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={PIXEL_STEP_TRANSITION}
-          className="px-panel-clinical flex w-full max-w-[320px] flex-col gap-2.5 p-3.5 text-left"
+        <nav
+          aria-label={pembukaMenuControl.menuUtamaAria}
+          className="px-panel-clinical px-masuk-kanan flex w-full max-w-[320px] flex-col gap-2.5 p-3.5 text-left"
         >
           {/* Satu-satunya Aksi Utama */}
           <PixelButton
@@ -223,7 +216,7 @@ export function MainMenu() {
           <p className="border-t-2 border-[var(--px-sterile-shad)] pt-1.5 text-sm leading-snug text-[var(--px-ink-muted)]">
             {dict.common.educationalDisclaimer}
           </p>
-        </m.nav>
+        </nav>
       </div>
 
       <div className="pointer-events-none h-1" />

@@ -1,24 +1,25 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { m } from "framer-motion";
 import { GAME_TITLE } from "@/lib/config";
 import { playUiSfx, unlockWebAudio } from "@/lib/game/audio";
 import { toggleGameFullscreen } from "@/lib/game/fullscreen";
 import { hasBrowserShortcutModifier } from "@/lib/game/input";
+import {
+  formatPembuka,
+  pembukaLoading,
+  pembukaMenuControl,
+} from "@/lib/i18n/id-pembuka";
 import { useGameStore } from "@/lib/store/game-store";
-import { ambilTeks, formatTeks } from "@/lib/teks";
 import { TalkingBust } from "./TalkingBust";
 import {
   GameIconBadge,
-  PIXEL_STEP_TRANSITION,
   PixelButton,
   PixelIcon,
   PixelSegmentedBar,
 } from "./ui/PixelUI";
 
 export function LoadingScreen() {
-  const locale = useGameStore((s) => s.locale);
   const loadProgress = useGameStore((s) => s.loadProgress);
   const assetsReady = useGameStore((s) => s.assetsReady);
   const setScreen = useGameStore((s) => s.setScreen);
@@ -27,24 +28,15 @@ export function LoadingScreen() {
   const sfxVolume = useGameStore((s) => (s.isMuted ? 0 : s.sfxVolume));
 
   const [tipIndex, setTipIndex] = useState(0);
-  const [shiftPrepared, setShiftPrepared] = useState(false);
-
-  const dict = ambilTeks(locale);
+  // Tombol siap muncul langsung saat aset siap (satu render, bukan dua; TTI menu, D-47).
+  const shiftPrepared = assetsReady;
 
   useEffect(() => {
     const id = window.setInterval(() => {
-      setTipIndex((prev) => (prev + 1) % dict.loading.tips.length);
+      setTipIndex((prev) => (prev + 1) % pembukaLoading.tips.length);
     }, 4500);
     return () => window.clearInterval(id);
-  }, [dict.loading.tips.length]);
-
-  useEffect(() => {
-    if (!assetsReady) return;
-    const timer = window.setTimeout(() => {
-      setShiftPrepared(true);
-    }, 260);
-    return () => window.clearTimeout(timer);
-  }, [assetsReady]);
+  }, []);
 
   const enterLobby = useCallback(() => {
     unlockWebAudio();
@@ -70,15 +62,15 @@ export function LoadingScreen() {
   }, [shiftPrepared, enterLobby]);
 
   const cycleTip = () => {
-    setTipIndex((prev) => (prev + 1) % dict.loading.tips.length);
+    setTipIndex((prev) => (prev + 1) % pembukaLoading.tips.length);
     playUiSfx("click", sfxVolume);
   };
 
   const statusText = !assetsReady
-    ? formatTeks(dict.loading.loadingAssets, { percent: loadProgress })
-    : dict.loading.preparingShift;
+    ? formatPembuka(pembukaLoading.loadingAssets, { percent: loadProgress })
+    : pembukaLoading.preparingShift;
 
-  const currentTip = dict.loading.tips[tipIndex] ?? dict.loading.tips[0] ?? "";
+  const currentTip = pembukaLoading.tips[tipIndex] ?? pembukaLoading.tips[0] ?? "";
 
   return (
     <div className="px-safe-pad relative z-10 flex h-full w-full flex-col justify-between overflow-y-auto p-2.5 sm:p-3">
@@ -86,11 +78,8 @@ export function LoadingScreen() {
           BAGIAN ATAS: PLAKAT JUDUL RINGKAS + TOMBOL SUARA / LAYAR PENUH
          ====================================================================== */}
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <m.header
-          initial={{ opacity: 0, y: -8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={PIXEL_STEP_TRANSITION}
-          className="px-panel-slate flex items-center gap-2 px-3.5 py-2 text-left sm:px-4 sm:py-2.5"
+        <header
+          className="px-panel-slate px-masuk-turun-tampak flex items-center gap-2 px-3.5 py-2 text-left sm:px-4 sm:py-2.5"
         >
           <div className="flex items-center border-2 border-[var(--px-ink)] bg-[var(--px-ink-dark)] px-1 pt-0.5 shadow-[inset_0_0_0_2px_var(--px-gold)]">
             <GameIconBadge size={40} />
@@ -104,13 +93,13 @@ export function LoadingScreen() {
               {GAME_TITLE}
             </h1>
           </div>
-        </m.header>
+        </header>
 
         <div className="flex items-center gap-2">
           <PixelButton
             variant={isMuted ? "warn" : "slate"}
             sfxCue="click"
-            aria-label={dict.menu.muteAria}
+            aria-label={pembukaMenuControl.muteAria}
             onClick={() => toggleMute()}
             className="text-xs"
           >
@@ -123,7 +112,7 @@ export function LoadingScreen() {
           <PixelButton
             variant="slate"
             sfxCue="click"
-            aria-label={dict.menu.fullscreenAria}
+            aria-label={pembukaMenuControl.fullscreenAria}
             onClick={toggleGameFullscreen}
             className="px-1.5"
           >
@@ -140,11 +129,8 @@ export function LoadingScreen() {
           Kiri: Potret bicara Doc Susi + Tips Klinis (klik untuk ganti tip)
           Kanan: Bar muat aset -> berganti langsung menjadi tombol SAYA SUDAH SIAP!
          ====================================================================== */}
-      <m.section
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={PIXEL_STEP_TRANSITION}
-        className="px-panel-slate mx-auto flex w-full max-w-4xl flex-col gap-2 p-3 text-left text-[var(--px-paper)] sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-4 sm:py-3"
+      <section
+        className="px-panel-slate px-masuk-naik-tampak mx-auto flex w-full max-w-4xl flex-col gap-2 p-3 text-left text-[var(--px-paper)] sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-4 sm:py-3"
       >
         {/* Kiri: Doc Susi + Tips Farmasi Klinis */}
         <button
@@ -159,10 +145,10 @@ export function LoadingScreen() {
           <div className="min-w-0 flex-1">
             <div className="mb-0.5 flex items-center gap-2">
               <span className="text-xs font-bold tracking-wider text-[var(--px-gold-hi)]">
-                {dict.characters.susi.name} · {dict.loading.tipsLabel}
+                {pembukaMenuControl.susiName} · {pembukaLoading.tipsLabel}
               </span>
               <span className="font-pixel-num border border-[var(--px-ink)] bg-[var(--px-ink-dark)] px-1.5 py-0.5 text-xs font-bold text-[var(--px-mint-hi)]">
-                {tipIndex + 1}/{dict.loading.tips.length}
+                {tipIndex + 1}/{pembukaLoading.tips.length}
               </span>
             </div>
             <p className="text-sm leading-snug text-[var(--px-paper)]">
@@ -184,12 +170,12 @@ export function LoadingScreen() {
               >
                 <span className="flex items-center gap-2">
                   <PixelIcon name="play" size={20} />
-                  <span>{dict.loading.readyButton}</span>
+                  <span>{pembukaLoading.readyButton}</span>
                 </span>
                 <PixelIcon name="arrow-right" size={16} />
               </PixelButton>
               <div className="text-xs font-bold text-[var(--px-sterile-shad)]">
-                {dict.loading.pressEnterHint}
+                {pembukaLoading.pressEnterHint}
               </div>
             </div>
           ) : (
@@ -211,7 +197,7 @@ export function LoadingScreen() {
             </div>
           )}
         </div>
-      </m.section>
+      </section>
     </div>
   );
 }

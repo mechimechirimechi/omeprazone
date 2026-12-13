@@ -49,6 +49,11 @@ export const gantiPasswordAkun = (passwordLama: string, passwordBaru: string) =>
     keHasil(await panggil("/api/auth/password", { method: "POST", body: JSON.stringify({ passwordLama, passwordBaru }) })),
   );
 
+export const hapusAkunSendiri = (password: string, konfirmasi: string) =>
+  aman(async () =>
+    keHasil(await panggil("/api/auth/hapus", { method: "POST", body: JSON.stringify({ password, konfirmasi }) })),
+  );
+
 export async function muatProgresAkun(): Promise<unknown | null> {
   try {
     const r = await panggil("/api/progress");

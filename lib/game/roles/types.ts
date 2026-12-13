@@ -127,6 +127,26 @@ export interface StaffOrVehiclePlacement {
   variantCol?: number;
 }
 
+/** Aktivitas staf di titik kerjanya (dipakai untuk ikon gelembung dan keterangan cutscene). */
+export type AktivitasStaf = "melayani" | "stok" | "catat" | "antar";
+
+/** Titik kerja staf di ruangannya: tempat berdiri, arah hadap (0 bawah, 1 kiri, 2 kanan, 3 atas), dan aktivitasnya. */
+export interface TitikKerjaStaf {
+  col: number;
+  row: number;
+  hadap: 0 | 1 | 2 | 3;
+  aktivitas: AktivitasStaf;
+  /** Sedang menangani pasien/obat sehingga tidak bisa ditinggal untuk menyampaikan pesan rekan. */
+  sibuk: boolean;
+  /**
+   * Paket (kurir): `ambil` mengangkat paket dari permukaan di depan staf, `taruh` meletakkannya.
+   * Staf yang membawa paket hanya menuju titik `taruh`; yang tangannya kosong tidak ke titik `taruh`.
+   */
+  paket?: "ambil" | "taruh";
+  /** Paket yang ditaruh tetap terlihat menumpuk di permukaan itu (mis. meja MAIL RX). */
+  simpanPaket?: boolean;
+}
+
 export interface FloorZone {
   col: number;
   row: number;
@@ -146,6 +166,11 @@ export interface RoleRoomLayout {
   seats?: readonly WaitingSeatConfig[];
   patients: readonly DynamicPatientSpawn[];
   staffAndVehicles: readonly StaffOrVehiclePlacement[];
+  /**
+   * Rutinitas kerja staf bernama, per id penempatan. Titik pertama yang dipakai adalah meja asal
+   * (posisi penempatan), lalu staf bergiliran ke titik-titik ini sesuai tupoksinya.
+   */
+  rutinitasStaf?: Readonly<Record<string, readonly TitikKerjaStaf[]>>;
 }
 
 export function buildWalkableMatrix(layout: RoleRoomLayout): boolean[][] {
@@ -253,4 +278,25 @@ export function buildWalkableForActor(
     }
   }
   return copy;
+}
+
+/** Paket berpindah dari permukaan ke tangan (`ambil`) atau sebaliknya (`taruh`); t 0→1 (D-42). */
+export interface GerakPaket {
+  t: number;
+  ambil: boolean;
+  meja: { col: number; row: number };
+  simpan: boolean;
+}
+
+/** Tumpukan paket yang terlihat di satu permukaan (mis. meja MAIL RX, RECEIVING DOCK). */
+export interface TumpukanPaket {
+  col: number;
+  row: number;
+  jumlah: number;
+}
+
+/** Paket yang dibawa satu karakter untuk digambar. */
+export interface PaketDibawa {
+  bawa: boolean;
+  gerak: GerakPaket | null;
 }

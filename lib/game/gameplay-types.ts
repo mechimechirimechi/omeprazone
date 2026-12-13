@@ -5,13 +5,14 @@ import type {
   ChibiCharacterId,
   RoleId,
   ShiftLengthId,
+  StaffCharacterId,
 } from "./balance";
 import type { DrugEntry } from "./drugs";
 import type { RandomGameEvent } from "./events";
 import type { RingkasanRacik } from "./racik";
 import type { BentukSediaan } from "./recipes";
 import type { GridPoint } from "./pathfinding";
-import type { StationLabelKey, WaitingSeat } from "./roles/types";
+import type { PaketDibawa, StationLabelKey, TitikKerjaStaf, TumpukanPaket, WaitingSeat } from "./roles/types";
 import type { ScoreBreakdown } from "./scoring";
 import type { NamaEventTutorial } from "./tutorial";
 import type { EarlyGameOverReason, ShiftStats } from "./stats";
@@ -49,6 +50,8 @@ export interface QueuedVisualNpc {
   phase?: PatientPhase;
   seatRow?: number;
   seatedPose?: SeatedActionKind;
+  /** Paket di tangan (kurir), termasuk animasi mengambil/menaruhnya (D-42). */
+  paket?: PaketDibawa;
 }
 
 export interface ShelfOptionView {
@@ -112,6 +115,8 @@ export type ActiveGameplayModal =
       /** Pembicara cutscene (potret setengah badan) & namanya. */
       speakerId: ChibiCharacterId;
       speakerName: string;
+      /** Cara staf menghubungi karakter (datang, titip pesan lewat rekan, atau telepon); null bila langsung. */
+      keterangan: string | null;
       remainingSeconds: number;
       totalSeconds: number;
     }
@@ -154,6 +159,8 @@ export type ActiveGameplayModal =
       kode: string;
       resepId: string;
       pemesan: string;
+      /** Kelipatan batch (1 = biasa, 2–3 = grosir). */
+      kali: number;
       /** Bertambah tiap kali lab dibuka; dipakai UI untuk me-reset mini-game. */
       sesi: number;
       resepTerbuka: readonly string[];
@@ -190,6 +197,8 @@ export interface PermintaanRacik {
   kode: string;
   resepId: string;
   pemesan: string;
+  /** Kelipatan batch racikan grosir (Ruang Packing); tidak ada = 1. */
+  kali?: number;
 }
 
 export interface ActiveOrderHudChip {
@@ -215,6 +224,12 @@ export interface ShiftRecapData {
   scoreBreakdown: ScoreBreakdown;
   newlyUnlockedBadges: readonly BadgeId[];
   isNewPersonalBest: boolean;
+  /** Log aksi untuk validasi skor di server: detik bermain & waktu tiap layanan/kesalahan (D-35). */
+  logAksi: {
+    detikMain: number;
+    waktuLayani: readonly number[];
+    waktuSalah: readonly number[];
+  };
 }
 
 export interface RoleControllerCallbacks {
@@ -270,4 +285,13 @@ export interface RoleSessionController {
     hasil: { kode: string; resepId: string; bintang: 1 | 2 | 3 },
     callbacks: RoleControllerCallbacks,
   ): void;
+  /**
+   * Opsional (Kasir): antrean ramai sehingga rekan apoteker perlu membuka loket di sebelah
+   * (`titik` = tempat rekan berdiri melayani, koordinat ruangan). null bila tidak perlu.
+   */
+  getBantuanLoket?(): { tokoh: StaffCharacterId; titik: TitikKerjaStaf } | null;
+  /** Opsional (Kasir): engine memberi tahu apakah rekan sudah berdiri di loket bantuan. */
+  setPembantuLoketSiap?(siap: boolean): void;
+  /** Paket yang terlihat di permukaan ruangan ini (mis. kiriman kurir di RECEIVING DOCK). */
+  getTumpukanPaket?(): readonly TumpukanPaket[];
 }

@@ -1,3 +1,11 @@
+import {
+  pembukaLoading,
+  pembukaMenuControl,
+  pembukaOrientation,
+  pembukaRoleDefaultTasks,
+  pembukaTransisi,
+} from "./id-pembuka";
+
 export const idDictionary = {
   common: {
     educationalDisclaimer:
@@ -12,27 +20,18 @@ export const idDictionary = {
     minutesShort: "mnt",
     secondsShort: "dtk",
   },
-  orientation: {
-    title: "Putar ponsel ke mode landscape",
-    description:
-      "Area farmasi dan panel HUD dirancang melebar agar rak obat serta antrean pasien nyaman disentuh.",
-    continueAnyway: "Tetap lanjutkan",
-  },
+  orientation: pembukaOrientation,
+  transisi: pembukaTransisi,
   loading: {
-    loadingAssets: "Memuat aset... {percent}%",
-    preparingShift: "Menyiapkan shift...",
-    readyButton: "SAYA SUDAH SIAP!",
-    pressEnterHint: "Tekan ENTER / SPASI atau klik tombol untuk masuk",
-    nextTipButton: "Tip Berikutnya",
-    castStripLabel: "Tim Klinis & Pasien Hari Ini",
-    stageReadyTag: "INSTALASI SIAP · 08:00",
-    tipsLabel: "Tips Farmasi Klinis",
-    tips: [
-      "Waspadai obat LASA (Look-Alike Sound-Alike) seperti Amlodipine 5mg vs Amiloride 5mg atau Losec vs Lasix sebelum dispensing.",
-      "Terapkan prinsip FEFO (First Expired, First Out) pada drug storage: keluarkan batch terdekat yang masih valid, jangan pernah serahkan expired drug.",
-      "Sediaan Cold Chain seperti Insulin Glargine wajib disimpan pada suhu 2–8°C dan tidak boleh dikirim melalui paket reguler.",
-      "Saat counseling pasien pengguna Budesonide MDI (corticosteroid inhaler), ingatkan kumur air bersih setelah inhalasi untuk mencegah oral candidiasis.",
-    ],
+    loadingAssets: pembukaLoading.loadingAssets,
+    preparingShift: pembukaLoading.preparingShift,
+    readyButton: pembukaLoading.readyButton,
+    pressEnterHint: pembukaLoading.pressEnterHint,
+    nextTipButton: pembukaLoading.nextTipButton,
+    castStripLabel: pembukaLoading.castStripLabel,
+    stageReadyTag: pembukaLoading.stageReadyTag,
+    tipsLabel: pembukaLoading.tipsLabel,
+    tips: [...pembukaLoading.tips],
   },
   menu: {
     startPlay: "MULAI MAIN",
@@ -47,8 +46,8 @@ export const idDictionary = {
     totalBestLabel: "Total Skor",
     unitsClearedLabel: "Unit Tuntas",
     badgesProgressLabel: "Lencana",
-    fullscreenAria: "Layar Penuh",
-    muteAria: "Suara (M)",
+    fullscreenAria: pembukaMenuControl.fullscreenAria,
+    muteAria: pembukaMenuControl.muteAria,
     activePharmacistHeader: "Apoteker Penanggung Jawab",
     hospitalRosterHeader: "Tim Medis & Staf Farmasi",
     departmentsBoardHeader: "Papan 5 Unit Instalasi Farmasi",
@@ -125,31 +124,31 @@ export const idDictionary = {
       name: "Kasir",
       badge: "Outpatient Dispensing",
       desc: "Layani antrean pasien, baca Prescription (Rx), ambil sediaan tepat di rak (awas LASA trap), serahkan obat, dan jawab Patient Counseling.",
-      defaultTask: "Menunggu pasien Outpatient berikutnya tiba di loket...",
+      defaultTask: pembukaRoleDefaultTasks.kasir,
     },
     gudang: {
       name: "Gudang",
       badge: "Medical Store & FEFO",
       desc: "Terima kiriman kardus di Receiving Dock, pilih batch sesuai FEFO di Drug Shelf, dan antarkan troli ke Unit Dispatch.",
-      defaultTask: "Menunggu kiriman stok atau permintaan indent unit...",
+      defaultTask: pembukaRoleDefaultTasks.gudang,
     },
     rawat_inap: {
       name: "Rawat Inap",
       badge: "Inpatient & Unit Dose",
       desc: "Terima order perawat/dokter termasuk STAT Order, ambil obat Unit Dose di rak, dan susun ke Ward Trolley.",
-      defaultTask: "Memantau permintaan Inpatient Ward dari perawat & dokter...",
+      defaultTask: pembukaRoleDefaultTasks.rawat_inap,
     },
     vas: {
       name: "Unit VAS",
       badge: "Drive-Thru & Mail Rx",
       desc: "Siapkan obat, verifikasi nama pasien di jendela Drive-Thru, dan cegah pengiriman Cold Chain lewat pos reguler.",
-      defaultTask: "Memantau antrean mobil Drive-Thru dan meja Mail Rx...",
+      defaultTask: pembukaRoleDefaultTasks.vas,
     },
     packing: {
       name: "Ruang Packing",
       badge: "Pre-Packing & PPE",
       desc: "Kenakan PPE bersih di Handwash Station, ambil stok obat, hitung jumlah tablet secara tepat di Packing Table, dan kirim ke Ready Tray.",
-      defaultTask: "Siapkan PPE lalu kemas sediaan obat sesuai kuota resep...",
+      defaultTask: pembukaRoleDefaultTasks.packing,
     },
   },
   difficulties: {
@@ -303,6 +302,10 @@ export const idDictionary = {
       "Waktu habis! Pasien bingung karena tidak mendapat penjelasan tepat waktu.",
     toastPatientWalkout:
       "{patient} kecewa menunggu terlalu lama dan meninggalkan antrean!",
+    toastLoket2Dibuka:
+      "Antrean ramai: Doc Towa membuka loket DISPENSING 2 untuk membantu.",
+    toastLoket2Selesai: "Doc Towa selesai melayani {patient} di loket 2.",
+    badgeLoket2: "LOKET 2",
     toastNeedRxFirst:
       "Ambil Prescription (Rx) pasien di loket DISPENSING terlebih dahulu!",
 
@@ -340,12 +343,27 @@ export const idDictionary = {
     pantryQuickEffect: "+20 Tenaga · +18 Stamina · +2 Moral",
     pantryMealTitle: "Makan & Istirahat Duduk (+18 mnt game)",
     pantryMealEffect: "+42 Tenaga · +35 Stamina · +6 Moral",
+    toastBantuanSetengahWaktu:
+      "Waktu tinggal setengah! Ikuti jalur cahaya ke tujuan berikutnya.",
+    bantuanAmbilDiSini: "Ambil di sini",
+    bantuanAntarKeSini: "Antar ke sini",
     toastPantryRested: "Selesai istirahat di Pantri — Tenaga & Stamina pulih!",
 
     // Modal Random Event
     eventModalTimer: "Keputusan dalam {seconds} dtk",
     eventChoiceHint: "Pilih tanggapan: 1/2/3, panah + Enter, atau klik",
     toastEventTimeout: "Terlambat merespons situasi mendadak! Kacau meningkat.",
+    npcDatang: "{nama} menghampirimu",
+    npcKeluhanPasien: "{nama} datang menyampaikan keluhan pasien",
+    npcTitipPesan: "{nama} membawa pesan dari {asal}",
+    npcTitipPesanSibuk: "{nama} membawa pesan dari {asal} yang sedang {aktivitas}",
+    npcTelepon: "Telepon dari {nama} · {unit}",
+    aktivitasStaf: {
+      melayani: "melayani pasien",
+      stok: "mengambil stok",
+      catat: "mencatat",
+      antar: "mengantar paket",
+    },
 
     // Fase 3: Gudang, Rawat Inap, VAS, Packing
     toastNoActiveOrderYet:
@@ -990,6 +1008,8 @@ export const idDictionary = {
   telepon: {
     tugasAngkat: "Telepon berdering! Angkat di TELEPON KLINIS sebelum berhenti.",
     toastBerdering: "Telepon klinis berdering — hampiri dan angkat (E / klik).",
+    toastDariStaf:
+      "{nama} menelepon dari {unit} — hampiri telepon klinis dan angkat (E / klik).",
     toastTidakDiangkat:
       "Telepon tidak diangkat — penelepon kecewa (Moral turun, Kacau naik).",
   },
@@ -1086,12 +1106,18 @@ export const idDictionary = {
     tujuanLoket: "loket",
     tujuanTray: "Ready Tray",
     taskRacik: "Racik {nama} di Lab Racik untuk {pemesan}",
+    taskRacikGrosir:
+      "Racik {nama} grosir ×{kali} di Lab Racik untuk {pemesan} — semua takaran dikali {kali}",
+    grosirLabel: "Grosir ×{kali}",
+    grosirPetunjuk:
+      "Batch grosir ×{kali}: target tiap bahan sudah dikali {kali}, toleransi tetap ±{toleransi} bagian.",
     taskSerahKasir: "Serahkan racikan {nama} ke {pemesan} di loket",
     taskSerahPacking: "Taruh racikan {kode} di Ready Tray",
     rxRacikanLabel: "RACIKAN",
     rxRacikanPetunjuk:
       "Buat di Lab Racik. Cek takaran di buku resep saku (R) atau di Perpustakaan.",
     chipRacikan: "RACIKAN",
+    chipRacikanGrosir: "RACIKAN GROSIR ×{kali}",
     badgeRacik: "RACIK!",
     badgeBawa: "RACIKAN",
     buku: {
@@ -1173,6 +1199,13 @@ export const idDictionary = {
     tombolMasuk: "Masuk",
     tombolDaftar: "Buat akun",
     tombolKeluar: "Keluar",
+    hapusJudul: "Hapus akun",
+    hapusPenjelasan:
+      "Akun, progres resep, dan semua skormu di papan peringkat dihapus permanen. Ini tidak bisa dibatalkan.",
+    hapusPasswordLabel: "Password sekarang",
+    hapusKonfirmasiLabel: "Ketik HAPUS untuk konfirmasi",
+    tombolHapus: "Hapus akun permanen",
+    berhasilHapus: "Akunmu sudah dihapus.",
     tombolGanti: "Ganti password",
     tombolSimpanPassword: "Simpan password baru",
     tombolTutup: "Tutup",
@@ -1201,6 +1234,9 @@ export const idDictionary = {
       passwordLemah: "Password terlalu lemah. Pakai lebih banyak karakter berbeda.",
       passwordTidakSama: "Kedua password tidak sama.",
       passwordLamaSalah: "Password sekarang salah.",
+      passwordSalah: "Password salah.",
+      konfirmasiHapus: "Ketik HAPUS dan isi password untuk menghapus akun.",
+      adminTakBisaHapus: "Akun admin tidak bisa dihapus dari sini. Cabut peran admin dulu.",
       perluMasuk: "Masuk dulu untuk memakai fitur ini.",
       belumTersedia: "Akun belum tersedia di server ini. Kamu tetap bisa bermain sebagai tamu.",
       layananSibuk: "Layanan akun sedang tidak bisa dihubungi. Coba lagi nanti.",
@@ -1265,13 +1301,49 @@ export const idDictionary = {
       blokir_akun: "Memblokir akun",
       buka_blokir_akun: "Membuka blokir akun",
       hapus_skor: "Menghapus skor",
+      ganti_username: "Mengganti username",
+      reset_password: "Mereset password",
+      ekspor_csv: "Mengekspor skor (CSV)",
+    },
+    tombolGantiNama: "Ganti nama",
+    tombolResetPassword: "Reset password",
+    tombolEkspor: "Unduh CSV",
+    gantiNamaJudul: "Ganti username {username}",
+    gantiNamaInfo: "Pakai untuk nama yang tidak pantas. Nama di skor lamanya ikut berganti. Pemain masuk dengan nama baru.",
+    usernameBaru: "Username baru",
+    simpan: "Simpan",
+    yakinReset: "Reset password {username}? Semua sesinya dikeluarkan dan password lama tidak berlaku lagi.",
+    passwordSementaraJudul: "Password sementara untuk {username}",
+    passwordSementaraInfo:
+      "Hanya tampil sekali. Berikan ke pemilik akun lewat jalur pribadi, lalu minta dia menggantinya di panel Akun.",
+    salin: "Salin",
+    tersalin: "Tersalin",
+    tutup: "Tutup",
+    csv: {
+      waktu: "Waktu",
+      pemain: "Nama di papan",
+      akun: "Akun",
+      peran: "Peran",
+      kesulitan: "Kesulitan",
+      durasi: "Durasi",
+      skor: "Skor",
+      dilayani: "Dilayani",
+      kesalahan: "Kesalahan",
     },
     galat: {
       password: "Password salah.",
       kedaluwarsa: "Mode admin sudah berakhir. Konfirmasi password lagi.",
       diriSendiri: "Kamu tidak bisa memblokir akunmu sendiri.",
+      diriSendiriUbah: "Ubah akunmu sendiri lewat panel Akun.",
+      usernameTidakSah: "Username baru tidak sah (3–20 huruf kecil, angka, atau garis bawah).",
+      gagalUbah: "Akun tidak ditemukan, atau akun admin (tidak bisa diubah dari sini).",
       gagal: "Aksi gagal. Akun admin tidak bisa diblokir, atau data sudah berubah.",
     },
+  },
+  petaGabungan: {
+    masukRuang:
+      "Kamu masuk area {unit}. Di sini kamu hanya bisa mengambil yang dibutuhkan tugasmu.",
+    aksesUnitLain: "Kamu bisa mengakses ini ketika bekerja menjadi {unit}.",
   },
   controlsSummary: {
     title: "Ringkasan Kontrol PC & Sentuh",

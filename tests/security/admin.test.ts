@@ -10,7 +10,10 @@ import {
   tanganiBlokirAkunAdmin,
   tanganiDaftarAkunAdmin,
   tanganiDaftarSkorAdmin,
+  tanganiEksporSkorAdmin,
+  tanganiGantiUsernameAdmin,
   tanganiHapusSkorAdmin,
+  tanganiResetPasswordAdmin,
   tanganiKeluarAdmin,
   tanganiMasukAdmin,
   tanganiRingkasanAdmin,
@@ -97,6 +100,19 @@ const RUTE_DATA = [
     jalur: "/api/admin/skor",
     badan: { id: "22222222-2222-4222-8222-222222222222" },
   },
+  {
+    nama: "ganti username",
+    fn: tanganiGantiUsernameAdmin,
+    jalur: "/api/admin/akun/username",
+    badan: { userId: "22222222-2222-4222-8222-222222222222", username: "nama_baru" },
+  },
+  {
+    nama: "reset password",
+    fn: tanganiResetPasswordAdmin,
+    jalur: "/api/admin/akun/reset",
+    badan: { userId: "22222222-2222-4222-8222-222222222222" },
+  },
+  { nama: "ekspor csv", fn: tanganiEksporSkorAdmin, jalur: "/api/admin/ekspor" },
 ] as const;
 
 function panggil(
@@ -528,6 +544,102 @@ describe("aksi admin", () => {
     let terakhir = 0;
     for (let i = 0; i < 130; i++)
       terakhir = (await panggil(RUTE_DATA[0], a.kuki)).status;
+    expect(terakhir).toBe(429);
+  });
+});
+
+describe("admin lanjutan: ganti username, reset password, ekspor CSV", () => {
+  const panggilAksi = (fn: typeof tanganiGantiUsernameAdmin, jalur: string, kuki: Kuki, badan?: unknown) =>
+    denganLayananAdmin(fn, l)(permintaan(jalur, { badan, cookie: kuki }));
+  const masukSebagai = (username: string, password = PW) =>
+    denganLayanan(tanganiMasuk, l)(permintaan("/api/auth/login", { badan: { username, password } }));
+
+  it("ganti username: pemain masuk dengan nama baru, nama lama tidak berlaku, log tercatat", async () => {
+    const admin = await adminAktif();
+    const p = await daftar("nama_kasar");
+    const res = await panggilAksi(tanganiGantiUsernameAdmin, "/api/admin/akun/username", admin.kuki, { userId: p.id, username: "Pemain_Rapi" });
+    expect(res.status).toBe(200);
+    expect(await json(res)).toEqual({ ok: true, username: "pemain_rapi" });
+    expect((await masukSebagai("nama_kasar")).status).toBe(401);
+    expect((await masukSebagai("pemain_rapi")).status).toBe(200);
+    expect(await json(await denganLayanan(tanganiSaya, l)(permintaan("/api/auth/me", { cookie: p.kuki })))).toEqual({ username: "pemain_rapi" });
+    const log = await l.admin.daftarAudit(10);
+    expect(log.some((b) => b.aksi === "ganti_username" && b.target === p.id)).toBe(true);
+  });
+
+  it("ganti username menolak nama tidak sah, nama terpakai, diri sendiri, dan akun admin", async () => {
+    const admin = await adminAktif();
+    const p = await daftar("pemain_satu");
+    await daftar("pemain_dua");
+    const lain = await daftar("admin_lain");
+    jadikanAdminUji(lain.id);
+    const g = (badan: unknown) => panggilAksi(tanganiGantiUsernameAdmin, "/api/admin/akun/username", admin.kuki, badan);
+    expect((await g({ userId: p.id, username: "a" })).status).toBe(422);
+    expect((await g({ userId: p.id, username: "<script>" })).status).toBe(422);
+    expect((await g({ userId: p.id, username: "admin" })).status).toBe(422);
+    expect((await g({ userId: p.id, username: "pemain_dua" })).status).toBe(409);
+    expect((await g({ userId: admin.id, username: "nama_baru" })).status).toBe(422);
+    expect((await g({ userId: lain.id, username: "nama_baru" })).status).toBe(409);
+    expect((await g({ userId: p.id, username: "nama_baru", admin: true })).status).toBe(400);
+    expect((await masukSebagai("pemain_satu")).status).toBe(200);
+  });
+
+  it("reset password: sandi sementara acak sekali tampil, sesi lama & password lama mati, tidak tercatat di log", async () => {
+    const admin = await adminAktif();
+    const p = await daftar("lupa_sandi");
+    const res = await panggilAksi(tanganiResetPasswordAdmin, "/api/admin/akun/reset", admin.kuki, { userId: p.id });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toContain("no-store");
+    const { passwordSementara } = (await json(res)) as { passwordSementara: string };
+    expect(passwordSementara.length).toBeGreaterThanOrEqual(20);
+    expect(await json(await denganLayanan(tanganiSaya, l)(permintaan("/api/auth/me", { cookie: p.kuki })))).toEqual({ username: null });
+    expect((await masukSebagai("lupa_sandi")).status).toBe(401);
+    expect((await masukSebagai("lupa_sandi", passwordSementara)).status).toBe(200);
+    const kedua = (await json(await panggilAksi(tanganiResetPasswordAdmin, "/api/admin/akun/reset", admin.kuki, { userId: p.id }))) as { passwordSementara: string };
+    expect(kedua.passwordSementara).not.toBe(passwordSementara);
+    const log = JSON.stringify(await l.admin.daftarAudit(20));
+    expect(log).toContain("reset_password");
+    expect(log).not.toContain(passwordSementara);
+  });
+
+  it("reset password menolak diri sendiri dan akun admin lain", async () => {
+    const admin = await adminAktif();
+    const lain = await daftar("admin_dua");
+    jadikanAdminUji(lain.id);
+    expect((await panggilAksi(tanganiResetPasswordAdmin, "/api/admin/akun/reset", admin.kuki, { userId: admin.id })).status).toBe(422);
+    expect((await panggilAksi(tanganiResetPasswordAdmin, "/api/admin/akun/reset", admin.kuki, { userId: lain.id })).status).toBe(409);
+    expect((await masukSebagai("admin_dua")).status).toBe(200);
+  });
+
+  it("ekspor CSV: unduhan no-store, sel rumus dinetralkan, batas laju, log tercatat", async () => {
+    const admin = await adminAktif();
+    // Nama di papan selalu username (huruf kecil/angka/_), jadi sisipkan baris jahat langsung ke penyimpanan memori.
+    const skor = l.skor as unknown as { baris: Record<string, unknown>[] };
+    skor.baris.push({
+      id: "33333333-3333-4333-8333-333333333333",
+      player_name: '=HYPERLINK("http://jahat.test","klik")',
+      character_id: "susi",
+      role: "kasir",
+      difficulty: "mudah",
+      shift_length: "pendek",
+      score: 10,
+      served: 1,
+      mistakes: 0,
+      created_at: new Date().toISOString(),
+      userId: "tanpa-akun",
+      nonce: "n1",
+    });
+    const res = await panggilAksi(tanganiEksporSkorAdmin, "/api/admin/ekspor", admin.kuki);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("text/csv");
+    expect(res.headers.get("cache-control")).toContain("no-store");
+    expect(res.headers.get("content-disposition")).toContain("attachment");
+    const teks = await res.text();
+    expect(teks).toContain(`"'=HYPERLINK(""http://jahat.test"",""klik"")"`);
+    expect(teks).not.toMatch(/(^|,)"=/m);
+    expect((await l.admin.daftarAudit(10)).some((b) => b.aksi === "ekspor_csv")).toBe(true);
+    let terakhir = 0;
+    for (let i = 0; i < 12; i += 1) terakhir = (await panggilAksi(tanganiEksporSkorAdmin, "/api/admin/ekspor", admin.kuki)).status;
     expect(terakhir).toBe(429);
   });
 });

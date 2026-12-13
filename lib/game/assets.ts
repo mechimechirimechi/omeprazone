@@ -511,92 +511,6 @@ export const ASSET_MANIFEST: readonly AssetDefinition[] = [
     rows: 1,
     generated: true,
   },
-  ...([
-    "panel-clinical",
-    "panel-slate",
-    "panel-rx-clipboard",
-    "panel-alert",
-  ] as const).map((name) => ({
-    id: `ui-${name}`,
-    src: `/assets/ui/${name}.png`,
-    category: "ui" as const,
-    width: 48,
-    height: 48,
-    frameWidth: 48,
-    frameHeight: 48,
-    columns: 1,
-    rows: 1,
-    generated: true,
-  })),
-  ...([
-    "panel-inset",
-    "panel-inset-dark",
-    "btn-primary-normal",
-    "btn-primary-hover",
-    "btn-primary-pressed",
-    "btn-secondary-normal",
-    "btn-secondary-hover",
-    "btn-secondary-pressed",
-    "btn-slate-normal",
-    "btn-slate-hover",
-    "btn-slate-pressed",
-    "btn-warn-normal",
-    "btn-warn-hover",
-    "btn-warn-pressed",
-    "btn-danger-normal",
-    "btn-danger-hover",
-    "btn-danger-pressed",
-    "btn-disabled",
-    "btn-selected",
-    "btn-selected-dark",
-  ] as const).map((name) => ({
-    id: `ui-${name}`,
-    src: `/assets/ui/${name}.png`,
-    category: "ui" as const,
-    width: 36,
-    height: 36,
-    frameWidth: 36,
-    frameHeight: 36,
-    columns: 1,
-    rows: 1,
-    generated: true,
-  })),
-  {
-    id: "ui-bar-frame",
-    src: "/assets/ui/bar-frame.png",
-    category: "ui",
-    width: 24,
-    height: 24,
-    frameWidth: 24,
-    frameHeight: 24,
-    columns: 1,
-    rows: 1,
-    generated: true,
-  },
-  {
-    id: "ui-panel-strip-thin",
-    src: "/assets/ui/panel-strip-thin.png",
-    category: "ui",
-    width: 24,
-    height: 24,
-    frameWidth: 24,
-    frameHeight: 24,
-    columns: 1,
-    rows: 1,
-    generated: true,
-  },
-  {
-    id: "ui-panel-ticket-thin",
-    src: "/assets/ui/panel-ticket-thin.png",
-    category: "ui",
-    width: 24,
-    height: 24,
-    frameWidth: 24,
-    frameHeight: 24,
-    columns: 1,
-    rows: 1,
-    generated: true,
-  },
 ];
 
 export interface LoadedAssetEntry {
@@ -634,50 +548,89 @@ export function getChibiPatientAssetId(
   return `${prefix}-${patientId}-${facing}`;
 }
 
+/**
+ * Aset tahap 1: hanya yang kecil dan dipakai sejak layar pembuka (tileset, item, ikon UI kecil),
+ * kira-kira 20 KB. Semua sprite karakter, potret, dan strip ikon besar menunggu pemain
+ * meninggalkan layar pembuka (`mulaiAsetGame`) supaya unduhan awal halaman tetap kecil.
+ */
 export function isCriticalAsset(def: AssetDefinition): boolean {
   if (def.category === "tiles" || def.category === "items") return true;
-  if (def.id.startsWith("char-")) return true;
-  if (
-    def.id === "portrait-susi-talk" ||
-    def.id === "ui-game-icon-strip" ||
+  return (
     def.id === "ui-hint-sparkle" ||
     def.id === "ui-stat-icons" ||
     def.id === "ui-icons-sheet" ||
     def.id === "ui-phone-ring-waves" ||
     def.id === "npc-drive-thru-car"
-  ) {
-    return true;
-  }
-  return false;
+  );
 }
 
-function loadAssetIntoRegistry(
-  def: AssetDefinition,
-  registry: AssetRegistry,
-): Promise<void> {
-  return new Promise<void>((resolve) => {
+/** Urutan tahap 2: sprite tokoh utama & strip ikon HUD dulu, lalu sisanya. */
+function prioritasTahapDua(def: AssetDefinition): number {
+  if (def.id.startsWith("char-susi") || def.id === "portrait-susi-talk" || def.id === "ui-game-icon-strip") return 0;
+  if (def.id.startsWith("char-")) return 1;
+  return 2;
+}
+
+/** Percobaan ulang unduhan gambar yang gagal (jaringan seluler putus sesaat, Safari membatalkan permintaan). */
+const COBA_ULANG_ASET = { kali: 2, jedaMs: 500 } as const;
+
+function muatGambar(src: string): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
     const img = new window.Image();
     img.decoding = "async";
-
-    const finish = (
-      status: "loaded" | "error",
-      loadedImg: HTMLImageElement | null,
-    ) => {
-      registry.set(def.id, {
-        def,
-        image: loadedImg,
-        status,
-      });
-      resolve();
-    };
-
-    img.onload = () => finish("loaded", img);
-    img.onerror = () => finish("error", null);
-    img.src = def.src;
+    img.onload = () => resolve(img.naturalWidth > 0 ? img : null);
+    img.onerror = () => resolve(null);
+    img.src = src;
   });
 }
 
+async function loadAssetIntoRegistry(
+  def: AssetDefinition,
+  registry: AssetRegistry,
+): Promise<void> {
+  // Sebagian browser (terutama Safari seluler) sesekali membatalkan unduhan saat banyak gambar
+  // dimuat sekaligus. Tanpa percobaan ulang, aset itu tetap kotak placeholder sampai halaman dimuat ulang.
+  for (let coba = 0; coba <= COBA_ULANG_ASET.kali; coba += 1) {
+    if (coba > 0) {
+      await new Promise((r) => window.setTimeout(r, COBA_ULANG_ASET.jedaMs * coba));
+    }
+    const src = coba === 0 ? def.src : `${def.src}?coba=${coba}`;
+    const img = await muatGambar(src);
+    if (img) {
+      registry.set(def.id, { def, image: img, status: "loaded" });
+      return;
+    }
+  }
+  registry.set(def.id, { def, image: null, status: "error" });
+  pasangMuatUlangSaatOnline(registry);
+}
+
+const registriMenungguOnline = new Set<AssetRegistry>();
+/** Saat koneksi kembali, aset yang gagal dimuat dicoba lagi tanpa memuat ulang halaman. */
+function pasangMuatUlangSaatOnline(registry: AssetRegistry): void {
+  if (registriMenungguOnline.has(registry)) return;
+  registriMenungguOnline.add(registry);
+  window.addEventListener(
+    "online",
+    () => {
+      registriMenungguOnline.delete(registry);
+      for (const entry of registry.values()) {
+        if (entry.status === "error") void loadAssetIntoRegistry(entry.def, registry);
+      }
+    },
+    { once: true },
+  );
+}
+
 let asetTertunda: { selesai: Promise<void>; mulaiSekarang: () => void } | null = null;
+
+/**
+ * Memulai pemuatan aset tahap 2 tanpa menunggu. Dipanggil saat pemain meninggalkan layar
+ * pembuka, jadi unduhan sprite tidak ikut membebani halaman pertama.
+ */
+export function mulaiAsetGame(): void {
+  asetTertunda?.mulaiSekarang();
+}
 
 /**
  * Memulai pemuatan aset tahap 2 seketika dan menunggu sampai selesai (paling lama `batasMs`),
@@ -702,27 +655,12 @@ export async function preloadAllAssets(
   }
 
   const critical = ASSET_MANIFEST.filter(isCriticalAsset);
-  const deferred = ASSET_MANIFEST.filter((def) => !isCriticalAsset(def));
+  const deferred = ASSET_MANIFEST.filter((def) => !isCriticalAsset(def)).sort(
+    (a, b) => prioritasTahapDua(a) - prioritasTahapDua(b),
+  );
   const criticalTotal = critical.length;
 
-  let completed = 0;
-  onProgress?.(0, 0, criticalTotal);
-
-  // Tahap 1: Muat aset inti (< 1 MB total) agar tombol "SAYA SUDAH SIAP!" muncul seketika
-  await Promise.all(
-    critical.map((def) =>
-      loadAssetIntoRegistry(def, registry).then(() => {
-        completed += 1;
-        const pct = Math.min(100, Math.round((completed / criticalTotal) * 100));
-        onProgress?.(pct, completed, criticalTotal);
-      }),
-    ),
-  );
-
-  // Tahap 2: sisa sprite pasien, staf, & potret talk dimuat saat browser senggang
-  // (tidak bersaing dengan render menu / LCP). Registry diisi bertahap; gambar yang
-  // belum siap digambar sebagai placeholder oleh engine. `percepatAsetTertunda()` memulai
-  // tahap ini seketika (mis. saat pemain menekan Mulai Shift).
+  // Tahap 2 disiapkan lebih dulu agar `mulaiAsetGame()` yang dipanggil cepat tidak hilang.
   if (deferred.length > 0) {
     let mulai: (() => void) | null = null;
     const selesai = new Promise<void>((resolve) => {
@@ -737,14 +675,40 @@ export async function preloadAllAssets(
       selesai,
       mulaiSekarang: () => mulai?.(),
     };
-    if (typeof window.requestIdleCallback === "function") {
-      window.requestIdleCallback(() => mulai?.(), { timeout: 2500 });
-    } else {
-      window.setTimeout(() => mulai?.(), 800);
-    }
   }
 
+  let completed = 0;
+  onProgress?.(0, 0, criticalTotal);
+
+  // Tahap 1: aset kecil layar pembuka agar tombol "SAYA SUDAH SIAP!" muncul seketika
+  await Promise.all(
+    critical.map((def) =>
+      loadAssetIntoRegistry(def, registry).then(() => {
+        completed += 1;
+        const pct = Math.min(100, Math.round((completed / criticalTotal) * 100));
+        onProgress?.(pct, completed, criticalTotal);
+      }),
+    ),
+  );
+
+  // Tahap 2 (sprite karakter, potret, strip ikon) TIDAK dimulai otomatis di sini:
+  // dimulai oleh `mulaiAsetGame()` saat pemain masuk menu, atau `percepatAsetTertunda()`.
+  // Gambar yang belum siap digambar sebagai placeholder oleh engine.
   return registry;
+}
+
+/**
+ * Kisi pembulatan posisi sprite: piksel perangkat (1/skala) — bukan piksel logis — agar aktor
+ * yang bergerak bergeser sehalus kamera (kamera juga dibulatkan ke piksel perangkat).
+ * Diatur engine tiap frame lewat `aturSkalaPiksel`; bawaan 1 = piksel logis.
+ */
+let skalaPiksel = 1;
+export function aturSkalaPiksel(skala: number): void {
+  skalaPiksel = Number.isFinite(skala) && skala > 0 ? skala : 1;
+}
+/** Bulatkan koordinat logis ke piksel perangkat terdekat. */
+export function snapPiksel(v: number): number {
+  return Math.round(v * skalaPiksel) / skalaPiksel;
 }
 
 function drawLabeledPlaceholder(
@@ -802,10 +766,10 @@ export function drawSpriteFrameOrPlaceholder(
       safeRow * frameHeight,
       frameWidth,
       frameHeight,
-      Math.round(destX),
-      Math.round(destY),
-      Math.round(destW),
-      Math.round(destH),
+      snapPiksel(destX),
+      snapPiksel(destY),
+      snapPiksel(destW),
+      snapPiksel(destH),
     );
     return;
   }
@@ -839,10 +803,10 @@ export function drawAtlasRegionOrPlaceholder(
       sy,
       sw,
       sh,
-      Math.round(destX),
-      Math.round(destY),
-      Math.round(destW),
-      Math.round(destH),
+      snapPiksel(destX),
+      snapPiksel(destY),
+      snapPiksel(destW),
+      snapPiksel(destH),
     );
     return;
   }

@@ -15,6 +15,14 @@ export const skemaGantiPassword = z
   })
   .strict();
 
+/** Hapus akun: password saat ini + kata konfirmasi persis "HAPUS". */
+export const skemaHapusAkun = z
+  .object({
+    password: z.string().min(1).max(200),
+    konfirmasi: z.literal("HAPUS"),
+  })
+  .strict();
+
 export const skemaProgres = z
   .object({
     versi: z.literal(1),

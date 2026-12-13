@@ -19,6 +19,9 @@ export interface FloorClipBounds {
   height: number;
 }
 
+const lctxCache = new WeakMap<HTMLCanvasElement, CanvasRenderingContext2D>();
+const stampElipsCache = new Map<string, HTMLCanvasElement>();
+
 /**
  * Menggambar elips piksel bertepi tegas (tanpa blur anti-aliasing dan tanpa ctx.shadowBlur)
  * dalam warna hitam solid ke kanvas layer bayangan offscreen.
@@ -35,6 +38,32 @@ function fillPixelCrispEllipse(
   const rx = Math.max(2, Math.round(rxFloat));
   const ry = Math.max(1, Math.round(ryFloat));
 
+  if (typeof document !== "undefined") {
+    const kunci = `${rx}x${ry}`;
+    let stamp = stampElipsCache.get(kunci);
+    if (!stamp) {
+      stamp = document.createElement("canvas");
+      stamp.width = rx * 2;
+      stamp.height = ry * 2 + 1;
+      const sctx = stamp.getContext("2d");
+      if (sctx) {
+        sctx.fillStyle = "#000000";
+        const ryDenom = ry + 0.35;
+        for (let dy = -ry; dy <= ry; dy += 1) {
+          const norm = (dy * dy) / (ryDenom * ryDenom);
+          if (norm >= 1) continue;
+          const halfSpan = Math.max(1, Math.round(rx * Math.sqrt(1 - norm)));
+          sctx.fillRect(rx - halfSpan, ry + dy, halfSpan * 2, 1);
+        }
+        stampElipsCache.set(kunci, stamp);
+      }
+    }
+    if (stampElipsCache.has(kunci)) {
+      lctx.drawImage(stamp, cx - rx, cy - ry);
+      return;
+    }
+  }
+
   const ryDenom = ry + 0.35;
   for (let dy = -ry; dy <= ry; dy += 1) {
     const norm = (dy * dy) / (ryDenom * ryDenom);
@@ -42,6 +71,31 @@ function fillPixelCrispEllipse(
     const halfSpan = Math.max(1, Math.round(rx * Math.sqrt(1 - norm)));
     lctx.fillRect(cx - halfSpan, cy + dy, halfSpan * 2, 1);
   }
+}
+
+/**
+ * Bayangan kontak untuk barang yang berdiri di atas permukaan perabot (bukan lantai).
+ * Lapisan bayangan lantai digambar sebelum perabot sehingga tertutup meja; barang di atas meja
+ * memakai bayangan ini, digambar tepat sebelum barangnya, dengan arah cahaya yang sama.
+ */
+export function gambarBayanganDiPermukaan(
+  ctx: CanvasRenderingContext2D,
+  pusatX: number,
+  alasY: number,
+  lebarBarang: number,
+): void {
+  const { lightOffsetX, lightOffsetY, permukaan } = SHADOW_BALANCE;
+  ctx.save();
+  ctx.globalAlpha = permukaan.alpha;
+  ctx.fillStyle = "#000000";
+  fillPixelCrispEllipse(
+    ctx,
+    pusatX + lightOffsetX,
+    alasY + lightOffsetY,
+    Math.max(permukaan.rxMin, lebarBarang * permukaan.rasioLebar),
+    permukaan.ry,
+  );
+  ctx.restore();
 }
 
 /**
@@ -57,12 +111,25 @@ export function renderShadows(
   floorClip: FloorClipBounds,
   alpha: number = SHADOW_BALANCE.globalAlpha,
 ): void {
-  const lctx = layer.getContext("2d");
-  if (!lctx) return;
+  let lctx = lctxCache.get(layer);
+  if (!lctx) {
+    const got = layer.getContext("2d");
+    if (!got) return;
+    lctx = got;
+    lctxCache.set(layer, lctx);
+  }
 
   lctx.setTransform(1, 0, 0, 1, 0, 0);
   lctx.imageSmoothingEnabled = false;
-  lctx.clearRect(0, 0, layer.width, layer.height);
+  // Hanya area yang berubah yang dibersihkan & digabung (bukan seluruh layer tiap frame):
+  // hasil gambar sama persis, kerja piksel jauh lebih sedikit.
+  const kini = kotakBayangan(shadows, layer.width, layer.height);
+  const lalu = kotakTerakhir.get(layer);
+  const bersih = gabungKotak(lalu ?? null, kini);
+  if (bersih) lctx.clearRect(bersih.x, bersih.y, bersih.w, bersih.h);
+  if (kini) kotakTerakhir.set(layer, kini);
+  else kotakTerakhir.delete(layer);
+  if (!kini) return;
   lctx.fillStyle = "#000000";
 
   for (const s of shadows) {
@@ -80,14 +147,73 @@ export function renderShadows(
   ctx.clip();
   ctx.globalAlpha = alpha;
   ctx.imageSmoothingEnabled = false;
+  // Layer berukuran logis: piksel layer dipetakan 1:1 ke koordinat logis kanvas tujuan
+  const skalaX = CANVAS_BALANCE.logicalWidth / layer.width;
+  const skalaY = CANVAS_BALANCE.logicalHeight / layer.height;
   ctx.drawImage(
     layer,
-    0,
-    0,
-    CANVAS_BALANCE.logicalWidth,
-    CANVAS_BALANCE.logicalHeight,
+    kini.x,
+    kini.y,
+    kini.w,
+    kini.h,
+    kini.x * skalaX,
+    kini.y * skalaY,
+    kini.w * skalaX,
+    kini.h * skalaY,
   );
   ctx.restore();
+}
+
+interface KotakPiksel {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** Kotak terakhir yang terisi bayangan per layer, untuk dibersihkan pada panggilan berikutnya. */
+const kotakTerakhir = new WeakMap<HTMLCanvasElement, KotakPiksel>();
+
+/** Kotak pembatas semua elips (dengan sedikit margin), dijepit ke ukuran layer. */
+export function kotakBayangan(
+  shadows: readonly ShadowSpec[],
+  lebar: number,
+  tinggi: number,
+): KotakPiksel | null {
+  if (shadows.length === 0) return null;
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const s of shadows) {
+    const rx = Math.max(2, Math.round(s.rx)) + 2;
+    const ry = Math.max(1, Math.round(s.ry)) + 2;
+    const cx = Math.round(s.x);
+    const cy = Math.round(s.y);
+    x0 = Math.min(x0, cx - rx);
+    y0 = Math.min(y0, cy - ry);
+    x1 = Math.max(x1, cx + rx);
+    y1 = Math.max(y1, cy + ry);
+  }
+  const x = Math.max(0, Math.floor(x0));
+  const y = Math.max(0, Math.floor(y0));
+  const kanan = Math.min(lebar, Math.ceil(x1));
+  const bawah = Math.min(tinggi, Math.ceil(y1));
+  if (kanan <= x || bawah <= y) return null;
+  return { x, y, w: kanan - x, h: bawah - y };
+}
+
+function gabungKotak(a: KotakPiksel | null, b: KotakPiksel | null): KotakPiksel | null {
+  if (!a) return b;
+  if (!b) return a;
+  const x = Math.min(a.x, b.x);
+  const y = Math.min(a.y, b.y);
+  return {
+    x,
+    y,
+    w: Math.max(a.x + a.w, b.x + b.w) - x,
+    h: Math.max(a.y + a.h, b.y + b.h) - y,
+  };
 }
 
 /**

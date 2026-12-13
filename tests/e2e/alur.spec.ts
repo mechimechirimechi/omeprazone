@@ -49,6 +49,25 @@ test("kamera: peta diperbesar dan karakter selalu di dalam pandangan", async ({ 
   }
 });
 
+test("peta gabungan: lewat pintu ke ruangan unit lain, kamera ikut, dan ada notifikasi", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Keyboard hanya diuji di desktop");
+  await bukaMenu(page);
+  await mulaiShift(page);
+  const a = await state(page);
+  expect(a.ruang).toBe("kasir");
+  await page.keyboard.down("KeyD");
+  await expect
+    .poll(async () => (await state(page)).ruang, { timeout: 8000 })
+    .toBe("rawat_inap");
+  await page.keyboard.up("KeyD");
+  await expect(page.getByText(/Kamu masuk area Rawat Inap/)).toBeVisible();
+  const s = await state(page);
+  const px = s.x * 48 + 24 - s.kamera.x;
+  expect(s.x).toBeGreaterThan(19);
+  expect(px).toBeGreaterThan(0);
+  expect(px).toBeLessThan(s.kamera.lebar);
+});
+
 test("PC: WASD menggerakkan karakter", async ({ page, isMobile }) => {
   test.skip(isMobile, "Keyboard hanya diuji di desktop");
   await bukaMenu(page);

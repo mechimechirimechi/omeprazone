@@ -17,9 +17,11 @@ import {
   ROLE_IDS,
   SCORING_BALANCE,
   SHIFT_LENGTH_IDS,
+  VALIDASI_SKOR_BALANCE,
 } from "@/lib/game/balance";
 import { ambilTeks, formatTeks } from "@/lib/teks";
 import { periksaTokenShift, terbitkanTokenShift } from "./token-shift";
+import { periksaRincianShift, skemaRincianShift } from "./validasi-shift";
 
 const MAKS_KESALAHAN_WAJAR = 400;
 const BATAS_GLOBAL = { jendelaDetik: 60, maks: 30 } as const;
@@ -37,6 +39,8 @@ export const skemaKirimSkor = z
     served: intNonNeg,
     mistakes: intNonNeg,
     shift_token: z.string().min(1).max(512),
+    /** Komponen skor & log aksi shift untuk dihitung ulang di server (D-35). */
+    rincian: skemaRincianShift,
   })
   .strict();
 
@@ -72,7 +76,7 @@ export async function tanganiAmbilSkor(req: NextRequest, layananUji?: LayananAku
 
 export async function tanganiKirimSkor(req: NextRequest, layananUji?: LayananAkun | null): Promise<Response> {
   const l = layananUji === undefined ? ambilLayananAkun() : layananUji;
-  const badan = await bacaJsonAman(req);
+  const badan = await bacaJsonAman(req, VALIDASI_SKOR_BALANCE.badanMaksByte);
   if (!badan.ok) return badan.respons;
   // Tanpa backend: skor hanya disimpan lokal oleh klien.
   if (!l) return jawabJson({ configured: false, savedToSupabase: false }, 200);
@@ -103,6 +107,17 @@ export async function tanganiKirimSkor(req: NextRequest, layananUji?: LayananAku
         kedaluwarsa: "Sesi shift sudah kedaluwarsa.",
       }[token.alasan];
       return galat(pesan, 403);
+    }
+    const rincian = periksaRincianShift(d, d.rincian, Math.max(0, (Date.now() - token.iat) / 1000));
+    if (!rincian.ok) {
+      const pesan = {
+        log: "Log aksi shift tidak cocok dengan skor yang dikirim.",
+        waktu: "Waktu bermain melebihi durasi sesi shift.",
+        laju: "Jumlah pasien dilayani mustahil untuk waktu bermain itu.",
+        stat: "Rincian stat akhir shift tidak wajar.",
+        skor: "Skor tidak cocok dengan hitungan ulang server.",
+      }[rincian.alasan];
+      return galat(pesan, 422);
     }
 
     const tunggu = await l.batas.periksa(

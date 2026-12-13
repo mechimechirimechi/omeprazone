@@ -92,6 +92,15 @@ export function ShiftRecapModal({
       score: sb.finalScore,
       served: recap.served,
       mistakes: recap.mistakes,
+      rincian: {
+        benar: recap.correctAnswers,
+        pertanyaan: recap.totalQuestions,
+        stat: recap.finalStats,
+        akhir_dini: recap.earlyGameOverReason,
+        detik_main: recap.logAksi.detikMain,
+        waktu_layani: recap.logAksi.waktuLayani,
+        waktu_salah: recap.logAksi.waktuSalah,
+      },
     }, sudahMasuk);
 
     setSubmitting(false);

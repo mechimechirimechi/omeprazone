@@ -10,6 +10,7 @@ import {
   SHIFT_CLOCK_BALANCE,
   type ShiftLengthId,
   STAT_BALANCE,
+  TUTORIAL_BALANCE,
 } from "@/lib/game/balance";
 import type {
   ActiveGameplayModal,
@@ -30,7 +31,8 @@ import {
 } from "@/lib/game/resep-progress";
 import type { EarlyGameOverReason } from "@/lib/game/stats";
 import type { TutorialHudView } from "@/lib/game/tutorial";
-import { getDictionary, type Locale } from "@/lib/i18n";
+import type { Locale } from "@/lib/i18n";
+import { pembukaRoleDefaultTasks } from "@/lib/i18n/id-pembuka";
 
 export type AppScreen = "loading" | "menu" | "setup" | "playing";
 export type LobbySpotlightId =
@@ -118,6 +120,11 @@ export interface GameUiState {
   tutorialStatus: TutorialStatus;
   /** true saat sesi bermain yang sedang berjalan adalah tutorial Kasir. */
   tutorialMode: boolean;
+  /**
+   * Tirai transisi layar penuh: `tutup` saat menutup layar lama, `buka` saat membuka layar baru.
+   * Dipakai agar akhir tutorial tidak langsung "patah" ke pemilihan shift.
+   */
+  tiraiTransisi: { jenis: "tutorial_selesai" | "tutorial_dilewati"; fase: "tutup" | "buka" } | null;
 
   selectedCharacter: CharacterId;
   lobbySpotlightId: LobbySpotlightId;
@@ -201,7 +208,7 @@ function createDefaultHud(role: RoleId = "kasir"): HudSnapshot {
     served: 0,
     mistakes: 0,
     queuedCount: 0,
-    currentTaskText: getDictionary().roles[role].defaultTask,
+    currentTaskText: pembukaRoleDefaultTasks[role],
     activeOrderChip: null,
     carriedItemLabel: null,
     activeModal: { kind: "none" },
@@ -237,6 +244,7 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   visualHintsEnabled: true,
   tutorialStatus: "belum",
   tutorialMode: false,
+  tiraiTransisi: null,
 
   selectedCharacter: "susi",
   lobbySpotlightId: "susi",
@@ -351,11 +359,16 @@ export const useGameStore = create<GameUiState>((set, get) => ({
     }
   },
 
-  setLoadProgress: (percent, ready = false) =>
+  setLoadProgress: (percent, ready = false) => {
+    const nextPct = Math.max(0, Math.min(100, percent));
+    const nextReady = ready || percent >= 100;
+    const cur = get();
+    if (cur.loadProgress === nextPct && cur.assetsReady === nextReady) return;
     set({
-      loadProgress: Math.max(0, Math.min(100, percent)),
-      assetsReady: ready || percent >= 100,
-    }),
+      loadProgress: nextPct,
+      assetsReady: nextReady,
+    });
+  },
 
   dismissPortraitWarning: () => set({ portraitDismissed: true }),
 
@@ -505,13 +518,26 @@ export const useGameStore = create<GameUiState>((set, get) => ({
         ? "selesai"
         : "dilewati";
     saveTutorialStatus(status);
-    set((state) => ({
-      tutorialStatus: status,
-      tutorialMode: false,
-      screen: "setup",
-      activeModal: "none",
-      hud: createDefaultHud(state.selectedRole),
-    }));
+    const keSetup = () =>
+      set((state) => ({
+        tutorialStatus: status,
+        tutorialMode: false,
+        screen: "setup",
+        activeModal: "none",
+        hud: createDefaultHud(state.selectedRole),
+      }));
+    if (typeof window === "undefined") {
+      keSetup();
+      return;
+    }
+    // Tirai menutup permainan yang membeku, layar berganti di balik tirai, lalu tirai membuka
+    // ke lobi. Dengan prefers-reduced-motion, CSS meniadakan animasinya tetapi urutannya sama.
+    const { tutupMs, tahanMs, bukaMs } = TUTORIAL_BALANCE.transisiKeLobby;
+    const jenis = completed ? "tutorial_selesai" : "tutorial_dilewati";
+    set({ tiraiTransisi: { jenis, fase: "tutup" } });
+    window.setTimeout(keSetup, tutupMs);
+    window.setTimeout(() => set({ tiraiTransisi: { jenis, fase: "buka" } }), tutupMs + tahanMs);
+    window.setTimeout(() => set({ tiraiTransisi: null }), tutupMs + tahanMs + bukaMs);
   },
 
   skipTutorialOffer: () => {

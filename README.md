@@ -122,12 +122,14 @@ ERD di atas hanya tabel skor awal. Sejak migrasi `0002` dan `0003`, database jug
   4. **Unit VAS (*Drive-Thru & Mail Rx*)**: Verifikasi kecocokan identitas pengambil di *Drive-Thru* serta penapisan keamanan suhu untuk mencegah pengiriman sediaan *Cold Chain* lewat paket pos reguler.
   5. **Ruang Packing (*Pre-Packing & PPE*)**: Prosedur wajib *Handwash & PPE* (otomatis di-reset setiap kali masuk ruang *Pantri*), pengambilan stok curah, penghitungan tablet, dan penyerahan ke *Ready Tray*.
 - **Manajemen 5 Indikator & Game Over Dini**: `Tenaga`, `Stamina`, `Moral`, `Uang`, dan `Kacau` (*Game Over* dini aktif bila `Tenaga = 0`, `Moral = 0`, atau `Kacau = 100`).
+- **Racikan grosir di Ruang Packing**: pesanan racikan di Packing lebih sering dan resepnya lebih sulit daripada Kasir, dan bisa berupa batch grosir ×2/×3. Semua takaran dikali kelipatannya, sementara toleransinya tetap, jadi batch besar menuntut takaran lebih teliti; waktu ideal dan kesabaran pesanan ikut ditambah, serta ada bonus uang untuk hasil minimal 2★. Takaran tetap satuan "bagian" permainan, bukan dosis klinis.
+- **Staf NPC yang bekerja dan sadar**: Doc Towa, Doc Don, Suster Ciel & Sooda, dan Kurir Ezra bekerja sesuai tupoksi di ruangannya (melayani pasien, ambil stok, antar paket). Saat butuh karaktermu mereka datang lewat cutscene, menelepon dari ruangan tupoksinya, atau menitip pesan ke rekan yang sedang senggang. Di peta gabungan, staf ruangan tetangga juga terlihat bekerja.
 - **24 Data Obat Nyata (12 Pasangan LASA)** di `lib/game/drugs.ts` & **10 Event Random Rumah Sakit** di `lib/game/events.ts`.
 - **8 Lencana Pencapaian**, **Rincian Skor & Bintang (0–3)**, **Tutorial Interaktif**, **Buku Panduan Cara Main**, serta **Papan Peringkat Top 20**.
 - **Lab Racik**: meracik obat dalam 4 tahap (ambil, takar, aduk, kemas) dengan 8 resep yang terbuka bertahap dan dinilai 1–3 bintang.
-- **Kamera dan garis bantu**: kamera mengikuti karakter dan memperbesar peta, titik cahaya menunjukkan jalan ke tujuan, dan HUD ponsel dirapatkan jadi satu baris di layar di bawah 1024 px.
-- **Akun username + password** (tanpa email): skor online dan progres resep tersimpan di akun. Tamu tetap bisa bermain dengan papan peringkat lokal.
-- **Mode admin** di `/admin`: blokir dan buka blokir akun, hapus skor, dan log aksi admin. Hanya untuk akun yang terdaftar di tabel `admin_users`.
+- **Peta gabungan, kamera, dan garis bantu**: semua ruangan terhubung lewat pintu dalam satu peta, dengan notifikasi saat masuk ruangan di luar tupoksi unitmu. Kamera mengikuti karakter, titik cahaya menunjukkan jalan ke tujuan, dan HUD ponsel dirapatkan jadi satu baris di layar di bawah 1024 px.
+- **Akun pemain** (username + password, tanpa email): daftar, masuk, ganti password, dan hapus akun sendiri (butuh password + ketik `HAPUS`; skor di papan peringkat ikut terhapus). Skor global dihitung ulang server dari rincian dan log aksi shift sebelum disimpan. Tamu tetap bisa bermain dengan papan peringkat lokal.
+- **Mode admin** di `/admin`: blokir dan buka blokir akun, ganti username, reset password sementara, hapus skor, ekspor CSV skor, dan log aksi admin. Hanya untuk akun yang terdaftar di tabel `admin_users`.
 - **Kontrol PC & Mobile**: Gerak `W/A/S/D` atau `Panah`, interaksi `E`/`Spasi`/`Enter`, navigasi modal `1–9`/`Panah`, jeda `Esc`/`P`, buku panduan `H`, suara `M`, serta ketuk layar sentuh di mode *landscape*.
 
 ---
@@ -176,6 +178,7 @@ Kode tidak menjalankan migrasi ke database produksi. Migrasi dijalankan sendiri 
 - [ ] `supabase/migrations/0001_scores.sql`: tabel skor (Bagian 6.1). Biasanya sudah ada sejak rilis pertama.
 - [ ] `supabase/migrations/0002_auth_progress.sql`: akun, progres resep, batas laju (Bagian 6.0). Fitur akun dan papan peringkat online membutuhkan tabel dari migrasi ini.
 - [ ] `supabase/migrations/0003_admin.sql`: mode admin dan blokir akun (Bagian 6.0b). Sebelum migrasi ini dijalankan, masuk akun tetap berjalan, tetapi mode admin belum bisa dipakai.
+- [ ] `supabase/migrations/0004_admin_lanjutan.sql`: ganti username, reset password, dan ekspor CSV di mode admin (Bagian 6.0b langkah 1b). Tanpa migrasi ini, reset password ditolak dengan aman.
 - [ ] Jadikan akunmu admin dengan perintah SQL di Bagian 6.0b langkah 3.
 - [ ] Opsional: jalankan `supabase/tests/rls_check.sql` di Supabase lokal atau staging untuk memeriksa RLS.
 
@@ -198,6 +201,7 @@ Catatan: setelah migrasi, skor global hanya bisa dikirim akun yang masuk. Tamu t
 Mode admin ada di `/admin`. Izin admin diperiksa di server pada setiap permintaan: peran disimpan di tabel `admin_users` (bukan di kode, env, atau metadata akun), lalu admin wajib mengetik ulang password-nya untuk membuka mode admin selama 30 menit. Tidak ada username atau password admin di repo.
 
 1. **Supabase Dashboard → SQL Editor**: tempel isi `supabase/migrations/0003_admin.sql`, jalankan (aman dijalankan ulang). Ia membuat `admin_users`, `admin_audit_log`, kolom `profiles.blocked_at`, dan fungsi `omz_is_admin`. Semua dengan RLS aktif dan tanpa akses untuk `anon`/`authenticated`.
+1b. Lalu jalankan `supabase/migrations/0004_admin_lanjutan.sql` (aman dijalankan ulang). Ia menambah aksi log baru (ganti username, reset password, ekspor CSV) dan fungsi `omz_cabut_sesi` yang dipakai reset password. Tanpa migrasi ini, reset password menolak dengan aman.
 2. Daftar akun biasa di game dengan username pilihanmu (password hanya kamu yang tahu; jangan dibagikan ke siapa pun, termasuk ke chat).
 3. Di **SQL Editor** yang sama, jadikan akun itu admin. Ganti `USERNAME_KAMU` dengan username tadi (huruf kecil):
 
@@ -214,7 +218,7 @@ Mode admin ada di `/admin`. Izin admin diperiksa di server pada setiap permintaa
 Isi mode admin: ringkasan (jumlah akun, akun diblokir, skor), daftar akun dengan pencarian serta blokir/buka blokir (akun diblokir langsung keluar dan tidak bisa masuk atau mengirim skor), papan peringkat dengan filter dan hapus skor, serta log aksi admin. Akun admin tidak bisa diblokir lewat UI dan admin tidak bisa memblokir dirinya sendiri. **Env Vercel tidak berubah.**
 
 ### 6.1 Jalankan Migrasi SQL
-Buat proyek baru di [Supabase](https://supabase.com/), buka **SQL Editor**, lalu jalankan skrip dari `supabase/migrations/0001_scores.sql`, lalu `0002_auth_progress.sql` (Bagian 6.0), lalu `0003_admin.sql` (Bagian 6.0b):
+Buat proyek baru di [Supabase](https://supabase.com/), buka **SQL Editor**, lalu jalankan skrip dari `supabase/migrations/0001_scores.sql`, lalu `0002_auth_progress.sql` (Bagian 6.0), lalu `0003_admin.sql` dan `0004_admin_lanjutan.sql` (Bagian 6.0b):
 
 ```sql
 create table public.scores (
@@ -253,7 +257,7 @@ SUPABASE_SERVICE_ROLE_KEY=sb_secret_...
 
 ## 7. Langkah Deploy ke Vercel
 
-1. Buat project di **Supabase** dan jalankan ketiga migrasi secara berurutan di **SQL Editor**: `0001` (Bagian 6.1), `0002` (Bagian 6.0), lalu `0003` (Bagian 6.0b).
+1. Buat project di **Supabase** dan jalankan keempat migrasi secara berurutan di **SQL Editor**: `0001` (Bagian 6.1), `0002` (Bagian 6.0), lalu `0003` dan `0004` (Bagian 6.0b).
 2. Uji terlebih dahulu secara lokal dengan mengisi `.env.local` lalu memastikan `npm run build` lulus tanpa error maupun warning.
 3. *Push* repositori proyek ke **GitHub** (pastikan `.env*` tercantum di `.gitignore`).
 4. Masuk ke [Vercel](https://vercel.com/), klik **Add New... -> Project**, lalu **Import** repositori GitHub tersebut.
@@ -283,7 +287,7 @@ lib/
 proxy.ts       # CSP ber-nonce per permintaan
 public/        # aset, ikon, service worker (sw.js)
 supabase/
-  migrations/  # 0001_scores, 0002_auth_progress, 0003_admin
+  migrations/  # 0001_scores, 0002_auth_progress, 0003_admin, 0004_admin_lanjutan
   tests/       # rls_check.sql
 scripts/       # perf, pemindai rahasia, ukuran bundle, laporan tes
 tests/         # unit, security, e2e, layout

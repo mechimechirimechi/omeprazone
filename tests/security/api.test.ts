@@ -1,3 +1,4 @@
+import { calculateShiftScoreBreakdown } from "@/lib/game/scoring";
 /**
  * Tes keamanan rute akun, progres, dan skor dengan penyedia memori (logika rute sama dengan produksi).
  */
@@ -6,6 +7,7 @@ import {
   denganLayanan,
   tanganiDaftar,
   tanganiGantiPassword,
+  tanganiHapusAkun,
   tanganiKeluar,
   tanganiMasuk,
   tanganiMuatProgres,
@@ -15,7 +17,7 @@ import {
 import { BADAN_MAKS_BYTE } from "@/lib/auth/http";
 import { NAMA_COOKIE_AKSES, NAMA_COOKIE_SEGAR } from "@/lib/auth/konfigurasi";
 import type { LayananAkun } from "@/lib/auth/penyedia";
-import { layananMemori, resetLayananMemori } from "@/lib/auth/penyedia-memori";
+import { jadikanAdminUji, layananMemori, resetLayananMemori } from "@/lib/auth/penyedia-memori";
 import { tanganiAmbilSkor, tanganiKirimSkor } from "@/lib/skor/rute";
 import { terbitkanTokenShift } from "@/lib/skor/token-shift";
 import { rahasiaTokenShift } from "@/lib/auth/layanan";
@@ -227,15 +229,38 @@ describe("progres akun", () => {
   });
 });
 
+
+/** Rincian shift sah (log aksi + stat) dan skor yang dihitung dengan rumus server (D-35). */
+function shiftSah(served: number, mistakes: number, detik = 50) {
+  const rincian = {
+    benar: 1,
+    pertanyaan: 2,
+    stat: { tenaga: 70, stamina: 60, moral: 80, uang: 40, kacau: 20 },
+    akhir_dini: null,
+    detik_main: detik,
+    waktu_layani: Array.from({ length: served }, (_, i) => Math.round(((i + 1) * detik) / (served + 1))),
+    waktu_salah: Array.from({ length: mistakes }, (_, i) => Math.round(((i + 1) * detik) / (mistakes + 2))),
+  };
+  const score = calculateShiftScoreBreakdown({
+    served,
+    correctAnswers: rincian.benar,
+    totalQuestions: rincian.pertanyaan,
+    mistakes,
+    finalStats: rincian.stat,
+    difficulty: "mudah",
+    shiftLength: "pendek",
+    earlyGameOverReason: null,
+  }).finalScore;
+  return { score, served, mistakes, rincian };
+}
+
 describe("skor global khusus akun", () => {
   const isi = (token: string, ekstra: Record<string, unknown> = {}) => ({
     character_id: "susi",
     role: "kasir",
     difficulty: "mudah",
     shift_length: "pendek",
-    score: 120,
-    served: 3,
-    mistakes: 1,
+    ...shiftSah(3, 1),
     shift_token: token,
     ...ekstra,
   });
@@ -268,7 +293,7 @@ describe("skor global khusus akun", () => {
     const t = token();
     expect((await kirim(isi(t), c)).status).toBe(201);
     expect([409, 429]).toContain((await kirim(isi(t), c)).status);
-    expect((await kirim(isi(token(), { score: 130 }), c)).status).toBe(429);
+    expect((await kirim(isi(token(), shiftSah(4, 1)), c)).status).toBe(429);
   });
 
   it("nonce yang sama ditolak walau batas laju direset (duplikat di penyimpanan)", async () => {
@@ -277,6 +302,34 @@ describe("skor global khusus akun", () => {
     expect((await kirim(isi(t), c)).status).toBe(201);
     resetBatas();
     expect((await kirim(isi(t), c)).status).toBe(409);
+  });
+
+  it("validasi server: skor dihitung ulang dari rincian dan log aksi shift", async () => {
+    const c = cookieDari(await daftar("apoteker_v"));
+    const sah = shiftSah(3, 1);
+    // Skor dikarang (tidak cocok hitungan ulang)
+    expect((await kirim(isi(token(), { score: sah.score + 500 }), c)).status).toBe(422);
+    // Tanpa rincian sama sekali
+    const tanpa: Record<string, unknown> = { ...isi(token()) };
+    delete tanpa.rincian;
+    expect((await kirim(tanpa, c)).status).toBe(400);
+    // Log tidak sesuai jumlah dilayani
+    expect((await kirim(isi(token(), { rincian: { ...sah.rincian, waktu_layani: [1, 2] } }), c)).status).toBe(422);
+    // Log tidak berurutan
+    expect((await kirim(isi(token(), { rincian: { ...sah.rincian, waktu_layani: [30, 10, 40] } }), c)).status).toBe(422);
+    // Waktu bermain lebih lama dari umur token (token baru 60 detik)
+    const lama = shiftSah(3, 1, 600);
+    expect((await kirim(isi(token(), lama), c)).status).toBe(422);
+    // Laju mustahil: 60 pasien dalam 50 detik
+    const cepat = shiftSah(60, 0);
+    expect((await kirim(isi(token(), cepat), c)).status).toBe(422);
+    // Uang tidak wajar
+    const kaya = { ...sah.rincian, stat: { ...sah.rincian.stat, uang: 999_999 } };
+    expect((await kirim(isi(token(), { rincian: kaya }), c)).status).toBe(422);
+    // Akhir dini yang tidak cocok dengan stat
+    expect((await kirim(isi(token(), { rincian: { ...sah.rincian, akhir_dini: "tenaga_habis" } }), c)).status).toBe(422);
+    // Yang sah diterima
+    expect((await kirim(isi(token()), c)).status).toBe(201);
   });
 
   it("papan peringkat publik tidak membocorkan user_id/nonce", async () => {
@@ -295,3 +348,66 @@ function resetBatas() {
   resetLayananMemori();
   l = { ...lama, batas: layananMemori().batas };
 }
+
+describe("hapus akun sendiri", () => {
+  const hapus = (cookie: Record<string, string>, badan: unknown, origin?: string | null) =>
+    denganLayanan(tanganiHapusAkun, l)(permintaan("/api/auth/hapus", { badan, cookie, origin }));
+  const isiSkor = {
+    character_id: "susi", role: "kasir", difficulty: "mudah", shift_length: "pendek",
+    ...shiftSah(2, 0),
+  };
+
+  it("butuh sesi, password benar, dan kata HAPUS; lalu akun, sesi, dan skornya hilang", async () => {
+    const res = await daftar("apoteker_hapus");
+    const c = cookieDari(res);
+    const lain = cookieDari(await masuk("apoteker_hapus"));
+    const token = terbitkanTokenShift("kasir", "mudah", "pendek", rahasiaTokenShift()!, Date.now() - 60_000);
+    expect((await tanganiKirimSkor(permintaan("/api/scores", { badan: { ...isiSkor, shift_token: token }, cookie: c }), l)).status).toBe(201);
+
+    expect((await hapus({}, { password: PW, konfirmasi: "HAPUS" })).status).toBe(401);
+    expect((await hapus(c, { password: PW, konfirmasi: "hapus" })).status).toBe(400);
+    expect((await hapus(c, { password: PW })).status).toBe(400);
+    expect((await hapus(c, { password: PW, konfirmasi: "HAPUS", userId: "orang-lain" })).status).toBe(400);
+    expect((await hapus(c, { password: "salah salah salah", konfirmasi: "HAPUS" })).status).toBe(403);
+
+    const ok = await hapus(c, { password: PW, konfirmasi: "HAPUS" });
+    expect(ok.status).toBe(200);
+    expect(ok.headers.getSetCookie().join(";")).toMatch(/Max-Age=0/i);
+    expect(await json(await saya(c))).toEqual({ username: null });
+    expect(await json(await saya(lain))).toEqual({ username: null });
+    expect((await masuk("apoteker_hapus")).status).toBe(401);
+    const papan = await l.skor.daftar("kasir", "mudah", "pendek", 50);
+    expect(papan?.some((b) => b.player_name === "apoteker_hapus")).toBe(false);
+    // Username bebas dipakai lagi oleh orang baru (akun lama benar-benar hilang)
+    expect((await daftar("apoteker_hapus")).status).toBe(201);
+  });
+
+  it("hanya menghapus akun pemilik sesi, bukan akun lain", async () => {
+    const a = cookieDari(await daftar("apoteker_ha"));
+    await daftar("apoteker_hb");
+    expect((await hapus(a, { password: PW, konfirmasi: "HAPUS" })).status).toBe(200);
+    expect((await masuk("apoteker_hb")).status).toBe(200);
+  });
+
+  it("lintas-situs ditolak 403 (CSRF) dan akun tetap ada", async () => {
+    const c = cookieDari(await daftar("apoteker_hc"));
+    expect((await hapus(c, { password: PW, konfirmasi: "HAPUS" }, "https://jahat.test")).status).toBe(403);
+    expect((await masuk("apoteker_hc")).status).toBe(200);
+  });
+
+  it("akun admin ditolak di sini", async () => {
+    const r = await daftar("apoteker_hd");
+    const c = cookieDari(r);
+    const id = (await l.auth.pengguna(c[NAMA_COOKIE_AKSES]!))!.userId;
+    jadikanAdminUji(id);
+    expect((await hapus(c, { password: PW, konfirmasi: "HAPUS" })).status).toBe(403);
+    expect((await masuk("apoteker_hd")).status).toBe(200);
+  });
+
+  it("tebak password dibatasi laju (429)", async () => {
+    const c = cookieDari(await daftar("apoteker_he"));
+    let terakhir = 0;
+    for (let i = 0; i < 7; i += 1) terakhir = (await hapus(c, { password: `salah ${i} salah salah`, konfirmasi: "HAPUS" })).status;
+    expect(terakhir).toBe(429);
+  });
+});

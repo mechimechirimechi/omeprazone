@@ -1,4 +1,5 @@
 import { isE2eMode } from "./e2e";
+import type { EarlyGameOverReason } from "./stats";
 import type {
   CharacterId,
   DifficultyId,
@@ -28,6 +29,16 @@ export interface SubmitScoreInput {
   score: number;
   served: number;
   mistakes: number;
+  /** Komponen skor & log aksi; server menghitung ulang skor dari sini (D-35). */
+  rincian: {
+    benar: number;
+    pertanyaan: number;
+    stat: { tenaga: number; stamina: number; moral: number; uang: number; kacau: number };
+    akhir_dini: EarlyGameOverReason | null;
+    detik_main: number;
+    waktu_layani: readonly number[];
+    waktu_salah: readonly number[];
+  };
 }
 
 export interface LeaderboardFetchResult {
@@ -268,6 +279,7 @@ export async function submitLeaderboardScore(
         served: Math.max(0, Math.round(input.served)),
         mistakes: Math.max(0, Math.round(input.mistakes)),
         shift_token: activeShiftSessionToken,
+        rincian: input.rincian,
       }),
     });
 

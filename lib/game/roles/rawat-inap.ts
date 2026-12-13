@@ -144,35 +144,34 @@ export const RAWAT_INAP_ROOM_LAYOUT: RoleRoomLayout = {
       benchPart: "single",
     },
   ],
-  patients: [
-    {
-      id: "w-rime",
-      patientId: "rime",
-      spawn: { col: 8, row: 7 },
-      waypoints: [
-        { col: 8, row: 7 },
-        { col: 11, row: 7 },
-        { col: 6, row: 9 },
-      ],
-      defaultFacing: "up",
-    },
-    {
-      id: "w-kahoca",
-      patientId: "kahoca",
-      spawn: { col: 5, row: 9 },
-      waypoints: [
-        { col: 5, row: 9 },
-        { col: 9, row: 9 },
-      ],
-      defaultFacing: "up",
-    },
-  ],
+  // Pasien hanya menunggu di ruang tunggu Kasir; ruangan ini tidak punya pasien latar
+  patients: [],
   staffAndVehicles: [
     // Suster Ciel & Suster Sooda — dua perawat yang selalu bersama di INPATIENT DESK
     { id: "ciel", assetId: "npc-ciel", col: 12, row: 7, facingRow: 3 },
     { id: "sooda", assetId: "npc-sooda", col: 13, row: 7, facingRow: 3 },
     { id: "d1", assetId: "npc-don", col: 15, row: 8, facingRow: 3 },
   ],
+  rutinitasStaf: {
+    // Suster Ciel: periksa pasien di ranjang, siapkan troli obat, ambil stok bangsal
+    ciel: [
+      { col: 1, row: 8, hadap: 2, aktivitas: "melayani", sibuk: true },
+      { col: 5, row: 7, hadap: 3, aktivitas: "stok", sibuk: false },
+      { col: 11, row: 3, hadap: 3, aktivitas: "stok", sibuk: false },
+    ],
+    // Suster Sooda: periksa pasien yang menunggu dan pasien ranjang, siapkan troli
+    sooda: [
+      { col: 9, row: 7, hadap: 0, aktivitas: "melayani", sibuk: true },
+      { col: 4, row: 9, hadap: 1, aktivitas: "melayani", sibuk: true },
+      { col: 6, row: 7, hadap: 3, aktivitas: "stok", sibuk: false },
+    ],
+    // Doc Don: visite pasien ranjang dan pasien di kursi tunggu
+    d1: [
+      { col: 2, row: 7, hadap: 0, aktivitas: "melayani", sibuk: true },
+      { col: 9, row: 9, hadap: 3, aktivitas: "melayani", sibuk: true },
+      { col: 16, row: 7, hadap: 0, aktivitas: "catat", sibuk: false },
+    ],
+  },
 };
 
 type InpatientStage =

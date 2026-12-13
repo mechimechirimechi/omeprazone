@@ -8,6 +8,8 @@ export const BATAS_AUTH = {
   daftarPerIp: { jendelaDetik: 60 * 60, maks: 5 },
   /** Ganti password per akun: 5 per jam. */
   gantiPasswordPerAkun: { jendelaDetik: 60 * 60, maks: 5 },
+  /** Percobaan hapus akun per akun: 5 per jam (password dicek ulang). */
+  hapusAkunPerAkun: { jendelaDetik: 60 * 60, maks: 5 },
   /** Kirim skor per akun: 1 per 30 detik. */
   skorPerAkun: { jendelaDetik: 30, maks: 1 },
   /** Simpan progres per akun: 30 per menit. */
@@ -27,6 +29,10 @@ export const BATAS_ADMIN = {
   percobaanPerIp: { jendelaDetik: 15 * 60, maks: 20 },
   /** Aksi admin per akun: 120 per menit. */
   aksiPerAkun: { jendelaDetik: 60, maks: 120 },
+  /** Ekspor CSV per akun admin: 10 per jam. */
+  eksporPerAkun: { jendelaDetik: 60 * 60, maks: 10 },
+  /** Reset password & ganti username per akun admin: 20 per jam. */
+  ubahAkunPerAkun: { jendelaDetik: 60 * 60, maks: 20 },
 } as const;
 
 export const NAMA_COOKIE_ADMIN = "__Host-omz_admin";

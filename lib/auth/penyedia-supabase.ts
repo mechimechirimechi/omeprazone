@@ -141,6 +141,12 @@ class AuthSupabase implements PenyediaAuth {
     );
     return !error;
   }
+
+  async hapusAkun(userId: string) {
+    // profiles, player_progress, admin_users ikut terhapus (on delete cascade di migrasi 0002/0003).
+    const { error } = await klien().auth.admin.deleteUser(userId);
+    return !error;
+  }
 }
 
 class BatasSupabase implements PenyimpanBatasLaju {
@@ -213,6 +219,11 @@ class SkorSupabase implements PenyimpanSkor {
     if (error?.code === "23505") return { ok: false, alasan: "duplikat" };
     if (error || !data) return { ok: false, alasan: "gagal" };
     return { ok: true, entry: data as BarisSkor };
+  }
+
+  async hapusMilik(userId: string) {
+    const { error } = await klien().from("scores").delete().eq("user_id", userId);
+    return !error;
   }
 }
 
@@ -308,6 +319,39 @@ class AdminSupabase implements PenyediaAdmin {
     if (error) return false;
     const { error: galatBan } = await c.auth.admin.updateUserById(userId, { ban_duration: blokir ? DURASI_BLOKIR : "none" });
     return !galatBan;
+  }
+
+  async gantiUsername(userId: string, usernameBaru: string) {
+    const c = klien();
+    const { data: ada } = await c.from("profiles").select("id").eq("id", userId).maybeSingle();
+    if (!ada || (await this.adalahAdmin(userId))) return "ditolak" as const;
+    const { data: bentrok } = await c.from("profiles").select("id").eq("username_lower", usernameBaru).limit(1);
+    if (bentrok && bentrok.length > 0) return "dipakai" as const;
+    // Email sintetis dulu: bila gagal (mis. sudah dipakai), profil belum berubah.
+    const { error: galatAuth } = await c.auth.admin.updateUserById(userId, {
+      email: emailSintetis(usernameBaru),
+      email_confirm: true,
+      user_metadata: { username: usernameBaru },
+    });
+    if (galatAuth) return "gagal" as const;
+    const { error } = await c
+      .from("profiles")
+      .update({ username: usernameBaru, username_lower: usernameBaru })
+      .eq("id", userId);
+    if (error) return error.code === "23505" ? ("dipakai" as const) : ("gagal" as const);
+    await c.from("scores").update({ player_name: usernameBaru }).eq("user_id", userId);
+    return "ok" as const;
+  }
+
+  async resetPassword(userId: string, passwordSementara: string) {
+    const c = klien();
+    const { data: ada } = await c.from("profiles").select("id").eq("id", userId).maybeSingle();
+    if (!ada || (await this.adalahAdmin(userId))) return "ditolak" as const;
+    // Cabut semua sesi DULU (fungsi dari migrasi 0004); bila belum tersedia, password tidak diubah.
+    const { error: galatCabut } = await c.rpc("omz_cabut_sesi", { p_user: userId });
+    if (galatCabut) return "gagal" as const;
+    const { error } = await c.auth.admin.updateUserById(userId, { password: passwordSementara });
+    return error ? ("gagal" as const) : ("ok" as const);
   }
 
   async daftarSkor(f: FilterSkorAdmin) {

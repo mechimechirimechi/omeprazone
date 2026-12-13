@@ -113,10 +113,31 @@ class AuthMemori implements PenyediaAuth {
     return this.penggunaId.get(userId);
   }
 
+  /** Khusus penyedia admin memori: ganti username (kunci peta ikut pindah). */
+  gantiNama(userId: string, baru: string): "ok" | "dipakai" | "ditolak" {
+    const p = this.penggunaId.get(userId);
+    if (!p) return "ditolak";
+    if (this.akun.has(baru)) return "dipakai";
+    this.akun.delete(p.username);
+    p.username = baru;
+    this.akun.set(baru, p);
+    return "ok";
+  }
+
   /** Cabut semua sesi pengguna (dipakai saat akun diblokir). */
   cabutSemua(userId: string): void {
     for (const [k, v] of this.akses) if (v.userId === userId) this.akses.delete(k);
     for (const [k, v] of this.segar) if (v === userId) this.segar.delete(k);
+  }
+
+  async hapusAkun(userId: string) {
+    const p = this.penggunaId.get(userId);
+    if (!p) return false;
+    this.cabutSemua(userId);
+    this.penggunaId.delete(userId);
+    this.akun.delete(p.username);
+    this.progres.delete(userId);
+    return true;
   }
 
   async muatProgres(userId: string) {
@@ -196,6 +217,10 @@ class SkorMemori implements PenyimpanSkor {
     this.baris.push({ ...entry, userId: s.userId, nonce: s.shiftNonce });
     return { ok: true, entry };
   }
+  async hapusMilik(userId: string) {
+    this.baris = this.baris.filter((b) => b.userId !== userId);
+    return true;
+  }
 }
 
 class AdminMemori implements PenyediaAdmin {
@@ -256,6 +281,19 @@ class AdminMemori implements PenyediaAdmin {
     p.diblokir = blokir;
     if (blokir) this.auth.cabutSemua(userId);
     return true;
+  }
+
+  async gantiUsername(userId: string, usernameBaru: string) {
+    if (!this.auth.penggunaDari(userId) || (await this.adalahAdmin(userId))) return "ditolak" as const;
+    const h = this.auth.gantiNama(userId, usernameBaru);
+    if (h === "ok") for (const b of this.skor.baris) if (b.userId === userId) b.player_name = usernameBaru;
+    return h;
+  }
+
+  async resetPassword(userId: string, passwordSementara: string) {
+    if (!this.auth.penggunaDari(userId) || (await this.adalahAdmin(userId))) return "ditolak" as const;
+    this.auth.cabutSemua(userId);
+    return (await this.auth.gantiPassword(userId, passwordSementara)) ? ("ok" as const) : ("gagal" as const);
   }
 
   async daftarSkor(f: FilterSkorAdmin) {

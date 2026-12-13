@@ -711,6 +711,49 @@ body {
     inset -2px -2px 0 var(--px-mint-shad);
 }
 
+/* Animasi masuk CSS bertahap 3-langkah (120 ms, gaya pixel art) agar layar pembuka & menu
+   tidak perlu memuat framer-motion di JS awal (D-40). */
+@keyframes px-step-turun {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes px-step-naik {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes px-step-kanan {
+  from { opacity: 0; transform: translateX(8px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes px-step-pudar {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes px-step-turun-tampak {
+  from { transform: translateY(-8px); }
+  to { transform: translateY(0); }
+}
+@keyframes px-step-naik-tampak {
+  from { transform: translateY(10px); }
+  to { transform: translateY(0); }
+}
+.px-masuk-turun { animation: px-step-turun 120ms steps(3, end) both; }
+.px-masuk-naik { animation: px-step-naik 120ms steps(3, end) both; }
+.px-masuk-turun-tampak { animation: px-step-turun-tampak 120ms steps(3, end) both; }
+.px-masuk-naik-tampak { animation: px-step-naik-tampak 120ms steps(3, end) both; }
+.px-masuk-kanan { animation: px-step-kanan 120ms steps(3, end) both; }
+.px-masuk-pudar { animation: px-step-pudar 120ms steps(3, end) both; }
+@media (prefers-reduced-motion: reduce) {
+  .px-masuk-turun,
+  .px-masuk-naik,
+  .px-masuk-turun-tampak,
+  .px-masuk-naik-tampak,
+  .px-masuk-kanan,
+  .px-masuk-pudar {
+    animation: none;
+  }
+}
+
 /* Target sentuh minimal 44 px di perangkat sentuh */
 @media (pointer: coarse) {
   .px-btn,
@@ -723,5 +766,57 @@ body {
   .px-btn,
   button {
     min-width: 44px;
+  }
+}
+
+/* Tirai transisi layar (akhir tutorial → pemilihan shift). Durasi sama dengan
+   TUTORIAL_BALANCE.transisiKeLobby (tutup 420 ms, buka 420 ms). */
+.px-tirai {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #d5c9b1;
+  pointer-events: auto;
+}
+.px-tirai-kartu {
+  padding: 12px 20px;
+  text-align: center;
+}
+@keyframes px-tirai-tutup {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes px-tirai-buka {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes px-tirai-kartu-masuk {
+  from { transform: translateY(10px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.px-tirai-tutup { animation: px-tirai-tutup 420ms steps(6, end) both; }
+.px-tirai-tutup .px-tirai-kartu { animation: px-tirai-kartu-masuk 240ms steps(3, end) 200ms both; }
+.px-tirai-buka { animation: px-tirai-buka 420ms steps(6, end) both; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) {
+  .px-tirai-tutup,
+  .px-tirai-tutup .px-tirai-kartu {
+    animation: none;
+  }
+  .px-tirai-buka {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+/* Potret bicara: 8 frame sprite digeser bertangga (TalkingBust, D-47). */
+@keyframes px-bicara {
+  from {
+    background-position: 0px 0px;
+  }
+  to {
+    background-position: var(--bicara-jarak) 0px;
   }
 }

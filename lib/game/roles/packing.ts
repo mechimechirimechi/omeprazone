@@ -179,28 +179,8 @@ export const PACKING_ROOM_LAYOUT: RoleRoomLayout = {
       benchPart: "rightHalf",
     },
   ],
-  patients: [
-    {
-      id: "pk-rime",
-      patientId: "rime",
-      spawn: { col: 14, row: 9 },
-      waypoints: [
-        { col: 14, row: 9 },
-        { col: 16, row: 9 },
-      ],
-      defaultFacing: "up",
-    },
-    {
-      id: "pk-sekai",
-      patientId: "sekai",
-      spawn: { col: 11, row: 5 },
-      waypoints: [
-        { col: 11, row: 5 },
-        { col: 13, row: 7 },
-      ],
-      defaultFacing: "down",
-    },
-  ],
+  // Pasien hanya menunggu di ruang tunggu Kasir; ruangan ini tidak punya pasien latar
+  patients: [],
   staffAndVehicles: [],
 };
 
@@ -216,6 +196,8 @@ interface PackingOrder {
   patienceMax: number;
   /** Id resep bila order ini racikan (dibuat di Lab Racik), selain itu null. */
   racikanId: string | null;
+  /** Kelipatan batch racikan (1 = biasa, 2–3 = racikan grosir). */
+  racikanKali: number;
   racikanBintang: 1 | 2 | 3 | null;
 }
 
@@ -379,11 +361,15 @@ export class PackingRoleController implements RoleSessionController {
         if (finished.racikanId && finished.racikanBintang) {
           const bintang = finished.racikanBintang;
           const efek = LAB_BALANCE.efek[bintang];
+          const bonusGrosir =
+            bintang >= 2
+              ? (finished.racikanKali - 1) * LAB_BALANCE.grosir.bonusUangPerKali
+              : 0;
           callbacks.recordServed();
           if (bintang === 1) callbacks.recordMistake(false);
           callbacks.applyStats({
             moral: efek.moral,
-            uang: efek.uang,
+            uang: efek.uang + bonusGrosir,
             kacau: efek.kacau,
             stamina: efek.stamina,
           });
@@ -544,10 +530,10 @@ export class PackingRoleController implements RoleSessionController {
     if (active.racikanId) {
       const nama = ambilResep(active.racikanId)?.nama ?? active.racikanId;
       if (this.stage === "racik") {
-        return formatTemplate(dict.lab.taskRacik, {
-          nama,
-          pemesan: active.orderCode,
-        });
+        return formatTemplate(
+          active.racikanKali > 1 ? dict.lab.taskRacikGrosir : dict.lab.taskRacik,
+          { nama, pemesan: active.orderCode, kali: active.racikanKali },
+        );
       }
       return formatTemplate(dict.lab.taskSerahPacking, {
         kode: active.orderCode,
@@ -610,7 +596,12 @@ export class PackingRoleController implements RoleSessionController {
       return {
         code: `${active.orderCode} · ${ppeTag}`,
         title: ambilResep(active.racikanId)?.nama ?? active.racikanId,
-        subtitle: getDictionary().lab.chipRacikan,
+        subtitle:
+          active.racikanKali > 1
+            ? formatTemplate(getDictionary().lab.chipRacikanGrosir, {
+                kali: active.racikanKali,
+              })
+            : getDictionary().lab.chipRacikan,
         accentHex: "#7A5BA0",
       };
     }
@@ -686,10 +677,15 @@ export class PackingRoleController implements RoleSessionController {
     const quantities = ROLE_WORKFLOW_BALANCE.packingTargetQuantities;
     const targetCount =
       quantities[Math.floor(Math.random() * quantities.length)] ?? 20;
-    const racikanId = this.tentukanRacikan();
+    const racikan = this.tentukanRacikan();
+    const racikanId = racikan?.id ?? null;
+    const racikanKali = racikan?.kali ?? 1;
     const maxPatience =
       ROLE_WORKFLOW_BALANCE.orderPatienceSeconds[this.difficulty] +
-      (racikanId ? LAB_BALANCE.bonusKesabaranDetik[this.difficulty] : 0);
+      (racikanId
+        ? LAB_BALANCE.bonusKesabaranDetik[this.difficulty] +
+          (racikanKali - 1) * LAB_BALANCE.grosir.tambahKesabaranPerKali
+        : 0);
 
     this.orders.push({
       id: `pk-order-${seq}`,
@@ -700,6 +696,7 @@ export class PackingRoleController implements RoleSessionController {
       patienceRemaining: maxPatience,
       patienceMax: maxPatience,
       racikanId,
+      racikanKali,
       racikanBintang: null,
     });
     if (this.orders.length === 1) {
@@ -711,15 +708,33 @@ export class PackingRoleController implements RoleSessionController {
     return this.orders[0]?.racikanId ? "racik" : "pick_bulk";
   }
 
-  private tentukanRacikan(): string | null {
+  /**
+   * Ruang Packing memakai tingkat resep & peluang racikan sendiri (lebih sulit dari Kasir)
+   * dan bisa memesan racikan grosir (batch ×2/×3). Mode e2e selalu batch biasa.
+   */
+  private tentukanRacikan(): { id: string; kali: number } | null {
     const paksa = e2ePaksaRacikan();
     if (!paksa) {
       if (this.detikBerjalan < LAB_BALANCE.jedaAwalDetik) return null;
       const menunggu = this.orders.filter((o) => o.racikanId !== null).length;
       if (menunggu >= LAB_BALANCE.maksRacikanAntre) return null;
-      if (Math.random() >= LAB_BALANCE.peluangRacikan[this.difficulty]) return null;
+      if (Math.random() >= LAB_BALANCE.packing.peluangRacikan[this.difficulty]) {
+        return null;
+      }
     }
-    return pilihResepAcak(this.difficulty).id;
+    const id = pilihResepAcak(
+      this.difficulty,
+      Math.random,
+      LAB_BALANCE.packing.kesulitanResepMaks[this.difficulty],
+    ).id;
+    return { id, kali: paksa ? 1 : this.tentukanKaliGrosir() };
+  }
+
+  private tentukanKaliGrosir(): number {
+    const g = LAB_BALANCE.grosir;
+    if (Math.random() >= g.peluang[this.difficulty]) return 1;
+    const maks = g.kaliMaks[this.difficulty];
+    return 2 + Math.floor(Math.random() * (maks - 1));
   }
 
   public getPermintaanRacik(): PermintaanRacik | null {
@@ -729,6 +744,7 @@ export class PackingRoleController implements RoleSessionController {
       kode: active.orderCode,
       resepId: active.racikanId,
       pemesan: active.orderCode,
+      kali: active.racikanKali,
     };
   }
 
