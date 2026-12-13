@@ -3,7 +3,7 @@
 import { LazyMotion } from "framer-motion";
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
-import { type AssetRegistry, preloadAllAssets } from "@/lib/game/assets";
+import { type AssetRegistry, mulaiAsetGame, preloadAllAssets } from "@/lib/game/assets";
 import { syncBackgroundMusic, unlockWebAudio } from "@/lib/game/audio";
 import {
   hasBrowserShortcutModifier,
@@ -57,8 +57,13 @@ export function GameClientApp() {
     });
   }, [setLoadProgress]);
 
-  // Pendaftaran Service Worker PWA berversi — hanya di lingkungan production
+  // Sprite karakter & potret baru diunduh setelah pemain meninggalkan layar pembuka,
+  // dan Service Worker (yang mem-precache ikon) baru didaftarkan saat itu juga,
+  // supaya unduhan & kerja CPU halaman pertama tetap ringan (backlog kecepatan, D-28).
+  const sudahLewatPembuka = screen !== "loading";
   useEffect(() => {
+    if (!sudahLewatPembuka) return;
+    mulaiAsetGame();
     if (
       process.env.NODE_ENV === "production" &&
       typeof window !== "undefined" &&
@@ -66,7 +71,7 @@ export function GameClientApp() {
     ) {
       void navigator.serviceWorker.register("/sw.js").catch(() => {});
     }
-  }, []);
+  }, [sudahLewatPembuka]);
 
   // Buka kunci AudioContext, pantau visibilitas tab, & dukung pintasan H / M / Esc di layar Splash, Menu, & Setup
   useEffect(() => {

@@ -634,21 +634,27 @@ export function getChibiPatientAssetId(
   return `${prefix}-${patientId}-${facing}`;
 }
 
+/**
+ * Aset tahap 1: hanya yang kecil dan dipakai sejak layar pembuka (tileset, item, ikon UI kecil),
+ * kira-kira 20 KB. Semua sprite karakter, potret, dan strip ikon besar menunggu pemain
+ * meninggalkan layar pembuka (`mulaiAsetGame`) supaya unduhan awal halaman tetap kecil.
+ */
 export function isCriticalAsset(def: AssetDefinition): boolean {
   if (def.category === "tiles" || def.category === "items") return true;
-  if (def.id.startsWith("char-")) return true;
-  if (
-    def.id === "portrait-susi-talk" ||
-    def.id === "ui-game-icon-strip" ||
+  return (
     def.id === "ui-hint-sparkle" ||
     def.id === "ui-stat-icons" ||
     def.id === "ui-icons-sheet" ||
     def.id === "ui-phone-ring-waves" ||
     def.id === "npc-drive-thru-car"
-  ) {
-    return true;
-  }
-  return false;
+  );
+}
+
+/** Urutan tahap 2: sprite tokoh utama & strip ikon HUD dulu, lalu sisanya. */
+function prioritasTahapDua(def: AssetDefinition): number {
+  if (def.id.startsWith("char-susi") || def.id === "portrait-susi-talk" || def.id === "ui-game-icon-strip") return 0;
+  if (def.id.startsWith("char-")) return 1;
+  return 2;
 }
 
 function loadAssetIntoRegistry(
@@ -680,6 +686,14 @@ function loadAssetIntoRegistry(
 let asetTertunda: { selesai: Promise<void>; mulaiSekarang: () => void } | null = null;
 
 /**
+ * Memulai pemuatan aset tahap 2 tanpa menunggu. Dipanggil saat pemain meninggalkan layar
+ * pembuka, jadi unduhan sprite tidak ikut membebani halaman pertama.
+ */
+export function mulaiAsetGame(): void {
+  asetTertunda?.mulaiSekarang();
+}
+
+/**
  * Memulai pemuatan aset tahap 2 seketika dan menunggu sampai selesai (paling lama `batasMs`),
  * supaya shift tidak dimulai dengan sprite pasien/staf yang masih berupa kotak placeholder.
  */
@@ -702,27 +716,12 @@ export async function preloadAllAssets(
   }
 
   const critical = ASSET_MANIFEST.filter(isCriticalAsset);
-  const deferred = ASSET_MANIFEST.filter((def) => !isCriticalAsset(def));
+  const deferred = ASSET_MANIFEST.filter((def) => !isCriticalAsset(def)).sort(
+    (a, b) => prioritasTahapDua(a) - prioritasTahapDua(b),
+  );
   const criticalTotal = critical.length;
 
-  let completed = 0;
-  onProgress?.(0, 0, criticalTotal);
-
-  // Tahap 1: Muat aset inti (< 1 MB total) agar tombol "SAYA SUDAH SIAP!" muncul seketika
-  await Promise.all(
-    critical.map((def) =>
-      loadAssetIntoRegistry(def, registry).then(() => {
-        completed += 1;
-        const pct = Math.min(100, Math.round((completed / criticalTotal) * 100));
-        onProgress?.(pct, completed, criticalTotal);
-      }),
-    ),
-  );
-
-  // Tahap 2: sisa sprite pasien, staf, & potret talk dimuat saat browser senggang
-  // (tidak bersaing dengan render menu / LCP). Registry diisi bertahap; gambar yang
-  // belum siap digambar sebagai placeholder oleh engine. `percepatAsetTertunda()` memulai
-  // tahap ini seketika (mis. saat pemain menekan Mulai Shift).
+  // Tahap 2 disiapkan lebih dulu agar `mulaiAsetGame()` yang dipanggil cepat tidak hilang.
   if (deferred.length > 0) {
     let mulai: (() => void) | null = null;
     const selesai = new Promise<void>((resolve) => {
@@ -737,13 +736,25 @@ export async function preloadAllAssets(
       selesai,
       mulaiSekarang: () => mulai?.(),
     };
-    if (typeof window.requestIdleCallback === "function") {
-      window.requestIdleCallback(() => mulai?.(), { timeout: 2500 });
-    } else {
-      window.setTimeout(() => mulai?.(), 800);
-    }
   }
 
+  let completed = 0;
+  onProgress?.(0, 0, criticalTotal);
+
+  // Tahap 1: aset kecil layar pembuka agar tombol "SAYA SUDAH SIAP!" muncul seketika
+  await Promise.all(
+    critical.map((def) =>
+      loadAssetIntoRegistry(def, registry).then(() => {
+        completed += 1;
+        const pct = Math.min(100, Math.round((completed / criticalTotal) * 100));
+        onProgress?.(pct, completed, criticalTotal);
+      }),
+    ),
+  );
+
+  // Tahap 2 (sprite karakter, potret, strip ikon) TIDAK dimulai otomatis di sini:
+  // dimulai oleh `mulaiAsetGame()` saat pemain masuk menu, atau `percepatAsetTertunda()`.
+  // Gambar yang belum siap digambar sebagai placeholder oleh engine.
   return registry;
 }
 

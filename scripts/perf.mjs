@@ -98,6 +98,21 @@ try {
     catat("cls", "CLS", cls, `≤ ${TARGET.cls}`, cls <= TARGET.cls);
     catat("transferKB", "Transfer awal (Lighthouse total byte weight)", transfer, `≤ ${TARGET.transferKB} KB`, transfer <= TARGET.transferKB, " KB");
     catat("ttiMs", "Waktu sampai interaktif (4G simulasi)", tti, "≤ 2500 ms", tti <= 2500, " ms");
+    // Rincian untuk log CI: apa yang paling besar diunduh & apa yang paling lama memakai CPU
+    const daftar = (id) => a[id]?.details?.items ?? [];
+    const pendek = (u) => String(u ?? "").replace(BASE, "").slice(0, 90);
+    console.log("[perf] unduhan terbesar:");
+    for (const it of [...daftar("network-requests")].sort((x, y) => (y.transferSize ?? 0) - (x.transferSize ?? 0)).slice(0, 15))
+      console.log(`  ${Math.round((it.transferSize ?? 0) / 1024)} KB  ${pendek(it.url)}`);
+    console.log("[perf] waktu CPU per skrip (bootup-time):");
+    for (const it of daftar("bootup-time").slice(0, 8))
+      console.log(`  total ${Math.round(it.total)} ms, eval ${Math.round(it.scripting)} ms  ${pendek(it.url)}`);
+    console.log("[perf] rincian kerja main thread:");
+    for (const it of daftar("mainthread-work-breakdown").slice(0, 8))
+      console.log(`  ${Math.round(it.duration)} ms  ${it.groupLabel ?? it.group}`);
+    console.log("[perf] long task:");
+    for (const it of daftar("long-tasks").slice(0, 10))
+      console.log(`  ${Math.round(it.duration)} ms @${Math.round(it.startTime)} ms  ${pendek(it.url)}`);
   } finally {
     await chrome.kill();
   }
