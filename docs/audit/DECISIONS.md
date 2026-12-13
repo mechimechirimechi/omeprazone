@@ -250,3 +250,9 @@ Permintaan pemilik 2026-12-13: NPC tidak diam, bekerja melayani pasien sesuai tu
 - Saat bantuan pertama kali menyala muncul toast sekali: "Waktu tinggal setengah! Ikuti jalur cahaya ke tujuan berikutnya."
 - Tidak berlaku di Sedang, Sulit, atau tutorial (tutorial punya penanda sendiri). `prefers-reduced-motion`: panah diam.
 - Logika murni `bantuanSetengahWaktu` di `lib/game/pemandu.ts`; tes `tests/unit/bantuan-mudah.test.ts`.
+
+## D-47 — Kerja React selama layar pembuka dikurangi (TTI menu)
+
+- CI mencatat TTI menu 3027–3397 ms (target ≤ 2500 ms). Long task terakhir (±80 ms, sekitar detik ke-3) berasal dari chunk React: render ulang saat unduhan aset selesai.
+- Sebelumnya selesainya unduhan memicu tiga render terpisah: progres 100%, `setAssetRegistry` yang merender ulang seluruh akar termasuk diorama, lalu `shiftPrepared` 260 ms kemudian. Sekarang: progres dikirim per 20% dan 100% ditangani di callback akhir bersama registry (React menggabungkannya jadi satu render), diorama dibungkus `memo` sehingga tidak ikut dirender ulang, dan tombol "siap" langsung muncul saat aset siap.
+- `TalkingBust` sebelumnya memanggil `setState` tiap 95 ms selama potret bicara (termasuk sepanjang layar pembuka). Sekarang mulut digerakkan animasi CSS bertangga `px-bicara` (`steps(8)`), jadi tidak ada render React berulang. `prefers-reduced-motion` tetap mematikan animasi.

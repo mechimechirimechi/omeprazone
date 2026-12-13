@@ -109,3 +109,9 @@ Dikerjakan:
 Dikerjakan:
 - Jalur, sorotan, dan panah "Ambil di sini/Antar ke sini" otomatis tampil di mode Mudah saat sisa waktu shift tinggal setengah, plus toast sekali.
 - Tes baru `tests/unit/bantuan-mudah.test.ts`.
+
+## 2026-12-14 — Kerja React di layar pembuka (D-47)
+
+Dikerjakan:
+- Satu render saat aset siap (bukan tiga), diorama di-memo, potret bicara memakai animasi CSS.
+- Unit 225/225, keamanan 100/100, build lulus. TTI diukur ulang di CI.
