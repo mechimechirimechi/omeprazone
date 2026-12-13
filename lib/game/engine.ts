@@ -14,6 +14,7 @@ import {
   CAMERA_BALANCE,
   CANVAS_BALANCE,
   GUIDE_BALANCE,
+  DYNAMIC_LIGHT_BALANCE,
   LIGHTING_BALANCE,
   type CharacterId,
   type DifficultyId,
@@ -62,6 +63,7 @@ import {
   isConfirmCode,
   isPauseCode,
 } from "./input";
+import { jenisSumberCahaya, type JenisSumberCahaya, warnaSiklusHari } from "./cahaya";
 import { InputGerakTerpadu } from "./input-terpadu";
 import {
   batasKamera,
@@ -3401,6 +3403,8 @@ export class PharmacyGameEngine {
       item.obj = null;
     }
 
+    this.gambarCahayaDinamis(ctx);
+
     const dict = ambilTeks(this.locale);
     const visualHintsOn = this.getVisualHintsEnabled();
     const allowObjPulse = this.allowStationObjectivePulse();
@@ -3516,6 +3520,84 @@ export class PharmacyGameEngine {
   private readonly kolamGambar: ItemGambarUrut[] = [];
   private readonly urutanGambar: ItemGambarUrut[] = [];
   private jumlahGambar = 0;
+
+  // ---------------------------------------------------------------------------
+  // Cahaya dinamis: pendar sumber cahaya stasiun + siklus pagi → sore (backlog)
+  // ---------------------------------------------------------------------------
+
+  private readonly spriteCahaya = new Map<JenisSumberCahaya, HTMLCanvasElement>();
+  private siklusTersimpan: { menit: number; gaya: string; alpha: number; faktorSore: number } | null = null;
+
+  /** Sprite pendar radial per jenis sumber, dibuat sekali (bukan gradien baru tiap frame). */
+  private ambilSpriteCahaya(jenis: JenisSumberCahaya): HTMLCanvasElement | null {
+    const ada = this.spriteCahaya.get(jenis);
+    if (ada) return ada;
+    if (typeof document === "undefined") return null;
+    const { rgb } = DYNAMIC_LIGHT_BALANCE.sumber[jenis];
+    const k = document.createElement("canvas");
+    k.width = 64;
+    k.height = 64;
+    const c = k.getContext("2d");
+    if (!c) return null;
+    const g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, 1)`);
+    g.addColorStop(0.45, `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, 0.45)`);
+    g.addColorStop(1, `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, 0)`);
+    c.fillStyle = g;
+    c.fillRect(0, 0, 64, 64);
+    this.spriteCahaya.set(jenis, k);
+    return k;
+  }
+
+  /** Warna siklus hari dihitung ulang hanya saat menit-game berganti (tanpa string baru tiap frame). */
+  private siklusSaatIni(): { gaya: string; alpha: number; faktorSore: number } {
+    const menit = Math.floor(this.clockMinutes);
+    if (!this.siklusTersimpan || this.siklusTersimpan.menit !== menit) {
+      const w = warnaSiklusHari(menit);
+      this.siklusTersimpan = { menit, gaya: `rgb(${w.r}, ${w.g}, ${w.b})`, alpha: w.alpha, faktorSore: w.faktorSore };
+    }
+    return this.siklusTersimpan;
+  }
+
+  private gambarCahayaDinamis(ctx: CanvasRenderingContext2D): void {
+    if (this.isTutorial) return;
+    const { tileSize, gridOffsetY } = CANVAS_BALANCE;
+    const siklus = this.siklusSaatIni();
+    const penguat = 1 + DYNAMIC_LIGHT_BALANCE.penguatSore * siklus.faktorSore;
+    const t = this.worldAnimSeconds * DYNAMIC_LIGHT_BALANCE.kecepatanKedip;
+
+    // 1) Siklus hari: satu lapisan multiply di atas seluruh area dunia yang tampak
+    if (siklus.alpha > 0) {
+      const b = this.batasDunia;
+      ctx.save();
+      ctx.globalCompositeOperation = "multiply";
+      ctx.globalAlpha = siklus.alpha;
+      ctx.fillStyle = siklus.gaya;
+      ctx.fillRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
+      ctx.restore();
+    }
+
+    // 2) Pendar sumber cahaya stasiun (layar berkedip halus, lampu meja menguat saat sore)
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    const stasiun = this.layout.stations;
+    for (let i = 0; i < stasiun.length; i += 1) {
+      const st = stasiun[i];
+      if (!st) continue;
+      const jenis = jenisSumberCahaya(st.labelKey);
+      if (!jenis) continue;
+      const sprite = this.ambilSpriteCahaya(jenis);
+      if (!sprite) continue;
+      const cfg = DYNAMIC_LIGHT_BALANCE.sumber[jenis];
+      const kedip = cfg.kedip > 0 ? cfg.kedip * Math.sin(t + i * 1.7) : 0;
+      ctx.globalAlpha = Math.min(0.5, (cfg.alpha + kedip) * penguat);
+      const cx = (st.col + st.widthTiles / 2) * tileSize;
+      const cy = gridOffsetY + (st.row + st.heightTiles * 0.4) * tileSize;
+      const r = cfg.radius;
+      ctx.drawImage(sprite, cx - r, cy - r, r * 2, r * 2);
+    }
+    ctx.restore();
+  }
 
   private tambahGambar(sortY: number, jenis: JenisGambar, obj: unknown): void {
     let item = this.kolamGambar[this.jumlahGambar];
