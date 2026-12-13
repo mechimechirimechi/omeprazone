@@ -167,3 +167,11 @@ Permintaan pemilik 2026-12-13: NPC tidak diam, bekerja melayani pasien sesuai tu
 - Bot headless (shift Kasir penuh, tiga kesulitan, bot rajin/ceroboh/diam) memakai validasi yang sama untuk memastikan tidak ada penolakan palsu pada permainan sungguhan.
 - Batas: klien yang dimodifikasi tetap bisa mengarang log yang konsisten. Validasi ini mengikat skor ke waktu bermain nyata dan rumus resmi; simulasi ulang penuh tetap di BACKLOG.
 - Tidak ada migrasi database; kolom tabel `scores` tidak berubah.
+
+## D-36 — Racikan grosir dan tingkat kesulitan khusus Ruang Packing
+
+- Ruang Packing punya angka racikan sendiri di `LAB_BALANCE.packing`: peluang pesanan racikan lebih tinggi, dan resep tingkat lebih tinggi boleh muncul lebih awal (Mudah sampai tingkat 2, Sedang dan Sulit sampai tingkat 3). Kasir tetap memakai batas umum.
+- "Resep tambahan" diwujudkan sebagai varian grosir dari resep aman yang sudah ada (batch ×2 di Mudah/Sedang, ×2–×3 di Sulit), bukan sediaan baru. Menambah sediaan baru berarti menambah bahan dan klaim farmasi yang perlu ditinjau apoteker; varian batch tidak mengubah komposisi atau perbandingan bahan.
+- Target takaran tiap bahan dikali kelipatan; toleransi mutlak (±0,5 bagian) tidak ikut dikali sehingga batch besar lebih sulit. Batas penggeser ikut target berlipat. Waktu ideal bertambah 35% per kelipatan, kesabaran pesanan +20 detik per kelipatan, dan bonus uang +20 per kelipatan bila hasil minimal 2★. Semua angka di `LAB_BALANCE.grosir`.
+- Kelipatan berasal dari pesanan di engine dan disaring (`kaliAman`, bilangan bulat 1–3); nilai `kali` dari UI diabaikan. Mode e2e yang memaksa racikan selalu memakai batch biasa supaya tes deterministik.
+- UI: label "Grosir ×N" di kepala Lab Racik, petunjuk kuning saat menakar, chip pesanan "RACIKAN GROSIR ×N", dan teks tugas yang menyebut kelipatan. Buku resep saku tetap menampilkan takaran dasar.

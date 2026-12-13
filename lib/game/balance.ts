@@ -629,6 +629,49 @@ export const LAB_BALANCE = {
     2: { moral: 3, uang: 30, kacau: -4, stamina: -4 },
     3: { moral: 7, uang: 45, kacau: -8, stamina: -4 },
   } satisfies Record<1 | 2 | 3, { moral: number; uang: number; kacau: number; stamina: number }>,
+  /**
+   * Racikan grosir khusus Ruang Packing: resep yang sama dibuat dalam batch berlipat.
+   * Target takaran dikali `kali`, toleransi mutlak tetap, jadi makin besar batch makin
+   * sulit tepat. Satuan tetap "bagian" permainan, bukan dosis klinis.
+   */
+  grosir: {
+    /** Peluang pesanan racikan di Packing berupa batch grosir. */
+    peluang: {
+      mudah: 0.3,
+      sedang: 0.45,
+      sulit: 0.6,
+    } satisfies Record<DifficultyId, number>,
+    /** Kelipatan batch terbesar yang boleh muncul per tingkat. */
+    kaliMaks: {
+      mudah: 2,
+      sedang: 2,
+      sulit: 3,
+    } satisfies Record<DifficultyId, 2 | 3>,
+    /** Batas kelipatan yang diterima penilai (saringan masukan). */
+    kaliBatas: 3,
+    /** Tambahan waktu ideal per kelipatan di atas 1 (proporsi dari target waktu). */
+    tambahWaktuPerKali: 0.35,
+    /** Tambahan kesabaran pesanan per kelipatan di atas 1 (detik). */
+    tambahKesabaranPerKali: 20,
+    /** Tambahan uang saat diserahkan per kelipatan di atas 1, bila minimal 2★. */
+    bonusUangPerKali: 20,
+  },
+  /**
+   * Ruang Packing meracik lebih sulit daripada Kasir: resep tingkat lebih tinggi
+   * boleh muncul lebih awal, dan pesanan racikan lebih sering.
+   */
+  packing: {
+    kesulitanResepMaks: {
+      mudah: 2,
+      sedang: 3,
+      sulit: 3,
+    } satisfies Record<DifficultyId, 1 | 2 | 3>,
+    peluangRacikan: {
+      mudah: 0.26,
+      sedang: 0.34,
+      sulit: 0.42,
+    } satisfies Record<DifficultyId, number>,
+  },
   /** Syarat pencapaian yang membuka resep di buku resep saku. */
   pencapaian: {
     pasienTanpaSalahSatuShift: 5,

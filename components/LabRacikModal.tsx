@@ -15,6 +15,7 @@ import {
   buatRingkasan,
   buatStateRacik,
   nilaiRacik,
+  targetBahan,
   reduksiRacik,
   type StateRacik,
   type TahapRacik,
@@ -81,12 +82,13 @@ export function LabRacikModal({
   const sfxVolume = useGameStore((s) => (s.isMuted ? 0 : s.sfxVolume));
   const difficulty = useGameStore((s) => s.selectedDifficulty);
   const [state, kirim] = useReducer(reduksiRacik, modal.resepId, (id) =>
-    buatStateRacik(id),
+    buatStateRacik(id, Math.random, modal.kali),
   );
   const [sakuTerbuka, setSakuTerbuka] = useState(false);
   const resep = ambilResep(state.resepId);
   const resepDibuka = modal.resepTerbuka.includes(state.resepId);
   const ditakar = bahanSedangDitakar(state);
+  const targetDitakar = ditakar ? targetBahan(ditakar, state.kali) : 0;
 
   // Aduk tahan: interval pendek selama tombol ditekan, dihentikan saat dilepas/unmount.
   const intervalAduk = useRef<number | null>(null);
@@ -248,6 +250,14 @@ export function LabRacikModal({
           <div className="min-w-0">
             <h2 className="truncate text-sm font-bold">
               {t.judulLab}: {resep.nama}
+              {state.kali > 1 ? (
+                <span
+                  data-ui="label-grosir"
+                  className="ml-1.5 border border-[var(--px-ink)] bg-[var(--px-gold-hi)] px-1 text-xs text-[var(--px-ink)]"
+                >
+                  {formatTeks(t.grosirLabel, { kali: state.kali })}
+                </span>
+              ) : null}
             </h2>
             <p className="truncate text-xs text-[#DDD3EC]">
               {formatTeks(t.untuk, {
@@ -307,6 +317,18 @@ export function LabRacikModal({
                 : t.petunjuk[state.tahap]}
             </p>
 
+            {state.kali > 1 && state.tahap === "takar" && ditakar ? (
+              <p
+                data-ui="petunjuk-grosir"
+                className="border-2 border-[var(--px-ink)] bg-[var(--px-gold-hi)] px-2 py-1 text-xs font-bold text-[var(--px-ink)]"
+              >
+                {formatTeks(t.grosirPetunjuk, {
+                  kali: state.kali,
+                  toleransi: ditakar.toleransi,
+                })}
+              </p>
+            ) : null}
+
             {pesan ? (
               <p
                 role="alert"
@@ -346,7 +368,7 @@ export function LabRacikModal({
                   <input
                     type="range"
                     min={0}
-                    max={batasTakar(ditakar.target)}
+                    max={batasTakar(targetDitakar)}
                     step={LAB_BALANCE.takar.langkah}
                     value={state.takaran[ditakar.id] ?? 0}
                     aria-label={formatTeks(t.takarPenggeser, {
@@ -367,7 +389,7 @@ export function LabRacikModal({
                       aria-hidden="true"
                       className="pointer-events-none absolute top-0 h-11 w-1 -translate-x-1/2 bg-[#E05A47]"
                       style={{
-                        left: `${(ditakar.target / batasTakar(ditakar.target)) * 100}%`,
+                        left: `${(targetDitakar / batasTakar(targetDitakar)) * 100}%`,
                       }}
                     />
                   ) : null}

@@ -1098,12 +1098,18 @@ export const idDictionary = {
     tujuanLoket: "loket",
     tujuanTray: "Ready Tray",
     taskRacik: "Racik {nama} di Lab Racik untuk {pemesan}",
+    taskRacikGrosir:
+      "Racik {nama} grosir ×{kali} di Lab Racik untuk {pemesan} — semua takaran dikali {kali}",
+    grosirLabel: "Grosir ×{kali}",
+    grosirPetunjuk:
+      "Batch grosir ×{kali}: target tiap bahan sudah dikali {kali}, toleransi tetap ±{toleransi} bagian.",
     taskSerahKasir: "Serahkan racikan {nama} ke {pemesan} di loket",
     taskSerahPacking: "Taruh racikan {kode} di Ready Tray",
     rxRacikanLabel: "RACIKAN",
     rxRacikanPetunjuk:
       "Buat di Lab Racik. Cek takaran di buku resep saku (R) atau di Perpustakaan.",
     chipRacikan: "RACIKAN",
+    chipRacikanGrosir: "RACIKAN GROSIR ×{kali}",
     badgeRacik: "RACIK!",
     badgeBawa: "RACIKAN",
     buku: {

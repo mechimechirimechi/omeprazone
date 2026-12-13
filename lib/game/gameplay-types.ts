@@ -156,6 +156,8 @@ export type ActiveGameplayModal =
       kode: string;
       resepId: string;
       pemesan: string;
+      /** Kelipatan batch (1 = biasa, 2–3 = grosir). */
+      kali: number;
       /** Bertambah tiap kali lab dibuka; dipakai UI untuk me-reset mini-game. */
       sesi: number;
       resepTerbuka: readonly string[];
@@ -192,6 +194,8 @@ export interface PermintaanRacik {
   kode: string;
   resepId: string;
   pemesan: string;
+  /** Kelipatan batch racikan grosir (Ruang Packing); tidak ada = 1. */
+  kali?: number;
 }
 
 export interface ActiveOrderHudChip {
