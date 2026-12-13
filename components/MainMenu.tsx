@@ -4,6 +4,7 @@ import { GAME_TITLE } from "@/lib/config";
 import { ROLE_IDS } from "@/lib/game/balance";
 import { toggleGameFullscreen } from "@/lib/game/fullscreen";
 import { useGameStore } from "@/lib/store/game-store";
+import { pembukaMenuControl } from "@/lib/i18n/id-pembuka";
 import { ambilTeks } from "@/lib/teks";
 import {
   GameIconBadge,
@@ -119,7 +120,7 @@ export function MainMenu() {
          ====================================================================== */}
       <div className="my-auto flex w-full items-center justify-center sm:justify-end">
         <nav
-          aria-label="Menu Utama"
+          aria-label={pembukaMenuControl.menuUtamaAria}
           className="px-panel-clinical px-masuk-kanan flex w-full max-w-[320px] flex-col gap-2.5 p-3.5 text-left"
         >
           {/* Satu-satunya Aksi Utama */}
