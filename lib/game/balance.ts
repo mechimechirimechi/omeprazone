@@ -79,6 +79,8 @@ export const CAMERA_BALANCE = {
   kelancaranIkut: 7,
   /** Skala maksimum kanvas cache lantai/dinding/cahaya (piksel perangkat per piksel logis). */
   skalaCacheMaks: 3,
+  /** Skala cache ruangan tetangga di peta gabungan (lebih kecil: hemat memori). */
+  skalaCacheTetanggaMaks: 2,
   /** Jarak lompat (piksel logis) yang dianggap teleport → kamera langsung pindah. */
   jarakLompat: 240,
 } as const;

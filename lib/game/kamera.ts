@@ -46,33 +46,45 @@ export function hitungUkuranPandang(
 
 /** Rentang satu sumbu: bila pandangan lebih besar dari dunia → dipusatkan. */
 function rentangSumbu(
-  panjangDunia: number,
+  awalDunia: number,
+  akhirDunia: number,
   panjangPandang: number,
   insetAwal: number,
   insetAkhir: number,
 ): [number, number] {
-  const min = 0 - insetAwal;
-  const max = panjangDunia - panjangPandang + insetAkhir;
+  const min = awalDunia - insetAwal;
+  const max = akhirDunia - panjangPandang + insetAkhir;
   if (max <= min) {
-    const tengah = (panjangDunia - panjangPandang + insetAkhir - insetAwal) / 2;
+    const tengah = (awalDunia + akhirDunia - panjangPandang + insetAkhir - insetAwal) / 2;
     return [tengah, tengah];
   }
   return [min, max];
 }
 
+/** Persegi dunia (piksel logis). Bawaan: satu ruangan; peta gabungan memberi batas lebih luas. */
+export interface BatasDunia {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+export const DUNIA_SATU_RUANG: BatasDunia = {
+  x0: 0,
+  y0: 0,
+  x1: CANVAS_BALANCE.logicalWidth,
+  y1: CANVAS_BALANCE.logicalHeight,
+};
+
 /** Batas posisi kamera: tepi peta boleh bergeser keluar dari bawah HUD agar tidak tertutup. */
 export function batasKamera(
   pandang: UkuranPandang,
   inset: InsetPandang,
+  dunia: BatasDunia = DUNIA_SATU_RUANG,
 ): { x: [number, number]; y: [number, number] } {
   return {
-    x: rentangSumbu(CANVAS_BALANCE.logicalWidth, pandang.lebar, 0, 0),
-    y: rentangSumbu(
-      CANVAS_BALANCE.logicalHeight,
-      pandang.tinggi,
-      inset.atas,
-      inset.bawah,
-    ),
+    x: rentangSumbu(dunia.x0, dunia.x1, pandang.lebar, 0, 0),
+    y: rentangSumbu(dunia.y0, dunia.y1, pandang.tinggi, inset.atas, inset.bawah),
   };
 }
 
@@ -88,8 +100,9 @@ export function targetKamera(
   fokusY: number,
   pandang: UkuranPandang,
   inset: InsetPandang,
+  dunia: BatasDunia = DUNIA_SATU_RUANG,
 ): PosisiKamera {
-  const batas = batasKamera(pandang, inset);
+  const batas = batasKamera(pandang, inset, dunia);
   const tinggiBersih = Math.max(1, pandang.tinggi - inset.atas - inset.bawah);
   return {
     x: jepit(fokusX - pandang.lebar / 2, batas.x),

@@ -65,6 +65,8 @@ import {
 import { InputGerakTerpadu } from "./input-terpadu";
 import {
   batasKamera,
+  type BatasDunia,
+  DUNIA_SATU_RUANG,
   hitungUkuranPandang,
   langkahKamera,
   layarKeDunia,
@@ -74,6 +76,18 @@ import {
   type UkuranPandang,
 } from "./kamera";
 import { alphaTitik, titikSepanjangJalur, type TitikPemandu } from "./pemandu";
+import {
+  adaTetangga,
+  bangunPetaDunia,
+  bisaDipijakDunia,
+  cariJalurDunia,
+  geserStasiun,
+  periksaAksesStasiun,
+  type PetaDunia,
+  type RuangDunia,
+  ruangDiTile,
+  tilePintuRuang,
+} from "./peta-dunia";
 import { e2eEventAcakMati, isE2eMode } from "./e2e";
 import { findPathAStar, type GridPoint, isWalkableTile } from "./pathfinding";
 import { PhoneStateMachine, sedangBerbunyi } from "./phone";
@@ -326,6 +340,16 @@ export class PharmacyGameEngine {
     jalur: [],
   };
   private spritePendar: HTMLCanvasElement | null = null;
+  /** Peta gabungan semua ruangan (null saat tutorial: tutorial tetap satu ruangan). */
+  private readonly petaDunia: PetaDunia | null;
+  private batasDunia: BatasDunia = DUNIA_SATU_RUANG;
+  private readonly lapisanTetangga = new Map<
+    RoleId,
+    { kanvas: HTMLCanvasElement; kunci: string }
+  >();
+  private tetanggaTertunda: { st: RoomStation; pemilik: RoleId } | null = null;
+  private tetanggaDekat: { st: RoomStation; pemilik: RoleId } | null = null;
+  private ruangPemain: RoleId | null = null;
 
   private readonly controllerCallbacks: RoleControllerCallbacks;
   /** Kotak plakat nama stasiun yang sudah digambar pada frame ini (x, y, w, h berurutan), dipakai ulang tiap frame. */
@@ -376,6 +400,18 @@ export class PharmacyGameEngine {
 
     this.layout = getRoleRoomLayout(this.role);
     this.walkable = buildWalkableMatrix(this.layout);
+    this.petaDunia = this.isTutorial ? null : bangunPetaDunia(this.role);
+    this.ruangPemain = this.role;
+    if (this.petaDunia) {
+      const { tileSize, gridOffsetY } = CANVAS_BALANCE;
+      const p = this.petaDunia;
+      this.batasDunia = {
+        x0: p.col0 * tileSize,
+        y0: p.row0 * tileSize,
+        x1: (p.col0 + p.cols) * tileSize,
+        y1: (p.row0 + p.rows) * tileSize + gridOffsetY,
+      };
+    }
     this.phoneStation =
       this.layout.stations.find((s) => s.id === "phone") ?? null;
     this.seats = (this.layout.seats ?? []).map((cfg) => ({
@@ -999,6 +1035,7 @@ export class PharmacyGameEngine {
     earlyReason: string | null;
     kamera: { x: number; y: number; skala: number; lebar: number; tinggi: number };
     pemandu: number;
+    ruang: string;
   } {
     return {
       x: this.player.x,
@@ -1024,6 +1061,7 @@ export class PharmacyGameEngine {
         tinggi: this.pandang.tinggi,
       },
       pemandu: this.pemandu.titik.length,
+      ruang: this.ruangPemain ?? "",
     };
   }
 
@@ -1279,7 +1317,12 @@ export class PharmacyGameEngine {
 
   /** Area dunia yang mungkin terlihat di semua posisi kamera → ukuran cache lantai/dinding/cahaya. */
   private hitungRectCache(): void {
-    const { tileSize, logicalWidth, logicalHeight } = CANVAS_BALANCE;
+    const { tileSize, logicalWidth, logicalHeight, gridOffsetY, gridRows } = CANVAS_BALANCE;
+    if (this.petaDunia) {
+      // Peta gabungan: cache ruangan aktif pas satu ruangan; sekelilingnya ruangan tetangga.
+      this.rectCache = { x0: 0, y0: 0, x1: logicalWidth, y1: gridOffsetY + gridRows * tileSize };
+      return;
+    }
     const batas = batasKamera(this.pandang, this.insetHud);
     const ke = (v: number, naik: boolean) =>
       (naik ? Math.ceil(v / tileSize) : Math.floor(v / tileSize)) * tileSize;
@@ -1296,7 +1339,7 @@ export class PharmacyGameEngine {
     const { tileSize, gridOffsetY } = CANVAS_BALANCE;
     const fokusX = this.player.x * tileSize + tileSize / 2;
     const fokusY = gridOffsetY + this.player.y * tileSize + tileSize / 2;
-    const target = targetKamera(fokusX, fokusY, this.pandang, this.insetHud);
+    const target = targetKamera(fokusX, fokusY, this.pandang, this.insetHud, this.batasDunia);
     const langsung = !this.kameraSiap || this.hintSystem.isReducedMotion();
     this.kamera = langkahKamera(this.kamera, target, dt, langsung);
     this.kameraSiap = true;
@@ -1339,19 +1382,23 @@ export class PharmacyGameEngine {
       (logicalY - CANVAS_BALANCE.gridOffsetY) / CANVAS_BALANCE.tileSize,
     );
 
+    const currentTile: GridPoint = {
+      col: Math.round(this.player.x),
+      row: Math.round(this.player.y),
+    };
+    this.tetanggaTertunda = null;
+
     if (
       col < 0 ||
       col >= CANVAS_BALANCE.gridCols ||
       row < 0 ||
       row >= CANVAS_BALANCE.gridRows
     ) {
+      // Peta gabungan: klik di ruangan unit lain (stasiun atau lantai)
+      if (this.petaDunia) this.klikRuangLain(col, row, currentTile);
       return;
     }
 
-    const currentTile: GridPoint = {
-      col: Math.round(this.player.x),
-      row: Math.round(this.player.y),
-    };
     const playerWalkable = buildWalkableForActor(
       this.walkable,
       this.seats,
@@ -1378,7 +1425,7 @@ export class PharmacyGameEngine {
         }
         return;
       }
-      const pathToNpcStation = findPathAStar(
+      const pathToNpcStation = this.jalurPemain(
         playerWalkable,
         currentTile,
         npcTarget.interactTile,
@@ -1414,7 +1461,7 @@ export class PharmacyGameEngine {
         return;
       }
 
-      const pathToStation = findPathAStar(playerWalkable, currentTile, anchor);
+      const pathToStation = this.jalurPemain(playerWalkable, currentTile, anchor);
       if (pathToStation.length > 0) {
         this.player.path = pathToStation;
         this.player.pendingStation = clickedStation;
@@ -1425,7 +1472,7 @@ export class PharmacyGameEngine {
     }
 
     // 3. Jalan biasa ke lantai
-    const path = findPathAStar(playerWalkable, currentTile, { col, row });
+    const path = this.jalurPemain(playerWalkable, currentTile, { col, row });
     if (path.length > 0) {
       const dest = path[path.length - 1];
       this.player.path = path;
@@ -1674,6 +1721,7 @@ export class PharmacyGameEngine {
     const moveDir = this.inputGerak.vektor(this.keyboardInput.pressedCodes);
 
     if (!modalOpen && (moveDir.x !== 0 || moveDir.y !== 0)) {
+      this.tetanggaTertunda = null;
       this.player.path = [];
       this.player.pendingStation = null;
       this.player.pendingCustomAction = null;
@@ -1700,9 +1748,19 @@ export class PharmacyGameEngine {
           this.player.facing,
         );
 
+    this.tetanggaDekat =
+      modalOpen || this.nearbyInteractable ? null : this.cariStasiunTetanggaDekat();
+    this.perbaruiRuangPemain();
+
     const pemicuKeyboard = this.keyboardInput.consumeInteractTrigger();
     const pemicuSentuh = this.inputGerak.ambilPemicuAksi();
-    if (!modalOpen && (pemicuKeyboard || pemicuSentuh)) {
+    if (!modalOpen && (pemicuKeyboard || pemicuSentuh) && this.tetanggaDekat) {
+      this.player.path = [];
+      this.player.pendingStation = null;
+      this.player.pendingCustomAction = null;
+      this.targetMarker = null;
+      this.interaksiTetangga(this.tetanggaDekat);
+    } else if (!modalOpen && (pemicuKeyboard || pemicuSentuh)) {
       const targetEntity = this.nearbyInteractable;
       if (targetEntity) {
         const st = this.layout.stations.find((s) => s.id === targetEntity.id);
@@ -2227,6 +2285,11 @@ export class PharmacyGameEngine {
       if (this.player.path.length === 0) {
         this.player.moving = false;
         this.targetMarker = null;
+        if (this.tetanggaTertunda) {
+          const tujuan = this.tetanggaTertunda;
+          this.tetanggaTertunda = null;
+          this.interaksiTetangga(tujuan);
+        }
         if (this.player.pendingStation) {
           const station = this.player.pendingStation;
           this.player.pendingStation = null;
@@ -2250,11 +2313,14 @@ export class PharmacyGameEngine {
     walkable: readonly (readonly boolean[])[],
   ): boolean {
     const r = MOVEMENT_BALANCE.playerCollisionRadiusTiles;
+    const peta = this.petaDunia;
+    const pijak = (c: number, b: number) =>
+      peta ? bisaDipijakDunia(peta, c, b) : isWalkableTile(walkable, c, b);
     return (
-      isWalkableTile(walkable, Math.round(x - r), Math.round(y - r)) &&
-      isWalkableTile(walkable, Math.round(x + r), Math.round(y - r)) &&
-      isWalkableTile(walkable, Math.round(x - r), Math.round(y + r)) &&
-      isWalkableTile(walkable, Math.round(x + r), Math.round(y + r))
+      pijak(Math.round(x - r), Math.round(y - r)) &&
+      pijak(Math.round(x + r), Math.round(y - r)) &&
+      pijak(Math.round(x - r), Math.round(y + r)) &&
+      pijak(Math.round(x + r), Math.round(y + r))
     );
   }
 
@@ -2689,8 +2755,9 @@ export class PharmacyGameEngine {
         }),
         dinding: buat((c) => {
           this.renderRoomWallsAndBorders(c);
+          if (this.petaDunia) this.gambarSekatRuang(c, this.role);
           this.panggangCahaya(c);
-          this.gambarGelapLuar(c);
+          if (!this.petaDunia) this.gambarGelapLuar(c);
         }),
         kunci,
       };
@@ -2718,6 +2785,313 @@ export class PharmacyGameEngine {
     c.globalCompositeOperation = "destination-in";
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.drawImage(salinan, 0, 0);
+    c.restore();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Peta gabungan (Fase G): ruangan unit lain di sekitar ruangan aktif
+  // ---------------------------------------------------------------------------
+
+  /** Jalur pemain: di peta gabungan melewati pintu antar-ruangan. */
+  private jalurPemain(
+    walkableLokal: readonly (readonly boolean[])[],
+    dari: GridPoint,
+    ke: GridPoint,
+  ): GridPoint[] {
+    if (this.petaDunia) return cariJalurDunia(this.petaDunia, dari, ke);
+    return findPathAStar(walkableLokal, dari, ke);
+  }
+
+  /** Klik/ketuk di ruangan unit lain: jalan ke stasiunnya (lalu cek akses) atau ke lantai. */
+  private klikRuangLain(col: number, row: number, dari: GridPoint): void {
+    const peta = this.petaDunia;
+    if (!peta) return;
+    const r = ruangDiTile(peta, col, row);
+    if (!r || r.aktif) return;
+    const lokalCol = col - r.ox;
+    const lokalRow = row - r.oy;
+    const st = r.layout.stations.find(
+      (s) =>
+        lokalCol >= s.col &&
+        lokalCol < s.col + s.widthTiles &&
+        lokalRow >= s.row - 1 &&
+        lokalRow < s.row + s.heightTiles,
+    );
+    const tujuanStasiun = st ? geserStasiun(st, r) : null;
+    const tujuan = tujuanStasiun ? tujuanStasiun.interactTile : { col, row };
+    if (tujuanStasiun && dari.col === tujuan.col && dari.row === tujuan.row) {
+      this.player.path = [];
+      this.interaksiTetangga({ st: tujuanStasiun, pemilik: r.role });
+      return;
+    }
+    const jalur = cariJalurDunia(peta, dari, tujuan);
+    if (jalur.length === 0) return;
+    const akhir = jalur[jalur.length - 1];
+    this.player.path = jalur;
+    this.player.pendingStation = null;
+    this.player.pendingCustomAction = null;
+    this.tetanggaTertunda = tujuanStasiun ? { st: tujuanStasiun, pemilik: r.role } : null;
+    if (akhir) this.targetMarker = { col: akhir.col, row: akhir.row, pulse: 0 };
+  }
+
+  /**
+   * Stasiun di ruangan unit lain: dipakai hanya bila sesuai tupoksi unit ini dan memang
+   * dibutuhkan untuk tugas saat ini (lihat `periksaAksesStasiun`). Selain itu notifikasi.
+   */
+  private interaksiTetangga(t: { st: RoomStation; pemilik: RoleId }): void {
+    this.faceTowardsStation(t.st);
+    const hasil = periksaAksesStasiun(t.st, t.pemilik, this.layout, this.targetSaatIni());
+    if (hasil.boleh) {
+      this.interactWithStation(hasil.stasiunSendiri);
+      return;
+    }
+    const dict = ambilTeks(this.locale);
+    playGameSfx("mistake", this.getSfxVolume());
+    this.showToast(
+      formatTeks(dict.petaGabungan.aksesUnitLain, { unit: dict.roles[hasil.pemilik].name }),
+    );
+    this.emitHudSnapshot();
+  }
+
+  /** Stasiun ruangan lain yang tile interaksinya bersebelahan dengan pemain. */
+  private cariStasiunTetanggaDekat(): { st: RoomStation; pemilik: RoleId } | null {
+    const peta = this.petaDunia;
+    if (!peta) return null;
+    const col = Math.round(this.player.x);
+    const row = Math.round(this.player.y);
+    const r = ruangDiTile(peta, col, row);
+    if (!r || r.aktif) return null;
+    let terbaik: { st: RoomStation; pemilik: RoleId } | null = null;
+    let jarakTerbaik = Infinity;
+    for (const asli of r.layout.stations) {
+      const st = geserStasiun(asli, r);
+      const d = Math.abs(st.interactTile.col - this.player.x) + Math.abs(st.interactTile.row - this.player.y);
+      if (d <= 1.05 && d < jarakTerbaik) {
+        jarakTerbaik = d;
+        terbaik = { st, pemilik: r.role };
+      }
+    }
+    return terbaik;
+  }
+
+  /** Entitas sementara untuk petunjuk tombol [E] di atas stasiun ruangan lain. */
+  private entitasTetanggaDekat(): InteractableEntity | null {
+    const t = this.tetanggaDekat;
+    if (!t) return null;
+    const { tileSize, gridOffsetY } = CANVAS_BALANCE;
+    const { st } = t;
+    const x = st.col * tileSize;
+    const y = gridOffsetY + st.row * tileSize;
+    return {
+      id: st.id as InteractableEntity["id"],
+      bisaDiinteraksi: true,
+      jangkauan: 1,
+      bounds: { x, y, width: st.widthTiles * tileSize, height: st.heightTiles * tileSize },
+      tileBounds: { col: st.col, row: st.row, widthTiles: st.widthTiles, heightTiles: st.heightTiles },
+      interactTile: st.interactTile,
+      promptAnchor: { x: Math.round(x + (st.widthTiles * tileSize) / 2), y: Math.round(y - 26) },
+    };
+  }
+
+  /** Notifikasi singkat saat pemain memasuki ruangan unit lain. */
+  private perbaruiRuangPemain(): void {
+    const peta = this.petaDunia;
+    if (!peta) return;
+    const r = ruangDiTile(peta, Math.round(this.player.x), Math.round(this.player.y));
+    const kini = r?.role ?? null;
+    if (kini === this.ruangPemain) return;
+    this.ruangPemain = kini;
+    if (r && !r.aktif) {
+      const dict = ambilTeks(this.locale);
+      this.showToast(formatTeks(dict.petaGabungan.masukRuang, { unit: dict.roles[r.role].name }));
+    }
+  }
+
+  /** Dinding sekat samping/bawah tiap ruangan dengan celah pintu ke ruangan tetangga. */
+  private gambarSekatRuang(c: CanvasRenderingContext2D, role: RoleId): void {
+    const { tileSize, gridCols, gridRows, gridOffsetY } = CANVAS_BALANCE;
+    const pintu = tilePintuRuang(role);
+    const tebal = tileSize / 2;
+    const yAtas = gridOffsetY + 2 * tileSize;
+    const yBawah = gridOffsetY + gridRows * tileSize;
+    const xKanan = gridCols * tileSize;
+    const balok = (x: number, y: number, w: number, h: number, sisiTerang: "kiri" | "kanan" | "atas") => {
+      c.fillStyle = "#33405A";
+      c.fillRect(x, y, w, h);
+      c.fillStyle = "#4D5E80";
+      if (sisiTerang === "atas") c.fillRect(x, y, w, 3);
+      else c.fillRect(sisiTerang === "kiri" ? x : x + w - 3, y, 3, h);
+      c.fillStyle = "#1E2638";
+      if (sisiTerang === "atas") c.fillRect(x, y + h - 2, w, 2);
+      else c.fillRect(sisiTerang === "kiri" ? x + w - 2 : x, y, 2, h);
+    };
+    const adaPintu = (sisi: string, v: number) =>
+      pintu.some((p) => p.sisi === sisi && (sisi === "kiri" || sisi === "kanan" ? p.row === v : p.col === v));
+    // Sekat kiri & kanan per baris (celah di baris pintu)
+    for (const sisi of ["kiri", "kanan"] as const) {
+      const x = sisi === "kiri" ? 0 : xKanan - tebal;
+      for (let r = 2; r < gridRows; r += 1) {
+        if (adaPintu(sisi, r)) {
+          // Kusen pintu: garis gelap di ujung atas & bawah celah
+          c.fillStyle = "#1E2638";
+          if (!adaPintu(sisi, r - 1)) c.fillRect(x, gridOffsetY + r * tileSize - 3, tebal, 3);
+          if (!adaPintu(sisi, r + 1)) c.fillRect(x, gridOffsetY + (r + 1) * tileSize, tebal, 3);
+          continue;
+        }
+        balok(x, gridOffsetY + r * tileSize, tebal, tileSize, sisi === "kiri" ? "kanan" : "kiri");
+      }
+    }
+    // Sekat bawah bila tidak ada ruangan di bawahnya
+    if (!adaTetangga(role, "bawah")) {
+      for (let col = 0; col < gridCols; col += 1) {
+        if (adaPintu("bawah", col)) continue;
+        balok(col * tileSize, yBawah - tebal, tileSize, tebal, "atas");
+      }
+    }
+    // Pintu tembus di dinding utara: dinding diganti lantai + kusen
+    const kolomAtas = pintu.filter((p) => p.sisi === "atas" && p.row === 0).map((p) => p.col);
+    if (kolomAtas.length > 0) {
+      for (const col of kolomAtas) {
+        const tema = this.resolveTileFloorTheme(col, 2);
+        for (let r = -1; r < 2; r += 1) {
+          this.gambarTileLantai(c, tema, col * tileSize, gridOffsetY + r * tileSize);
+        }
+      }
+      const kiri = Math.min(...kolomAtas) * tileSize;
+      const kanan = (Math.max(...kolomAtas) + 1) * tileSize;
+      c.fillStyle = "#1E2638";
+      c.fillRect(kiri - 4, 0, 4, yAtas);
+      c.fillRect(kanan, 0, 4, yAtas);
+    }
+  }
+
+  private gambarTileLantai(c: CanvasRenderingContext2D, tema: FloorTheme, x: number, y: number): void {
+    const { tileSize } = CANVAS_BALANCE;
+    if (tema === "asphalt") {
+      c.fillStyle = "#2D3648";
+      c.fillRect(x, y, tileSize, tileSize);
+      return;
+    }
+    const kunci: AtlasSpriteKey =
+      tema === "wood"
+        ? "floorParquetWood"
+        : tema === "cream"
+          ? "floorCreamTile"
+          : tema === "sterile"
+            ? "floorSterileGrey"
+            : "floorAquaTile";
+    this.drawAtlas(c, kunci, x, y, tileSize, tileSize);
+  }
+
+  /** Gambar ruangan unit lain yang terlihat (cache statis per ruangan, dibuat saat pertama terlihat). */
+  private gambarRuangTetangga(ctx: CanvasRenderingContext2D): void {
+    const peta = this.petaDunia;
+    if (!peta || typeof document === "undefined") return;
+    const { tileSize, gridOffsetY, gridRows, logicalWidth } = CANVAS_BALANCE;
+    const tinggi = gridOffsetY + gridRows * tileSize;
+    const vx0 = -this.viewOffsetX;
+    const vy0 = -this.viewOffsetY;
+    const vx1 = vx0 + this.viewLogicalW;
+    const vy1 = vy0 + this.viewLogicalH;
+    const skala = Math.min(this.skalaRender, CAMERA_BALANCE.skalaCacheTetanggaMaks);
+    const kunci = `${skala.toFixed(3)}:${this.assets.size}:${this.locale}`;
+    let sudahMembangun = false;
+    for (const r of peta.ruang) {
+      if (r.aktif) continue;
+      const x = r.ox * tileSize;
+      const y = r.oy * tileSize;
+      if (x >= vx1 || x + logicalWidth <= vx0 || y >= vy1 || y + tinggi <= vy0) continue;
+      let cache = this.lapisanTetangga.get(r.role);
+      if ((!cache || cache.kunci !== kunci) && !sudahMembangun) {
+        // Paling banyak satu ruangan dibangun per frame agar tidak ada jeda panjang
+        sudahMembangun = true;
+        cache = { kanvas: this.bangunKanvasTetangga(r, skala), kunci };
+        this.lapisanTetangga.set(r.role, cache);
+      }
+      if (cache) {
+        ctx.drawImage(cache.kanvas, x, y, logicalWidth, tinggi);
+      } else {
+        ctx.fillStyle = "#3A4258";
+        ctx.fillRect(x, y, logicalWidth, tinggi);
+      }
+    }
+  }
+
+  private bangunKanvasTetangga(r: RuangDunia, skala: number): HTMLCanvasElement {
+    const { tileSize, gridOffsetY, gridRows, logicalWidth } = CANVAS_BALANCE;
+    const tinggi = gridOffsetY + gridRows * tileSize;
+    const kanvas = document.createElement("canvas");
+    kanvas.width = Math.max(1, Math.ceil(logicalWidth * skala));
+    kanvas.height = Math.max(1, Math.ceil(tinggi * skala));
+    const c = kanvas.getContext("2d");
+    if (!c) return kanvas;
+    c.setTransform(skala, 0, 0, skala, 0, 0);
+    c.imageSmoothingEnabled = false;
+    const layoutAsli = this.layout;
+    const rectAsli = this.rectCache;
+    this.layout = r.layout;
+    this.rectCache = { x0: 0, y0: 0, x1: logicalWidth, y1: tinggi };
+    try {
+      this.renderRoomInteriorFloors(c);
+      this.renderRoomWallsAndBorders(c);
+      this.gambarSekatRuang(c, r.role);
+      const isi: Array<{ y: number; gambar: () => void }> = [];
+      for (const st of r.layout.stations) {
+        isi.push({ y: (st.row + st.heightTiles) * tileSize, gambar: () => this.renderStationSpriteOnly(c, st) });
+      }
+      for (const prop of r.layout.props) {
+        isi.push({ y: (prop.row + prop.heightTiles) * tileSize, gambar: () => this.renderProp(c, prop) });
+      }
+      for (const cfg of r.layout.seats ?? []) {
+        const seat: WaitingSeat = { ...cfg, state: "free", occupantId: undefined };
+        isi.push({ y: (seat.tile.row + 0.15) * tileSize, gambar: () => this.renderSeatDudukan(c, seat) });
+        isi.push({ y: (seat.tile.row + 0.5) * tileSize, gambar: () => this.renderSeatSandaran(c, seat) });
+      }
+      for (const sv of r.layout.staffAndVehicles) {
+        isi.push({ y: (sv.row + 0.85) * tileSize, gambar: () => this.renderStaffOrVehicle(c, sv) });
+      }
+      isi.sort((a, b) => a.y - b.y);
+      for (const item of isi) item.gambar();
+      this.panggangCahaya(c);
+      this.gambarPlakatRuang(c, r);
+    } finally {
+      this.layout = layoutAsli;
+      this.rectCache = rectAsli;
+    }
+    return kanvas;
+  }
+
+  /** Papan nama unit di dinding utara + plakat stasiun (dipanggang ke cache tetangga). */
+  private gambarPlakatRuang(c: CanvasRenderingContext2D, r: RuangDunia): void {
+    const { tileSize, gridOffsetY, logicalWidth } = CANVAS_BALANCE;
+    const dict = ambilTeks(this.locale);
+    c.save();
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    const pil = (teks: string, cx: number, cy: number, ukuran: number, aksen: string) => {
+      c.font = fontKanvas(ukuran);
+      const w = Math.ceil(c.measureText(teks).width + 16);
+      const h = ukuran + 7;
+      const x = Math.round(cx - w / 2);
+      const y = Math.round(cy - h / 2);
+      c.fillStyle = "#214056";
+      c.fillRect(x, y, w, h);
+      c.strokeStyle = aksen;
+      c.lineWidth = 2;
+      c.strokeRect(x + 1, y + 1, w - 2, h - 2);
+      c.fillStyle = "#F2F4F7";
+      c.fillText(teks, cx, cy + 0.5);
+    };
+    pil(dict.roles[r.role].name, logicalWidth / 2, gridOffsetY + 64, 14, "#E4B03E");
+    for (const st of r.layout.stations) {
+      pil(
+        dict.stations[st.labelKey],
+        (st.col + st.widthTiles / 2) * tileSize,
+        gridOffsetY + st.row * tileSize - 10,
+        12,
+        st.accentHex,
+      );
+    }
     c.restore();
   }
 
@@ -2830,7 +3204,7 @@ export class PharmacyGameEngine {
     const kunci = `${tujuan.col},${tujuan.row}|${tile.col},${tile.row}`;
     if (kunci !== this.pemandu.kunci) {
       this.pemandu.kunci = kunci;
-      this.pemandu.jalur = findPathAStar(
+      this.pemandu.jalur = this.jalurPemain(
         buildWalkableForActor(this.walkable, this.seats, "player"),
         tile,
         tujuan,
@@ -2899,13 +3273,16 @@ export class PharmacyGameEngine {
     this.terapkanTransformDunia(ctx);
     ctx.imageSmoothingEnabled = false;
 
-    ctx.fillStyle = "#D5C9B1";
+    ctx.fillStyle = this.petaDunia
+      ? `rgb(${LIGHTING_BALANCE.warnaLuarRgb})`
+      : "#D5C9B1";
     ctx.fillRect(
       -this.viewOffsetX,
       -this.viewOffsetY,
       this.viewLogicalW,
       this.viewLogicalH,
     );
+    this.gambarRuangTetangga(ctx);
 
     const visualNpcs = this.roleController.getVisualNpcs();
     const { tileSize, gridCols, gridRows, gridOffsetY } = CANVAS_BALANCE;
@@ -3051,10 +3428,10 @@ export class PharmacyGameEngine {
     ) {
       this.hintSystem.renderNearbyKeyPrompt(
         ctx,
-        this.nearbyInteractable,
+        this.nearbyInteractable ?? this.entitasTetanggaDekat(),
         dict.hud.interactKeyBadge,
         this.worldAnimSeconds,
-        this.resolveKeyPromptAnchor(),
+        this.nearbyInteractable ? this.resolveKeyPromptAnchor() : null,
       );
     }
 

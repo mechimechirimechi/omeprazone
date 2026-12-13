@@ -7,6 +7,7 @@ export interface OmzState {
   modal: string; task: string; score: number | null; earlyReason: string | null;
   kamera: { x: number; y: number; skala: number; lebar: number; tinggi: number };
   pemandu: number;
+  ruang: string;
 }
 
 /** Siapkan localStorage: lewati tawaran tutorial & bisukan suara agar tes deterministik. */
