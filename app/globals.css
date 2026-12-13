@@ -468,6 +468,30 @@ body {
   animation: px-step-blink 480ms steps(2, end) infinite;
 }
 
+/* Bilah vitalitas kritis: hanya bingkainya yang berkedip, teks tetap kontras penuh. */
+@keyframes px-step-blink-bingkai {
+  0%,
+  49% {
+    border-color: var(--px-red);
+    box-shadow: 0 0 0 1px var(--px-red);
+  }
+  50%,
+  100% {
+    border-color: var(--px-gold);
+    box-shadow: 0 0 0 1px var(--px-gold);
+  }
+}
+
+.px-blink-bingkai {
+  animation: px-step-blink-bingkai 480ms steps(2, end) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .px-blink-bingkai {
+    animation: none;
+  }
+}
+
 /* ============================================================================
    BUKU CARA MAIN (CSS, generated: true — palet STYLE_GUIDE: kayu #7A4E32,
    kertas #F2F4F7, tepi #DDE3EA/#C3CCD6, tinta #121526)

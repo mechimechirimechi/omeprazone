@@ -195,7 +195,7 @@ export function GameHud({
               key={m.id}
               className={`flex min-w-[54px] flex-col border-2 lg:min-w-[74px] bg-[var(--px-ink-dark)] px-1.5 py-1 ${sorot(`hud:${m.id}`)} ${
                 m.critical
-                  ? "px-blink-critical border-[var(--px-red)]"
+                  ? "px-blink-bingkai border-[var(--px-red)]"
                   : "border-[var(--px-ink)]"
               }`}
             >

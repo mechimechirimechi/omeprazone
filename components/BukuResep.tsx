@@ -202,7 +202,7 @@ export function BukuResepModal({
               <h2 className="truncate text-sm font-bold">
                 {mode === "lengkap" ? t.buku.judulLengkap : t.buku.judulSaku}
               </h2>
-              <p className="truncate text-xs text-[var(--px-paper)]">
+              <p className="text-xs leading-snug text-[var(--px-paper)]">
                 {mode === "lengkap" ? t.buku.sublLengkap : t.buku.sublSaku}
               </p>
             </div>
