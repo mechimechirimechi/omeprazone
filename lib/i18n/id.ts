@@ -347,6 +347,7 @@ export const idDictionary = {
     eventChoiceHint: "Pilih tanggapan: 1/2/3, panah + Enter, atau klik",
     toastEventTimeout: "Terlambat merespons situasi mendadak! Kacau meningkat.",
     npcDatang: "{nama} menghampirimu",
+    npcKeluhanPasien: "{nama} datang menyampaikan keluhan pasien",
     npcTitipPesan: "{nama} membawa pesan dari {asal}",
     npcTitipPesanSibuk: "{nama} membawa pesan dari {asal} yang sedang {aktivitas}",
     npcTelepon: "Telepon dari {nama} · {unit}",

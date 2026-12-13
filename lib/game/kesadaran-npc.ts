@@ -12,7 +12,7 @@ import { NPC_SADAR_BALANCE } from "./balance";
 import { findPathAStar, type GridPoint } from "./pathfinding";
 import type { AktivitasStaf, RoleRoomLayout, StaffOrVehiclePlacement, TitikKerjaStaf } from "./roles/types";
 
-export type CaraMenghubungi = "datang" | "telepon" | "langsung";
+export type CaraMenghubungi = "datang" | "datang_jauh" | "telepon" | "langsung";
 
 /** Unit tempat tiap staf bernama bertugas (sesuai penempatan di layout ruangan). */
 export const UNIT_TUGAS_STAF: Readonly<Record<StaffCharacterId, RoleId>> = {
@@ -23,6 +23,19 @@ export const UNIT_TUGAS_STAF: Readonly<Record<StaffCharacterId, RoleId>> = {
   ezra: "vas",
 };
 
+/**
+ * Di ruangan tanpa loket pasien (Gudang & Ruang Packing), keluhan pasien
+ * disampaikan oleh staf unit tetangga terdekat yang berjalan masuk lewat pintu.
+ */
+export const PERANTARA_KELUHAN_PASIEN: Readonly<Partial<Record<RoleId, StaffCharacterId>>> = {
+  gudang: "towa",
+  packing: "ezra",
+};
+
+export function perantaraKeluhanPasien(role: RoleId): StaffCharacterId | null {
+  return PERANTARA_KELUHAN_PASIEN[role] ?? null;
+}
+
 export interface KeadaanKesadaran {
   /** Pembicara event: staf bernama, atau "pasien". */
   pembicara: StaffCharacterId | "pasien";
@@ -32,13 +45,23 @@ export interface KeadaanKesadaran {
   pemainDiRuangTugas: boolean;
   /** Ruangan tugas pemain punya telepon. */
   adaTelepon: boolean;
+  /** Staf itu ada di salah satu ruangan tetangga peta gabungan. */
+  stafDiRuangTetangga?: boolean;
 }
 
 export function caraNpcMenghubungi(ev: Pick<RandomGameEvent, "viaTelepon">, k: KeadaanKesadaran): CaraMenghubungi {
-  if (ev.viaTelepon) return k.adaTelepon ? "telepon" : "langsung";
+  if (ev.viaTelepon) {
+    if (k.adaTelepon) return "telepon";
+    if (k.pembicara !== "pasien" && !k.stafDiRuangPemain && k.stafDiRuangTetangga) {
+      return "datang_jauh";
+    }
+    return "langsung";
+  }
   if (k.pembicara === "pasien") return "langsung";
   if (k.stafDiRuangPemain && k.pemainDiRuangTugas) return "datang";
-  return k.adaTelepon ? "telepon" : "langsung";
+  if (k.adaTelepon) return "telepon";
+  if (!k.stafDiRuangPemain && k.stafDiRuangTetangga) return "datang_jauh";
+  return "langsung";
 }
 
 /** Unit asal penelepon (untuk teks "Telepon dari Don · Rawat Inap"); null untuk pasien. */
@@ -91,6 +114,8 @@ export class StafHidup {
   jalur: GridPoint[] = [];
   sisaDiam: number;
   tugas: TugasStaf | null = null;
+  /** Sedang dipinjam berjalan lintas ruangan lewat pintu di peta gabungan (`datang_jauh`). */
+  dipinjamLuar = false;
 
   constructor(sv: StaffOrVehiclePlacement, tokoh: StaffCharacterId, titik: readonly TitikKerjaStaf[], sisaDiamAwal: number) {
     this.sv = { ...sv };
@@ -124,6 +149,37 @@ export interface KedatanganStaf {
   atasNama: StaffCharacterId;
   /** Aktivitas staf yang menitip pesan saat ia menitip (untuk keterangan "sedang ..."). */
   aktivitasAtasNama: AktivitasStaf | null;
+  /** Staf datang mewakili keluhan pasien di ruangan tanpa loket pasien. */
+  keluhanPasien?: boolean;
+}
+
+/** Maju sepanjang jalur dengan sisa langkah terbawa ke tile berikutnya (tanpa patah di batas tile). */
+export function gerakkanStafSepanjangJalur(s: StafHidup, dt: number): void {
+  let langkah = NPC_SADAR_BALANCE.kecepatanTilePerDetik * dt;
+  let arahX = 0;
+  let arahY = 0;
+  while (langkah > 0 && s.jalur.length > 0) {
+    const next = s.jalur[0]!;
+    const dx = next.col - s.sv.col;
+    const dy = next.row - s.sv.row;
+    const jarak = Math.hypot(dx, dy);
+    if (jarak <= langkah) {
+      s.sv.col = next.col;
+      s.sv.row = next.row;
+      langkah -= jarak;
+      s.jalur.shift();
+    } else {
+      s.sv.col += (dx / jarak) * langkah;
+      s.sv.row += (dy / jarak) * langkah;
+      langkah = 0;
+    }
+    if (jarak > 0) {
+      arahX = dx;
+      arahY = dy;
+    }
+  }
+  s.bergerak = s.jalur.length > 0;
+  if (arahX !== 0 || arahY !== 0) s.sv.facingRow = arahHadap(0, 0, arahX, arahY);
 }
 
 export const ID_ASET_KE_TOKOH: Readonly<Record<string, StaffCharacterId>> = {
@@ -254,6 +310,7 @@ export class PengaturStaf {
   ): KedatanganStaf | null {
     let hasil: KedatanganStaf | null = null;
     for (const s of this.staf) {
+      if (s.dipinjamLuar) continue;
       const r = this.updateSatu(s, dt, pemain, pemainDiRuang, bolehBicara && !hasil);
       if (r && !hasil) hasil = r;
     }
@@ -412,7 +469,9 @@ export class PengaturStaf {
       tujuan = s.meja;
     } else {
       const bebas = s.titik.filter(
-        (p) => p !== s.titikKini && !this.staf.some((o) => o !== s && o.titikKini.col === p.col && o.titikKini.row === p.row),
+        (p) =>
+          p !== s.titikKini &&
+          !this.staf.some((o) => o !== s && !o.dipinjamLuar && o.titikKini.col === p.col && o.titikKini.row === p.row),
       );
       if (bebas.length === 0) {
         s.sisaDiam = acakDalam(NPC_SADAR_BALANCE.lamaAktivitasDetik.catat, this.acak);
@@ -427,30 +486,6 @@ export class PengaturStaf {
 
   /** Maju sepanjang jalur dengan sisa langkah terbawa ke tile berikutnya (tanpa patah di batas tile). */
   private jalan(s: StafHidup, dt: number): void {
-    let langkah = NPC_SADAR_BALANCE.kecepatanTilePerDetik * dt;
-    let arahX = 0;
-    let arahY = 0;
-    while (langkah > 0 && s.jalur.length > 0) {
-      const next = s.jalur[0]!;
-      const dx = next.col - s.sv.col;
-      const dy = next.row - s.sv.row;
-      const jarak = Math.hypot(dx, dy);
-      if (jarak <= langkah) {
-        s.sv.col = next.col;
-        s.sv.row = next.row;
-        langkah -= jarak;
-        s.jalur.shift();
-      } else {
-        s.sv.col += (dx / jarak) * langkah;
-        s.sv.row += (dy / jarak) * langkah;
-        langkah = 0;
-      }
-      if (jarak > 0) {
-        arahX = dx;
-        arahY = dy;
-      }
-    }
-    s.bergerak = s.jalur.length > 0;
-    if (arahX !== 0 || arahY !== 0) s.sv.facingRow = arahHadap(0, 0, arahX, arahY);
+    gerakkanStafSepanjangJalur(s, dt);
   }
 }

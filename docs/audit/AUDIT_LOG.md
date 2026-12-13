@@ -60,3 +60,11 @@ Dikerjakan:
 - Backlog 2026-12-13: aset tahap dua ditunda sampai lewat layar pembuka, diorama menu di-cache dan dibatasi 30 fps, kolam objek engine, 26 PNG tak terpakai dihapus (D-28); cahaya dinamis (D-29); animasi Lab Racik (D-30); kamera dan gerak pemain halus (D-31); NPC sadar dan bekerja sesuai tupoksi, datang lewat cutscene, menelepon dari ruangannya, atau menitip pesan lewat rekan (D-34); validasi skor di server dari rincian dan log aksi shift (D-35); racikan grosir dan tingkat kesulitan khusus Ruang Packing (D-36); diorama menu lebih ringan untuk TBT/TTI (D-37); staf ruangan tetangga ikut bekerja di peta gabungan (D-38).
 Hasil tes lokal: lint, typecheck, build lulus; vitest unit 212/212 dan keamanan 100/100 lulus; `npm audit` 0; pemindaian rahasia 0.
 E2E, layout, dan perf dijalankan oleh CI (Chromium tidak tersedia di sini, D-09).
+
+## 2026-12-13 — Kedatangan staf lintas ruangan sebelum cutscene (D-39)
+
+Dikerjakan:
+- `caraNpcMenghubungi` mendukung `"datang_jauh"` untuk staf ruangan tetangga saat ruangan aktif tidak memiliki telepon, serta `perantaraKeluhanPasien` untuk event pasien di Gudang (`towa`) dan Ruang Packing (`ezra`).
+- `PharmacyGameEngine` meminjam `StafHidup` dari `stafTetangga`, menggerakkannya lintas pintu via `cariJalurDunia` sampai bersebelahan dengan pemain baru membuka cutscene, lalu mengembalikannya pulang ke meja asal setelah cutscene ditutup (`NPC_SADAR_BALANCE.batasWaktuDatangJauhDetik = 25`).
+- Teks keterangan baru `npcKeluhanPasien` ditambahkan di `lib/i18n/id.ts`.
+- Tes headless lintas ruangan untuk Gudang, Ruang Packing, Unit VAS, perantara keluhan pasien, perencanaan ulang jalur, dan fallback jalur kosong ditambahkan di `tests/unit/kesadaran-npc.test.ts`.
