@@ -159,3 +159,11 @@ Permintaan pemilik 2026-12-13: NPC tidak diam, bekerja melayani pasien sesuai tu
 - Staf yang sudah sampai menunggu di sebelah karakter bila karakter sedang membuka resep, telepon, atau pantri. Event berikutnya ditunda selama staf masih membawa pesan. Tutorial tetap memakai pemandu lama tanpa rutinitas.
 - Meja asal staf tetap diblokir untuk pemain (tidak berubah); staf boleh melintasinya. Staf tidak bertabrakan dengan pemain.
 - Belum: staf di ruangan tetangga pada peta gabungan masih statis karena ruangan itu dipanggang ke cache gambar (D-27); tetap di BACKLOG.
+
+## D-35 — Validasi skor di server dari rincian dan log aksi shift
+
+- Klien kini mengirim `rincian` bersama skor: jawaban konseling benar/total, stat akhir, alasan akhir dini, detik bermain, serta waktu (detik bermain) tiap pasien dilayani dan tiap kesalahan. Engine mencatat log ini saat `recordServed` / `recordMistake`.
+- Server (`lib/skor/validasi-shift.ts`) menolak 422 bila: panjang log tidak sama dengan jumlah dilayani/kesalahan, log tidak berurutan atau di luar waktu bermain, waktu bermain lebih lama dari umur token shift (jam server, kelonggaran 10 detik), laju layanan melebihi batas per menit, stat/uang/pertanyaan di luar batas yang bisa dicapai, alasan akhir dini tidak cocok dengan stat, atau skor tidak sama dengan hitungan ulang `calculateShiftScoreBreakdown`. Angka batas di `VALIDASI_SKOR_BALANCE`.
+- Bot headless (shift Kasir penuh, tiga kesulitan, bot rajin/ceroboh/diam) memakai validasi yang sama untuk memastikan tidak ada penolakan palsu pada permainan sungguhan.
+- Batas: klien yang dimodifikasi tetap bisa mengarang log yang konsisten. Validasi ini mengikat skor ke waktu bermain nyata dan rumus resmi; simulasi ulang penuh tetap di BACKLOG.
+- Tidak ada migrasi database; kolom tabel `scores` tidak berubah.

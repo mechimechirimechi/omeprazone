@@ -1,3 +1,4 @@
+import { calculateShiftScoreBreakdown } from "@/lib/game/scoring";
 /**
  * Tes keamanan rute akun, progres, dan skor dengan penyedia memori (logika rute sama dengan produksi).
  */
@@ -228,15 +229,38 @@ describe("progres akun", () => {
   });
 });
 
+
+/** Rincian shift sah (log aksi + stat) dan skor yang dihitung dengan rumus server (D-35). */
+function shiftSah(served: number, mistakes: number, detik = 50) {
+  const rincian = {
+    benar: 1,
+    pertanyaan: 2,
+    stat: { tenaga: 70, stamina: 60, moral: 80, uang: 40, kacau: 20 },
+    akhir_dini: null,
+    detik_main: detik,
+    waktu_layani: Array.from({ length: served }, (_, i) => Math.round(((i + 1) * detik) / (served + 1))),
+    waktu_salah: Array.from({ length: mistakes }, (_, i) => Math.round(((i + 1) * detik) / (mistakes + 2))),
+  };
+  const score = calculateShiftScoreBreakdown({
+    served,
+    correctAnswers: rincian.benar,
+    totalQuestions: rincian.pertanyaan,
+    mistakes,
+    finalStats: rincian.stat,
+    difficulty: "mudah",
+    shiftLength: "pendek",
+    earlyGameOverReason: null,
+  }).finalScore;
+  return { score, served, mistakes, rincian };
+}
+
 describe("skor global khusus akun", () => {
   const isi = (token: string, ekstra: Record<string, unknown> = {}) => ({
     character_id: "susi",
     role: "kasir",
     difficulty: "mudah",
     shift_length: "pendek",
-    score: 120,
-    served: 3,
-    mistakes: 1,
+    ...shiftSah(3, 1),
     shift_token: token,
     ...ekstra,
   });
@@ -269,7 +293,7 @@ describe("skor global khusus akun", () => {
     const t = token();
     expect((await kirim(isi(t), c)).status).toBe(201);
     expect([409, 429]).toContain((await kirim(isi(t), c)).status);
-    expect((await kirim(isi(token(), { score: 130 }), c)).status).toBe(429);
+    expect((await kirim(isi(token(), shiftSah(4, 1)), c)).status).toBe(429);
   });
 
   it("nonce yang sama ditolak walau batas laju direset (duplikat di penyimpanan)", async () => {
@@ -278,6 +302,34 @@ describe("skor global khusus akun", () => {
     expect((await kirim(isi(t), c)).status).toBe(201);
     resetBatas();
     expect((await kirim(isi(t), c)).status).toBe(409);
+  });
+
+  it("validasi server: skor dihitung ulang dari rincian dan log aksi shift", async () => {
+    const c = cookieDari(await daftar("apoteker_v"));
+    const sah = shiftSah(3, 1);
+    // Skor dikarang (tidak cocok hitungan ulang)
+    expect((await kirim(isi(token(), { score: sah.score + 500 }), c)).status).toBe(422);
+    // Tanpa rincian sama sekali
+    const tanpa: Record<string, unknown> = { ...isi(token()) };
+    delete tanpa.rincian;
+    expect((await kirim(tanpa, c)).status).toBe(400);
+    // Log tidak sesuai jumlah dilayani
+    expect((await kirim(isi(token(), { rincian: { ...sah.rincian, waktu_layani: [1, 2] } }), c)).status).toBe(422);
+    // Log tidak berurutan
+    expect((await kirim(isi(token(), { rincian: { ...sah.rincian, waktu_layani: [30, 10, 40] } }), c)).status).toBe(422);
+    // Waktu bermain lebih lama dari umur token (token baru 60 detik)
+    const lama = shiftSah(3, 1, 600);
+    expect((await kirim(isi(token(), lama), c)).status).toBe(422);
+    // Laju mustahil: 60 pasien dalam 50 detik
+    const cepat = shiftSah(60, 0);
+    expect((await kirim(isi(token(), cepat), c)).status).toBe(422);
+    // Uang tidak wajar
+    const kaya = { ...sah.rincian, stat: { ...sah.rincian.stat, uang: 999_999 } };
+    expect((await kirim(isi(token(), { rincian: kaya }), c)).status).toBe(422);
+    // Akhir dini yang tidak cocok dengan stat
+    expect((await kirim(isi(token(), { rincian: { ...sah.rincian, akhir_dini: "tenaga_habis" } }), c)).status).toBe(422);
+    // Yang sah diterima
+    expect((await kirim(isi(token()), c)).status).toBe(201);
   });
 
   it("papan peringkat publik tidak membocorkan user_id/nonce", async () => {
@@ -302,7 +354,7 @@ describe("hapus akun sendiri", () => {
     denganLayanan(tanganiHapusAkun, l)(permintaan("/api/auth/hapus", { badan, cookie, origin }));
   const isiSkor = {
     character_id: "susi", role: "kasir", difficulty: "mudah", shift_length: "pendek",
-    score: 99, served: 2, mistakes: 0,
+    ...shiftSah(2, 0),
   };
 
   it("butuh sesi, password benar, dan kata HAPUS; lalu akun, sesi, dan skornya hilang", async () => {
