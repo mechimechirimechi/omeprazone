@@ -213,6 +213,27 @@ interface MutableAmbientPatient {
   activeRandomActionRemaining: number;
 }
 
+/** Jenis item yang diurutkan menurut Y saat render (kolam objek, tanpa closure per frame). */
+const JENIS_GAMBAR = {
+  stasiun: 0,
+  prop: 1,
+  dudukan: 2,
+  sandaran: 3,
+  staf: 4,
+  pasienLatar: 5,
+  antrean: 6,
+  pemain: 7,
+} as const;
+type JenisGambar = (typeof JENIS_GAMBAR)[keyof typeof JENIS_GAMBAR];
+
+interface ItemGambarUrut {
+  sortY: number;
+  jenis: JenisGambar;
+  obj: unknown;
+}
+
+const bandingkanUrutanY = (a: ItemGambarUrut, b: ItemGambarUrut): number => a.sortY - b.sortY;
+
 export class PharmacyGameEngine {
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D | null;
@@ -3316,52 +3337,34 @@ export class PharmacyGameEngine {
     this.renderGarisBantu(ctx);
 
     // 5. Urutan-Y seluruh perabot, kursi terpisah (dudukan vs sandaran), NPC, dan pemain
-    interface RenderDrawable {
-      sortY: number;
-      draw: () => void;
-    }
-    const drawables: RenderDrawable[] = [];
+    // Memakai kolam objek yang sama setiap frame (tanpa alokasi objek/closure per frame).
+    this.urutanGambar.length = 0;
+    this.jumlahGambar = 0;
 
     for (const st of this.layout.stations) {
-      drawables.push({
-        sortY: (st.row + st.heightTiles) * tileSize,
-        draw: () => this.renderStation(ctx, st),
-      });
+      this.tambahGambar((st.row + st.heightTiles) * tileSize, JENIS_GAMBAR.stasiun, st);
     }
 
     for (const prop of this.layout.props) {
-      drawables.push({
-        sortY: (prop.row + prop.heightTiles) * tileSize,
-        draw: () => this.renderProp(ctx, prop),
-      });
+      this.tambahGambar((prop.row + prop.heightTiles) * tileSize, JENIS_GAMBAR.prop, prop);
     }
 
     // Pecah setiap kursi tunggu menjadi 2 drawable: `dudukan` (selalu di bawah aktor duduk)
     // dan `sandaran` (untuk `facing: "up"`, urutan-Y = tepi bawah kursi sehingga menutup punggung
     // pasien duduk namun tetap berada di bawah NPC yang berjalan di selatannya!)
     for (const seat of this.seats) {
-      drawables.push({
-        sortY: (seat.tile.row + 0.15) * tileSize,
-        draw: () => this.renderSeatDudukan(ctx, seat),
-      });
-
+      this.tambahGambar((seat.tile.row + 0.15) * tileSize, JENIS_GAMBAR.dudukan, seat);
       const sandaranSortOffset =
         seat.facing === "up"
           ? 0.96
           : seat.facing === "down"
             ? 0.08
             : 0.12;
-      drawables.push({
-        sortY: (seat.tile.row + sandaranSortOffset) * tileSize,
-        draw: () => this.renderSeatSandaran(ctx, seat),
-      });
+      this.tambahGambar((seat.tile.row + sandaranSortOffset) * tileSize, JENIS_GAMBAR.sandaran, seat);
     }
 
     for (const sv of this.layout.staffAndVehicles) {
-      drawables.push({
-        sortY: (sv.row + 0.85) * tileSize,
-        draw: () => this.renderStaffOrVehicle(ctx, sv),
-      });
+      this.tambahGambar((sv.row + 0.85) * tileSize, JENIS_GAMBAR.staf, sv);
     }
 
     for (const pt of this.ambientPatients) {
@@ -3373,10 +3376,7 @@ export class PharmacyGameEngine {
       const sortY = onSeat
         ? (pt.seatRow! + 0.55) * tileSize
         : (pt.y + 0.88) * tileSize;
-      drawables.push({
-        sortY,
-        draw: () => this.renderAmbientPatient(ctx, pt),
-      });
+      this.tambahGambar(sortY, JENIS_GAMBAR.pasienLatar, pt);
     }
 
     for (const qNpc of visualNpcs) {
@@ -3385,28 +3385,20 @@ export class PharmacyGameEngine {
       const sortY = onSeat
         ? (qNpc.seatRow! + 0.55) * tileSize
         : (qNpc.y + 0.89) * tileSize;
-      drawables.push({
-        sortY,
-        draw: () => this.renderRoleQueueNpc(ctx, qNpc),
-      });
+      this.tambahGambar(sortY, JENIS_GAMBAR.antrean, qNpc);
     }
 
-    drawables.push({
-      sortY: (this.player.y + 0.9) * tileSize,
-      draw: () => this.renderPlayer(ctx),
-    });
+    this.tambahGambar((this.player.y + 0.9) * tileSize, JENIS_GAMBAR.pemain, null);
 
     if (this.tutorial && !this.tutorialEnded) {
       const guide = this.tutorialGuide;
-      drawables.push({
-        sortY: (guide.row + 0.85) * tileSize,
-        draw: () => this.renderStaffOrVehicle(ctx, guide),
-      });
+      this.tambahGambar((guide.row + 0.85) * tileSize, JENIS_GAMBAR.staf, guide);
     }
 
-    drawables.sort((a, b) => a.sortY - b.sortY);
-    for (const item of drawables) {
-      item.draw();
+    this.urutanGambar.sort(bandingkanUrutanY);
+    for (const item of this.urutanGambar) {
+      this.gambarItemUrut(ctx, item);
+      item.obj = null;
     }
 
     const dict = ambilTeks(this.locale);
@@ -3519,6 +3511,52 @@ export class PharmacyGameEngine {
     if (seat.style === "armchairBlue") return "armchairBlueRight";
     if (seat.style === "armchairBrown") return "armchairBrownRight";
     return "chairWoodRight";
+  }
+
+  private readonly kolamGambar: ItemGambarUrut[] = [];
+  private readonly urutanGambar: ItemGambarUrut[] = [];
+  private jumlahGambar = 0;
+
+  private tambahGambar(sortY: number, jenis: JenisGambar, obj: unknown): void {
+    let item = this.kolamGambar[this.jumlahGambar];
+    if (!item) {
+      item = { sortY: 0, jenis: JENIS_GAMBAR.pemain, obj: null };
+      this.kolamGambar.push(item);
+    }
+    item.sortY = sortY;
+    item.jenis = jenis;
+    item.obj = obj;
+    this.jumlahGambar += 1;
+    this.urutanGambar.push(item);
+  }
+
+  private gambarItemUrut(ctx: CanvasRenderingContext2D, item: ItemGambarUrut): void {
+    switch (item.jenis) {
+      case JENIS_GAMBAR.stasiun:
+        this.renderStation(ctx, item.obj as RoomStation);
+        return;
+      case JENIS_GAMBAR.prop:
+        this.renderProp(ctx, item.obj as RoomPropPlacement);
+        return;
+      case JENIS_GAMBAR.dudukan:
+        this.renderSeatDudukan(ctx, item.obj as WaitingSeat);
+        return;
+      case JENIS_GAMBAR.sandaran:
+        this.renderSeatSandaran(ctx, item.obj as WaitingSeat);
+        return;
+      case JENIS_GAMBAR.staf:
+        this.renderStaffOrVehicle(ctx, item.obj as StaffOrVehiclePlacement);
+        return;
+      case JENIS_GAMBAR.pasienLatar:
+        this.renderAmbientPatient(ctx, item.obj as MutableAmbientPatient);
+        return;
+      case JENIS_GAMBAR.antrean:
+        this.renderRoleQueueNpc(ctx, item.obj as QueuedVisualNpc);
+        return;
+      case JENIS_GAMBAR.pemain:
+        this.renderPlayer(ctx);
+        return;
+    }
   }
 
   private renderSeatDudukan(
