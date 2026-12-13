@@ -3,6 +3,7 @@ import {
   pembukaMenuControl,
   pembukaOrientation,
   pembukaRoleDefaultTasks,
+  pembukaTransisi,
 } from "./id-pembuka";
 
 export const idDictionary = {
@@ -20,6 +21,7 @@ export const idDictionary = {
     secondsShort: "dtk",
   },
   orientation: pembukaOrientation,
+  transisi: pembukaTransisi,
   loading: {
     loadingAssets: pembukaLoading.loadingAssets,
     preparingShift: pembukaLoading.preparingShift,

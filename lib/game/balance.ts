@@ -301,6 +301,8 @@ export const TUTORIAL_BALANCE = {
   // Batas aman stat selama tutorial (tidak pernah memicu game over dini)
   statFloor: 20,
   kacauCeiling: 80,
+  /** Tirai transisi dari akhir tutorial ke pemilihan shift (ms): menutup, tahan, membuka. */
+  transisiKeLobby: { tutupMs: 420, tahanMs: 700, bukaMs: 420 },
   guide: {
     sideOffsetTiles: 1.1,
     followSpeedTilesPerSecond: 3.6,

@@ -49,3 +49,10 @@ export function formatPembuka(
     vars[key] !== undefined ? String(vars[key]) : `{${key}}`,
   );
 }
+
+/** Tirai transisi antar layar (mis. akhir tutorial ke pemilihan shift). */
+export const pembukaTransisi = {
+  tutorialSelesai: "Tutorial selesai!",
+  tutorialDilewati: "Tutorial dilewati",
+  menyiapkanShift: "Menyiapkan pilihan shift...",
+} as const;

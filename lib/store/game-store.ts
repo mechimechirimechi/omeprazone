@@ -10,6 +10,7 @@ import {
   SHIFT_CLOCK_BALANCE,
   type ShiftLengthId,
   STAT_BALANCE,
+  TUTORIAL_BALANCE,
 } from "@/lib/game/balance";
 import type {
   ActiveGameplayModal,
@@ -119,6 +120,11 @@ export interface GameUiState {
   tutorialStatus: TutorialStatus;
   /** true saat sesi bermain yang sedang berjalan adalah tutorial Kasir. */
   tutorialMode: boolean;
+  /**
+   * Tirai transisi layar penuh: `tutup` saat menutup layar lama, `buka` saat membuka layar baru.
+   * Dipakai agar akhir tutorial tidak langsung "patah" ke pemilihan shift.
+   */
+  tiraiTransisi: { jenis: "tutorial_selesai" | "tutorial_dilewati"; fase: "tutup" | "buka" } | null;
 
   selectedCharacter: CharacterId;
   lobbySpotlightId: LobbySpotlightId;
@@ -238,6 +244,7 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   visualHintsEnabled: true,
   tutorialStatus: "belum",
   tutorialMode: false,
+  tiraiTransisi: null,
 
   selectedCharacter: "susi",
   lobbySpotlightId: "susi",
@@ -511,13 +518,26 @@ export const useGameStore = create<GameUiState>((set, get) => ({
         ? "selesai"
         : "dilewati";
     saveTutorialStatus(status);
-    set((state) => ({
-      tutorialStatus: status,
-      tutorialMode: false,
-      screen: "setup",
-      activeModal: "none",
-      hud: createDefaultHud(state.selectedRole),
-    }));
+    const keSetup = () =>
+      set((state) => ({
+        tutorialStatus: status,
+        tutorialMode: false,
+        screen: "setup",
+        activeModal: "none",
+        hud: createDefaultHud(state.selectedRole),
+      }));
+    if (typeof window === "undefined") {
+      keSetup();
+      return;
+    }
+    // Tirai menutup permainan yang membeku, layar berganti di balik tirai, lalu tirai membuka
+    // ke lobi. Dengan prefers-reduced-motion, CSS meniadakan animasinya tetapi urutannya sama.
+    const { tutupMs, tahanMs, bukaMs } = TUTORIAL_BALANCE.transisiKeLobby;
+    const jenis = completed ? "tutorial_selesai" : "tutorial_dilewati";
+    set({ tiraiTransisi: { jenis, fase: "tutup" } });
+    window.setTimeout(keSetup, tutupMs);
+    window.setTimeout(() => set({ tiraiTransisi: { jenis, fase: "buka" } }), tutupMs + tahanMs);
+    window.setTimeout(() => set({ tiraiTransisi: null }), tutupMs + tahanMs + bukaMs);
   },
 
   skipTutorialOffer: () => {
