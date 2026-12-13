@@ -672,6 +672,20 @@ export async function preloadAllAssets(
   return registry;
 }
 
+/**
+ * Kisi pembulatan posisi sprite: piksel perangkat (1/skala) — bukan piksel logis — agar aktor
+ * yang bergerak bergeser sehalus kamera (kamera juga dibulatkan ke piksel perangkat).
+ * Diatur engine tiap frame lewat `aturSkalaPiksel`; bawaan 1 = piksel logis.
+ */
+let skalaPiksel = 1;
+export function aturSkalaPiksel(skala: number): void {
+  skalaPiksel = Number.isFinite(skala) && skala > 0 ? skala : 1;
+}
+/** Bulatkan koordinat logis ke piksel perangkat terdekat. */
+export function snapPiksel(v: number): number {
+  return Math.round(v * skalaPiksel) / skalaPiksel;
+}
+
 function drawLabeledPlaceholder(
   ctx: CanvasRenderingContext2D,
   destX: number,
@@ -727,10 +741,10 @@ export function drawSpriteFrameOrPlaceholder(
       safeRow * frameHeight,
       frameWidth,
       frameHeight,
-      Math.round(destX),
-      Math.round(destY),
-      Math.round(destW),
-      Math.round(destH),
+      snapPiksel(destX),
+      snapPiksel(destY),
+      snapPiksel(destW),
+      snapPiksel(destH),
     );
     return;
   }
@@ -764,10 +778,10 @@ export function drawAtlasRegionOrPlaceholder(
       sy,
       sw,
       sh,
-      Math.round(destX),
-      Math.round(destY),
-      Math.round(destW),
-      Math.round(destH),
+      snapPiksel(destX),
+      snapPiksel(destY),
+      snapPiksel(destW),
+      snapPiksel(destH),
     );
     return;
   }

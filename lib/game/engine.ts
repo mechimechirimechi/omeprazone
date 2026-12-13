@@ -7,6 +7,8 @@ import {
   getCharacterAssetId,
   getChibiPatientAssetId,
   isStaffCharacter,
+  aturSkalaPiksel,
+  snapPiksel,
 } from "./assets";
 import { playGameSfx, syncPhoneRing } from "./audio";
 import { type BadgeId, evaluateNewlyUnlockedBadges } from "./badges";
@@ -350,6 +352,7 @@ export class PharmacyGameEngine {
   private kameraSiap = false;
   private insetHud: InsetPandang = { atas: 0, bawah: 0 };
   private dtRender = 0;
+  private kunciUkuranKanvas = "";
   /** Persegi dunia yang dicakup cache lapisan statis (kelipatan tile). */
   private rectCache: { x0: number; y0: number; x1: number; y1: number } = {
     x0: 0,
@@ -1316,10 +1319,17 @@ export class PharmacyGameEngine {
     const targetW = Math.round(cssW * nextDpr);
     const targetH = Math.round(cssH * nextDpr);
 
+    // Pemeriksaan berkala (tiap 30 frame) tidak boleh memindahkan kamera bila ukuran sama:
+    // dulu kamera selalu "loncat" ke target ±2× per detik → gerak terasa patah-patah.
+    const kunciUkuran = `${targetW}x${targetH}x${this.skalaRender}`;
+    const ukuranBerubah = kunciUkuran !== this.kunciUkuranKanvas;
+    this.kunciUkuranKanvas = kunciUkuran;
+
     if (this.canvas.width !== targetW || this.canvas.height !== targetH) {
       this.canvas.width = targetW;
       this.canvas.height = targetH;
     }
+    if (!ukuranBerubah) return;
     // Ukuran berubah → kamera langsung ke posisi benar (tanpa animasi geser)
     this.kameraSiap = false;
     this.perbaruiKamera(0);
@@ -1423,11 +1433,7 @@ export class PharmacyGameEngine {
       return;
     }
 
-    const playerWalkable = buildWalkableForActor(
-      this.walkable,
-      this.seats,
-      "player",
-    );
+    const playerWalkable = this.walkablePemain();
 
     // 1. Cek apakah pemain mengklik NPC antrean peran
     const npcTarget = this.roleController.onNpcClicked(col, row);
@@ -2284,24 +2290,34 @@ export class PharmacyGameEngine {
   }
 
   private updatePathMovement(dt: number, tileSpeed: number): void {
-    const nextNode = this.player.path[0];
-    if (!nextNode) {
-      this.player.moving = false;
-      return;
-    }
+    // Sisa langkah dibawa ke simpul berikutnya: tanpa ini pemain "tersendat" sesaat di
+    // setiap batas tile (sisa jarak frame itu hilang), terasa patah-patah saat berjalan.
+    let sisa = tileSpeed * dt;
+    while (sisa > 0) {
+      const nextNode = this.player.path[0];
+      if (!nextNode) {
+        this.player.moving = false;
+        return;
+      }
 
-    const dx = nextNode.col - this.player.x;
-    const dy = nextNode.row - this.player.y;
-    const dist = Math.hypot(dx, dy);
+      const dx = nextNode.col - this.player.x;
+      const dy = nextNode.row - this.player.y;
+      const dist = Math.hypot(dx, dy);
 
-    if (Math.abs(dx) > Math.abs(dy)) {
-      this.player.facing = dx < 0 ? "left" : "right";
-    } else if (Math.abs(dy) > 0.001) {
-      this.player.facing = dy < 0 ? "up" : "down";
-    }
+      if (Math.abs(dx) > Math.abs(dy)) {
+        this.player.facing = dx < 0 ? "left" : "right";
+      } else if (Math.abs(dy) > 0.001) {
+        this.player.facing = dy < 0 ? "up" : "down";
+      }
 
-    const step = tileSpeed * dt;
-    if (dist <= step) {
+      if (dist > sisa) {
+        this.player.x += (dx / dist) * sisa;
+        this.player.y += (dy / dist) * sisa;
+        this.player.moving = true;
+        return;
+      }
+
+      sisa -= dist;
       this.player.x = nextNode.col;
       this.player.y = nextNode.row;
       this.player.path.shift();
@@ -2321,12 +2337,8 @@ export class PharmacyGameEngine {
           this.faceTowardsStation(station);
           this.interactWithStation(station);
         }
-      } else {
-        this.player.moving = true;
+        return;
       }
-    } else {
-      this.player.x += (dx / dist) * step;
-      this.player.y += (dy / dist) * step;
       this.player.moving = true;
     }
   }
@@ -2369,11 +2381,7 @@ export class PharmacyGameEngine {
     const stepX = moveDir.x * tileSpeed * dt;
     const stepY = moveDir.y * tileSpeed * dt;
 
-    const playerWalkable = buildWalkableForActor(
-      this.walkable,
-      this.seats,
-      "player",
-    );
+    const playerWalkable = this.walkablePemain();
 
     // Proses sumbu X dan Y terpisah agar karakter mulus menyusur dinding/konter tanpa macet
     let moved = false;
@@ -2392,6 +2400,20 @@ export class PharmacyGameEngine {
       moved = true;
     }
     this.player.moving = moved;
+  }
+
+  /**
+   * Matriks jalan pemain di-cache: bagi pemain, kursi selalu terblokir apa pun okupansinya,
+   * jadi hasilnya hanya bergantung pada `walkable` dasar. Dulu matriks baru dibuat tiap
+   * frame saat berjalan dengan keyboard (sampah memori → jeda GC, gerak tersendat di HP).
+   */
+  private walkablePemainCache: { dasar: readonly (readonly boolean[])[]; kursi: number; m: boolean[][] } | null = null;
+  private walkablePemain(): boolean[][] {
+    const c = this.walkablePemainCache;
+    if (c && c.dasar === this.walkable && c.kursi === this.seats.length) return c.m;
+    const m = buildWalkableForActor(this.walkable, this.seats, "player");
+    this.walkablePemainCache = { dasar: this.walkable, kursi: this.seats.length, m };
+    return m;
   }
 
   private faceTowardsStation(station: RoomStation): void {
@@ -3229,7 +3251,7 @@ export class PharmacyGameEngine {
     if (kunci !== this.pemandu.kunci) {
       this.pemandu.kunci = kunci;
       this.pemandu.jalur = this.jalurPemain(
-        buildWalkableForActor(this.walkable, this.seats, "player"),
+        this.walkablePemain(),
         tile,
         tujuan,
       );
@@ -3295,6 +3317,7 @@ export class PharmacyGameEngine {
     }
     this.perbaruiKamera(this.dtRender);
     this.terapkanTransformDunia(ctx);
+    aturSkalaPiksel(this.skalaRender);
     ctx.imageSmoothingEnabled = false;
 
     ctx.fillStyle = this.petaDunia
@@ -3605,13 +3628,20 @@ export class PharmacyGameEngine {
 
     // 1) Siklus hari: satu lapisan multiply di atas seluruh area dunia yang tampak
     if (siklus.alpha > 0) {
+      // Hanya area yang tampak di layar (bukan seluruh dunia) agar ringan di ponsel
       const b = this.batasDunia;
-      ctx.save();
-      ctx.globalCompositeOperation = "multiply";
-      ctx.globalAlpha = siklus.alpha;
-      ctx.fillStyle = siklus.gaya;
-      ctx.fillRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
-      ctx.restore();
+      const x0 = Math.max(b.x0, -this.viewOffsetX - 1);
+      const y0 = Math.max(b.y0, -this.viewOffsetY - 1);
+      const x1 = Math.min(b.x1, -this.viewOffsetX + this.pandang.lebar + 1);
+      const y1 = Math.min(b.y1, -this.viewOffsetY + this.pandang.tinggi + 1);
+      if (x1 > x0 && y1 > y0) {
+        ctx.save();
+        ctx.globalCompositeOperation = "multiply";
+        ctx.globalAlpha = siklus.alpha;
+        ctx.fillStyle = siklus.gaya;
+        ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+        ctx.restore();
+      }
     }
 
     // 2) Pendar sumber cahaya stasiun (layar berkedip halus, lampu meja menguat saat sore)
@@ -4294,7 +4324,7 @@ export class PharmacyGameEngine {
 
     // Seluruh pasien memakai sprite chibi milik pemilik (8 frame 176px + sheet duduk 9×4)
     const renderSize = 66;
-    const drawX = Math.round(px + (tileSize - renderSize) / 2);
+    const drawX = snapPiksel(px + (tileSize - renderSize) / 2);
 
     if (seatedPose !== undefined) {
       const sitRow =
@@ -4306,7 +4336,7 @@ export class PharmacyGameEngine {
               ? 2
               : 3;
       const sitCol = this.resolveSeatedSheetCol(seatedPose, animTime);
-      const drawY = Math.round(py + tileSize - renderSize - 1);
+      const drawY = snapPiksel(py + tileSize - renderSize - 1);
 
       drawSpriteFrameOrPlaceholder(
         ctx,
@@ -4331,7 +4361,7 @@ export class PharmacyGameEngine {
     const frameIndex =
       !moving && facing !== "down" ? 0 : Math.floor(animTime * fps) % 8;
     const idleBob = moving ? 0 : Math.round(Math.sin(animTime * 4.5) * 1);
-    const drawY = Math.round(py + tileSize - renderSize + 3 + idleBob);
+    const drawY = snapPiksel(py + tileSize - renderSize + 3 + idleBob);
 
     drawSpriteFrameOrPlaceholder(
       ctx,
@@ -4523,8 +4553,8 @@ export class PharmacyGameEngine {
       : Math.round(Math.sin(this.player.animTime * 5) * 1);
 
     const renderSize = 68;
-    const drawX = Math.round(px + (tileSize - renderSize) / 2);
-    const drawY = Math.round(py + tileSize - renderSize + 3 + idleBob);
+    const drawX = snapPiksel(px + (tileSize - renderSize) / 2);
+    const drawY = snapPiksel(py + tileSize - renderSize + 3 + idleBob);
 
     drawSpriteFrameOrPlaceholder(
       ctx,

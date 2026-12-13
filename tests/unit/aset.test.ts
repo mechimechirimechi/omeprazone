@@ -36,3 +36,19 @@ describe("anggaran aset", () => {
     expect(hasil.tahap1.kb + hasil.tahap2.kb).toBeLessThanOrEqual(ANGGARAN_KB.total);
   });
 });
+
+describe("pembulatan posisi sprite ke piksel perangkat", () => {
+  it("skala 2,5: posisi dibulatkan ke kelipatan 0,4 piksel logis, bukan ke piksel logis utuh", async () => {
+    const { aturSkalaPiksel, snapPiksel } = await import("@/lib/game/assets");
+    aturSkalaPiksel(2.5);
+    expect(snapPiksel(10.3)).toBeCloseTo(10.4, 5);
+    expect(snapPiksel(10.1)).toBeCloseTo(10.0, 5);
+    // gerak 0,5 px logis per frame tetap terlihat bergeser (tidak tertahan seperti pembulatan logis)
+    const a = snapPiksel(100);
+    const b = snapPiksel(100.5);
+    expect(b - a).toBeGreaterThan(0);
+    aturSkalaPiksel(Number.NaN);
+    expect(snapPiksel(3.4)).toBe(3);
+    aturSkalaPiksel(1);
+  });
+});
