@@ -128,3 +128,8 @@ Dikerjakan:
 - `docs/audit/AUDIT.md`: temuan AUD-26 s.d. AUD-36.
 - `README.md`: bagian "Pembaruan Terbaru" setelah tabel teknologi (ditempatkan di luar bagian yang diubah PR dokumentasi #1 agar tidak bentrok).
 - Teks `aria-label` Menu Utama dipindah ke kamus teks.
+
+## 2026-12-14 — Hasil CI setelah D-46 s.d. D-48
+
+- Commit `31d6426`, `6c90187`, `c3914ff`: semua job CI lulus. Unit 227/227, keamanan 100/100, keamanan browser 2/2, E2E 56 lulus, tata letak 35 lulus.
+- `test:perf`: 11 dari 11 target terpenuhi di ketiga run. TTI menu 2122–2128 ms (sebelumnya 2981–3397 ms), TBT 9–12 ms, Lighthouse 100, FPS 60 dan 56 (CPU 4×).
