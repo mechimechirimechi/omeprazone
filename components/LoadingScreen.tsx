@@ -28,7 +28,8 @@ export function LoadingScreen() {
   const sfxVolume = useGameStore((s) => (s.isMuted ? 0 : s.sfxVolume));
 
   const [tipIndex, setTipIndex] = useState(0);
-  const [shiftPrepared, setShiftPrepared] = useState(false);
+  // Tombol siap muncul langsung saat aset siap (satu render, bukan dua; TTI menu, D-47).
+  const shiftPrepared = assetsReady;
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -36,14 +37,6 @@ export function LoadingScreen() {
     }, 4500);
     return () => window.clearInterval(id);
   }, []);
-
-  useEffect(() => {
-    if (!assetsReady) return;
-    const timer = window.setTimeout(() => {
-      setShiftPrepared(true);
-    }, 260);
-    return () => window.clearTimeout(timer);
-  }, [assetsReady]);
 
   const enterLobby = useCallback(() => {
     unlockWebAudio();

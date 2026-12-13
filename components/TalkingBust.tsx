@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useSyncExternalStore, type CSSProperties } from "react";
 
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
@@ -49,33 +49,28 @@ export function TalkingBust({
     getReducedMotionSnapshot,
     getReducedMotionServerSnapshot
   );
-  const [step, setStep] = useState(0);
-
   const animate = talking && !reduceMotion;
-
-  useEffect(() => {
-    if (!animate) return;
-    const timer = window.setInterval(() => {
-      setStep((s) => s + 1);
-    }, TALK_FRAME_MS);
-    return () => window.clearInterval(timer);
-  }, [animate]);
-
-  const frame = !animate ? 0 : step % OWNER_TALK_FRAMES;
   const src = `/assets/portraits/${id}-talk.webp`;
+  // Mulut digerakkan animasi CSS bertangga (steps), bukan setState tiap 95 ms: tidak ada render
+  // React berulang selama layar pembuka/dialog terbuka (D-47).
+  const gaya: CSSProperties & Record<"--bicara-jarak", string> = {
+    width: `${size}px`,
+    height: `${size}px`,
+    backgroundImage: `url("${src}")`,
+    backgroundRepeat: "no-repeat",
+    backgroundSize: `${size * OWNER_TALK_FRAMES}px ${size}px`,
+    backgroundPosition: "0px 0px",
+    "--bicara-jarak": `-${size * OWNER_TALK_FRAMES}px`,
+    animation: animate
+      ? `px-bicara ${TALK_FRAME_MS * OWNER_TALK_FRAMES}ms steps(${OWNER_TALK_FRAMES}) infinite`
+      : undefined,
+  };
 
   return (
     <span
       aria-hidden="true"
       className={`pixel-art inline-block shrink-0 ${className}`}
-      style={{
-        width: `${size}px`,
-        height: `${size}px`,
-        backgroundImage: `url("${src}")`,
-        backgroundRepeat: "no-repeat",
-        backgroundSize: `${size * OWNER_TALK_FRAMES}px ${size}px`,
-        backgroundPosition: `-${frame * size}px 0px`,
-      }}
+      style={gaya}
     />
   );
 }

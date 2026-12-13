@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { memo, Suspense, useEffect, useRef, useState } from "react";
 import type { AssetRegistry } from "@/lib/game/assets";
 import { syncBackgroundMusic, unlockWebAudio } from "@/lib/game/audio";
 import {
@@ -23,6 +23,9 @@ const GameStage = dynamic(() => import("./GameStage").then((x) => x.GameStage), 
 const MenuModals = dynamic(() => import("./MenuModals").then((x) => x.MenuModals), { ssr: false });
 const ShiftSetup = dynamic(() => import("./ShiftSetup").then((x) => x.ShiftSetup), { ssr: false });
 
+// Latar diorama tidak ikut dirender ulang setiap kali komponen akar berubah (TTI menu, D-47).
+const DioramaLatar = memo(LobbyDioramaCanvas);
+
 export function GameClientApp() {
   const screen = useGameStore((s) => s.screen);
   const activeModal = useGameStore((s) => s.activeModal);
@@ -33,6 +36,8 @@ export function GameClientApp() {
   const hydrateFromStorage = useGameStore((s) => s.hydrateFromStorage);
   const setLoadProgress = useGameStore((s) => s.setLoadProgress);
 
+  // Registry & status siap diset dalam satu callback sehingga React menggabungkannya menjadi satu
+  // render; diorama di-memo sehingga render itu ringan (TTI menu, D-47).
   const [assetRegistry, setAssetRegistry] = useState<AssetRegistry>(
     () => new Map(),
   );
@@ -72,7 +77,9 @@ export function GameClientApp() {
         if (dibatalkan) return;
         void preloadAllAssets((percent) => {
           if (dibatalkan) return;
-          if (percent < 100 && percent - persenTerakhir < 10) return;
+          // Progres dikirim per 20% dan 100% ditangani di bawah, supaya kerja React selama
+          // unduhan tetap sedikit (TTI menu, D-47).
+          if (percent >= 100 || percent - persenTerakhir < 20) return;
           persenTerakhir = percent;
           setLoadProgress(percent, false);
         }).then((registry) => {
@@ -181,7 +188,7 @@ export function GameClientApp() {
           Dipasang setelah frame hidrasi awal agar tugas utama React tetap ringan (<12 ms). */}
       {siapKanvas && screen !== "playing" && (
         <Suspense fallback={null}>
-          <LobbyDioramaCanvas mode={dioramaMode} />
+          <DioramaLatar mode={dioramaMode} />
         </Suspense>
       )}
 

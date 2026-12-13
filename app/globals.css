@@ -810,3 +810,13 @@ body {
     opacity: 0;
   }
 }
+
+/* Potret bicara: 8 frame sprite digeser bertangga (TalkingBust, D-47). */
+@keyframes px-bicara {
+  from {
+    background-position: 0px 0px;
+  }
+  to {
+    background-position: var(--bicara-jarak) 0px;
+  }
+}
