@@ -528,6 +528,10 @@ export const NPC_SADAR_BALANCE = {
   selangRencanaUlangDetik: 0.5,
   /** Lama dua staf bertukar pesan sebelum rekan yang senggang berangkat. */
   lamaObrolanRekanDetik: 1.1,
+  /** Lama paket berpindah antara meja dan tangan kurir saat diambil/ditaruh (D-42). */
+  lamaGerakPaketDetik: 0.45,
+  /** Paket paling banyak yang terlihat menumpuk di satu meja. */
+  paketMaksPerMeja: 3,
 } as const;
 
 /** Pemeriksaan server atas rincian & log aksi shift saat skor dikirim (D-35). */

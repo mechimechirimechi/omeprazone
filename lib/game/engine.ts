@@ -117,10 +117,12 @@ import {
   createRoleSessionController,
   type FloorTheme,
   getRoleRoomLayout,
+  type PaketDibawa,
   type RoleRoomLayout,
   type RoomPropPlacement,
   type RoomStation,
   type StaffOrVehiclePlacement,
+  type TumpukanPaket,
   type WaitingSeat,
 } from "./roles";
 import { kaliAman, nilaiRacik, type RingkasanRacik } from "./racik";
@@ -243,6 +245,7 @@ const JENIS_GAMBAR = {
   pasienLatar: 5,
   antrean: 6,
   pemain: 7,
+  paket: 8,
 } as const;
 type JenisGambar = (typeof JENIS_GAMBAR)[keyof typeof JENIS_GAMBAR];
 
@@ -258,6 +261,21 @@ const bandingkanUrutanY = (a: ItemGambarUrut, b: ItemGambarUrut): number => a.so
 const LUAR_RUANG = { x: -1000, y: -1000 } as const;
 /** Kotak kerja staf tetangga relatif ke pojok petak staf (logis): sprite 68 px + gerak naik-turun. */
 const KOTAK_STAF_TETANGGA = { kiri: -12, atas: -22, lebar: 72, tinggi: 76 } as const;
+
+/** Ukuran & titik pegang kotak paket kurir (piksel logis; D-42). */
+const PAKET_VISUAL = {
+  ukuranPx: 24,
+  /** Tepi bawah gambar kotak di dalam frame 32 px (kotak tidak memenuhi frame). */
+  alasDalamFrame: 0.84,
+  /** Tinggi tangan dari kaki saat menghadap depan/samping, dan saat menghadap atas. */
+  tanganPx: 18,
+  tanganAtasPx: 22,
+  tanganSampingPx: 11,
+  /** Alas paket di atas meja, sebagai pecahan tile dari tepi atas tile meja. */
+  alasDiMeja: 0.42,
+  tinggiTumpukPx: 9,
+  lengkungPx: 7,
+} as const;
 
 interface TamuStafJauh {
   staf: StafHidup;
@@ -3675,7 +3693,7 @@ export class PharmacyGameEngine {
         c.clearRect(0, 0, w, h);
         c.setTransform(skala, 0, 0, skala, -x0 * skala, -y0 * skala);
         c.imageSmoothingEnabled = false;
-        this.renderChibiStaff(c, staf.sv, staf.bergerak);
+        this.renderChibiStaff(c, staf.sv, staf.bergerak, staf);
         this.gambarPenutupStaf(c, r, staf, x0, y0);
         // Sinari isi kanvas kecil persis seperti panggangCahaya pada cache ruangan
         cs.setTransform(1, 0, 0, 1, 0, 0);
@@ -4073,6 +4091,16 @@ export class PharmacyGameEngine {
       this.tambahGambar((sv.row + 0.85) * tileSize, JENIS_GAMBAR.staf, sv);
     }
 
+    // Paket di atas meja: diurutkan tepat setelah meja di bawahnya (tepi bawah tile + sedikit)
+    if (this.pengaturStaf) {
+      for (const tp of this.pengaturStaf.tumpukanPaket.values()) {
+        this.tambahGambar((tp.row + 1) * tileSize + 0.01, JENIS_GAMBAR.paket, tp);
+      }
+    }
+    for (const tp of this.roleController.getTumpukanPaket?.() ?? []) {
+      this.tambahGambar((tp.row + 1) * tileSize + 0.01, JENIS_GAMBAR.paket, tp);
+    }
+
     for (const pt of this.ambientPatients) {
       const onSeat =
         (pt.seatPhase === "sitting" ||
@@ -4386,7 +4414,78 @@ export class PharmacyGameEngine {
       case JENIS_GAMBAR.pemain:
         this.renderPlayer(ctx);
         return;
+      case JENIS_GAMBAR.paket:
+        this.renderTumpukanPaket(ctx, item.obj as TumpukanPaket);
+        return;
     }
+  }
+
+  /** Tumpukan kotak paket di atas meja, dengan bayangan kontak di permukaan meja (D-42). */
+  private renderTumpukanPaket(ctx: CanvasRenderingContext2D, tp: TumpukanPaket): void {
+    const { tileSize, gridOffsetY } = CANVAS_BALANCE;
+    const { ukuranPx } = PAKET_VISUAL;
+    const cx = tp.col * tileSize + tileSize / 2;
+    const alas = gridOffsetY + tp.row * tileSize + tileSize * PAKET_VISUAL.alasDiMeja;
+    ctx.save();
+    ctx.fillStyle = "rgba(18, 21, 38, 0.3)";
+    ctx.beginPath();
+    ctx.ellipse(cx, alas - 1, ukuranPx * 0.45, 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    for (let i = 0; i < tp.jumlah; i++) {
+      const geser = i % 2 === 0 ? 0 : 3;
+      this.gambarKotakPaket(ctx, cx + geser, alas - i * PAKET_VISUAL.tinggiTumpukPx);
+    }
+  }
+
+  /** Satu kotak paket dengan tepi bawahnya di `alasY`. */
+  private gambarKotakPaket(ctx: CanvasRenderingContext2D, pusatX: number, alasY: number): void {
+    const { ukuranPx, alasDalamFrame } = PAKET_VISUAL;
+    drawSpriteFrameOrPlaceholder(
+      ctx,
+      this.assets,
+      "item-parcel-box",
+      0,
+      0,
+      Math.round(pusatX - ukuranPx / 2),
+      Math.round(alasY - ukuranPx * alasDalamFrame),
+      ukuranPx,
+      ukuranPx,
+      "",
+    );
+  }
+
+  /**
+   * Paket yang dibawa karakter. Saat diam menghadap atas paket ada di balik badan (`depan` false);
+   * selain itu di depan badan. Saat diambil/ditaruh, paket melengkung dari permukaan meja ke tangan
+   * atau sebaliknya dan selalu digambar di depan.
+   */
+  private gambarPaketDibawa(
+    ctx: CanvasRenderingContext2D,
+    paket: PaketDibawa | undefined,
+    pusatX: number,
+    kakiY: number,
+    facing: FacingDirection,
+    depan: boolean,
+  ): void {
+    if (!paket || (!paket.bawa && !paket.gerak)) return;
+    const diDepan = paket.gerak !== null || facing !== "up";
+    if (diDepan !== depan) return;
+    const { tileSize, gridOffsetY } = CANVAS_BALANCE;
+    const tanganX = pusatX + (facing === "left" ? -PAKET_VISUAL.tanganSampingPx : facing === "right" ? PAKET_VISUAL.tanganSampingPx : 0);
+    const tanganY = kakiY - (facing === "up" ? PAKET_VISUAL.tanganAtasPx : PAKET_VISUAL.tanganPx);
+    const g = paket.gerak;
+    if (!g) {
+      this.gambarKotakPaket(ctx, tanganX, tanganY);
+      return;
+    }
+    const mejaX = g.meja.col * tileSize + tileSize / 2;
+    const mejaY = gridOffsetY + g.meja.row * tileSize + tileSize * PAKET_VISUAL.alasDiMeja;
+    const t = Math.max(0, Math.min(1, g.t));
+    const p = t * t * (3 - 2 * t);
+    const [ax, ay, bx, by] = g.ambil ? [mejaX, mejaY, tanganX, tanganY] : [tanganX, tanganY, mejaX, mejaY];
+    const lengkung = Math.sin(Math.PI * p) * PAKET_VISUAL.lengkungPx;
+    this.gambarKotakPaket(ctx, ax + (bx - ax) * p, ay + (by - ay) * p - lengkung);
   }
 
   private renderSeatDudukan(
@@ -5086,6 +5185,9 @@ export class PharmacyGameEngine {
     ctx: CanvasRenderingContext2D,
     qNpc: QueuedVisualNpc,
   ): void {
+    const kakiNpcY = CANVAS_BALANCE.gridOffsetY + (qNpc.y + 1) * CANVAS_BALANCE.tileSize;
+    const pusatNpcX = (qNpc.x + 0.5) * CANVAS_BALANCE.tileSize;
+    this.gambarPaketDibawa(ctx, qNpc.paket, pusatNpcX, kakiNpcY, qNpc.facing, false);
     const { topY, centerX } = this.drawPatientCharacterSprite(
       ctx,
       qNpc.patientId,
@@ -5097,6 +5199,7 @@ export class PharmacyGameEngine {
       "idle",
       qNpc.seatedPose,
     );
+    this.gambarPaketDibawa(ctx, qNpc.paket, pusatNpcX, kakiNpcY, qNpc.facing, true);
 
     // Bar kesabaran pasien di atas kepala
     if (qNpc.patienceRatio >= 0) {
@@ -5161,15 +5264,12 @@ export class PharmacyGameEngine {
     }
 
     // Staf bernama (Doc Don, Doc Towa, Suster Ciel & Sooda, Kurir Ezra) — sprite chibi pemilik
-    this.renderChibiStaff(
-      ctx,
-      sv,
-      sv === this.tutorialGuide
-        ? this.tutorialGuideMoving
-        : (this.tamuJauh.find((t) => t.staf.sv === sv)?.staf.bergerak ??
-            this.pengaturStaf?.stafDari(sv)?.bergerak ??
-            false),
-    );
+    if (sv === this.tutorialGuide) {
+      this.renderChibiStaff(ctx, sv, this.tutorialGuideMoving, null);
+      return;
+    }
+    const staf = this.tamuJauh.find((t) => t.staf.sv === sv)?.staf ?? this.pengaturStaf?.stafDari(sv) ?? null;
+    this.renderChibiStaff(ctx, sv, staf?.bergerak ?? false, staf);
   }
 
   /** Staf chibi bernama — strip 8 frame milik pemilik (idle menghadap depan + jalan 4 arah). */
@@ -5177,6 +5277,7 @@ export class PharmacyGameEngine {
     ctx: CanvasRenderingContext2D,
     sv: StaffOrVehiclePlacement,
     moving: boolean,
+    staf: StafHidup | null,
   ): void {
     const { tileSize, gridOffsetY, playerWalkAnimFps, playerIdleAnimFps } =
       CANVAS_BALANCE;
@@ -5202,6 +5303,10 @@ export class PharmacyGameEngine {
     const px = sv.col * tileSize;
     const py = gridOffsetY + sv.row * tileSize;
     const bob = moving ? 0 : Math.round(Math.sin(t * 4.2) * 1);
+    const paket = staf && (staf.bawaPaket || staf.paketGerak) ? this.paketStaf(staf) : undefined;
+    const pusatX = px + tileSize / 2;
+    const kakiY = py + tileSize + bob;
+    this.gambarPaketDibawa(ctx, paket, pusatX, kakiY, facing, false);
     drawSpriteFrameOrPlaceholder(
       ctx,
       this.assets,
@@ -5216,6 +5321,15 @@ export class PharmacyGameEngine {
         id: sv.id,
       }),
     );
+    this.gambarPaketDibawa(ctx, paket, pusatX, kakiY, facing, true);
+  }
+
+  /** Objek paket staf yang dipakai ulang tiap frame (tanpa alokasi per frame). */
+  private readonly paketStafSementara: { bawa: boolean; gerak: StafHidup["paketGerak"] } = { bawa: false, gerak: null };
+  private paketStaf(staf: StafHidup): PaketDibawa {
+    this.paketStafSementara.bawa = staf.bawaPaket;
+    this.paketStafSementara.gerak = staf.paketGerak;
+    return this.paketStafSementara;
   }
 
   private renderPlayer(ctx: CanvasRenderingContext2D): void {
