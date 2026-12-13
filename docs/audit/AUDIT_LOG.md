@@ -57,5 +57,6 @@ Dikerjakan:
 - Keputusan pemilik 2026-12-13: semua ruangan digabung jadi satu peta yang bisa dijelajahi, dengan notifikasi tupoksi di ruangan unit lain (D-27, `lib/game/peta-dunia.ts`, `tests/unit/peta-dunia.test.ts`, tes e2e "peta gabungan").
 - Audit ulang: tidak ada `console.log`/`TODO`/`any` di kode aplikasi, listener dan timer seimbang, tidak ada `eval`/`dangerouslySetInnerHTML`, `npm audit` 0, pembacaan `localStorage` diperkuat (AUD-24), catatan format (AUD-25).
 
-Hasil tes lokal: lint, typecheck, build lulus; vitest unit 170/170 dan keamanan 89/89 lulus; `npm audit` 0; pemindaian rahasia 0.
+- Backlog 2026-12-13: aset tahap dua ditunda sampai lewat layar pembuka, diorama menu di-cache dan dibatasi 30 fps, kolam objek engine, 26 PNG tak terpakai dihapus (D-28); cahaya dinamis (D-29); animasi Lab Racik (D-30); kamera dan gerak pemain halus (D-31).
+Hasil tes lokal: lint, typecheck, build lulus; vitest unit 175/175 dan keamanan 89/89 lulus; `npm audit` 0; pemindaian rahasia 0.
 E2E, layout, dan perf dijalankan oleh CI (Chromium tidak tersedia di sini, D-09).

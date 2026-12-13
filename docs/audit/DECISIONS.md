@@ -121,3 +121,12 @@ Pemilik meminta semua backlog dikerjakan (2026-12-13), termasuk target kecepatan
 ## D-30 — Animasi Lab Racik di kanvas
 
 Meja Lab Racik (Kasir dan Ruang Packing) kini hidup: tiga gelembung piksel naik dari labu dan dua kepulan uap tipis, lebih cepat dan lebih tebal saat Lab Racik sedang menjadi target tugas. Mati bila gerak dikurangi. Tanpa aset baru (persegi piksel), angka di `LAB_ANIM_BALANCE`.
+
+## D-31 — Kamera dan gerak pemain halus (permintaan pemilik 2026-12-13)
+
+Keluhan: kamera dan gerak jalan terasa patah-patah. Penyebab dan perbaikan:
+
+- Pemeriksaan ukuran kanvas berkala (tiap 30 frame) selalu menyetel ulang kamera sehingga kamera "loncat" ke target sekitar dua kali per detik saat berjalan. Kini kamera hanya disetel ulang bila ukuran kanvas atau skala benar-benar berubah.
+- Saat berjalan per tile, sisa langkah di setiap batas tile dulu hilang (pemain tersendat sesaat di tiap tile). Sisa langkah kini dibawa ke simpul berikutnya.
+- Posisi sprite dibulatkan ke piksel perangkat (`snapPiksel`), bukan ke piksel logis. Pada skala 2–3× piksel perangkat per piksel logis, pembulatan logis membuat pemain bergerak berundak 2–3 piksel layar dan tidak seirama dengan kamera yang sudah dibulatkan ke piksel perangkat.
+- Mengurangi kerja per frame di ponsel: matriks area pijak pemain di-cache (dulu dibuat ulang tiap frame), dan lapisan siklus hari hanya mengisi area yang tampak di layar.
