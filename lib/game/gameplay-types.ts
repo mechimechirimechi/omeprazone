@@ -217,6 +217,12 @@ export interface ShiftRecapData {
   scoreBreakdown: ScoreBreakdown;
   newlyUnlockedBadges: readonly BadgeId[];
   isNewPersonalBest: boolean;
+  /** Log aksi untuk validasi skor di server: detik bermain & waktu tiap layanan/kesalahan (D-35). */
+  logAksi: {
+    detikMain: number;
+    waktuLayani: readonly number[];
+    waktuSalah: readonly number[];
+  };
 }
 
 export interface RoleControllerCallbacks {

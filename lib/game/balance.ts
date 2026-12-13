@@ -518,6 +518,25 @@ export const NPC_SADAR_BALANCE = {
   lamaObrolanRekanDetik: 1.1,
 } as const;
 
+/** Pemeriksaan server atas rincian & log aksi shift saat skor dikirim (D-35). */
+export const VALIDASI_SKOR_BALANCE = {
+  /** Kelonggaran jam: waktu bermain boleh melebihi umur token shift sebanyak ini (detik). */
+  kelonggaranJamDetik: 10,
+  /** Tambahan jumlah layanan di atas laju maksimum per menit (awal shift, pembulatan). */
+  kelonggaranLayanan: 3,
+  /** Batas atas Uang akhir: per pasien dilayani, per pertanyaan, per menit bermain, dan dasar. */
+  uangMaksPerLayanan: 120,
+  uangMaksPerPertanyaan: 30,
+  uangMaksPerMenit: 60,
+  uangDasar: 100,
+  /** Pertanyaan konseling paling banyak per aksi (layanan + kesalahan) ditambah dasar. */
+  pertanyaanPerAksi: 2,
+  pertanyaanDasar: 10,
+  /** Panjang log maksimum per jenis dan batas badan permintaan skor (byte). */
+  logMaks: 1500,
+  badanMaksByte: 24 * 1024,
+} as const;
+
 export const DIFFICULTY_SCORE_MULTIPLIER: Record<DifficultyId, number> = {
   mudah: 0.8,
   sedang: 1.0,

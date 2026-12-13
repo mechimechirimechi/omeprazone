@@ -8,6 +8,8 @@ import {
 import { buatRingkasan, buatStateRacik, reduksiRacik, type StateRacik } from "@/lib/game/racik";
 import { ambilResep, WADAH_BENTUK } from "@/lib/game/recipes";
 import { checkEarlyGameOver } from "@/lib/game/stats";
+import type { ShiftRecapData } from "@/lib/game/gameplay-types";
+import { periksaRincianShift, skemaRincianShift } from "@/lib/skor/validasi-shift";
 import { buatEngineHeadless, type Headless, pasangWindowPalsu } from "../support/headless";
 
 /**
@@ -232,6 +234,24 @@ function cekAkhir(h: Headless, hasil: HasilShift, difficulty: DifficultyId, shif
   if (hasil.early === null) {
     expect(dalam.clockMinutes).toBeGreaterThanOrEqual(17 * 60);
   }
+  // Validasi skor server (D-35): rincian & log aksi bot sungguhan harus lolos tanpa penolakan palsu
+  const recap = (h.engine as unknown as { recapData: ShiftRecapData }).recapData;
+  const rincian = skemaRincianShift.parse({
+    benar: recap.correctAnswers,
+    pertanyaan: recap.totalQuestions,
+    stat: recap.finalStats,
+    akhir_dini: recap.earlyGameOverReason,
+    detik_main: recap.logAksi.detikMain,
+    waktu_layani: recap.logAksi.waktuLayani,
+    waktu_salah: recap.logAksi.waktuSalah,
+  });
+  expect(
+    periksaRincianShift(
+      { score: hasil.score, served: hasil.served, mistakes: hasil.mistakes, difficulty, shift_length: shiftLength },
+      rincian,
+      recap.logAksi.detikMain,
+    ),
+  ).toEqual({ ok: true });
 }
 
 const KESULITAN: readonly DifficultyId[] = ["mudah", "sedang", "sulit"];

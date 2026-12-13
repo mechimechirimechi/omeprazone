@@ -320,6 +320,9 @@ export class PharmacyGameEngine {
   private resepBaruBelumDilihat = false;
   /** Detik permainan berjalan (tanpa jeda), dipakai mengukur lama meracik. */
   private detikBermain = 0;
+  /** Detik bermain saat tiap pasien dilayani / tiap kesalahan (log aksi untuk validasi skor server). */
+  private readonly waktuLayani: number[] = [];
+  private readonly waktuSalah: number[] = [];
   private pantryCooldownSeconds = 0;
 
   private activeRandomEvent: RandomGameEvent | null = null;
@@ -554,11 +557,13 @@ export class PharmacyGameEngine {
       },
       recordServed: () => {
         this.servedCount += 1;
+        this.waktuLayani.push(Math.round(this.detikBermain * 10) / 10);
         this.peristiwaResepTertunda.push({ jenis: "dilayani" });
         playGameSfx("dispense", this.getSfxVolume());
       },
       recordMistake: (isLasaTrap = false) => {
         this.mistakeCount += 1;
+        this.waktuSalah.push(Math.round(this.detikBermain * 10) / 10);
         if (isLasaTrap) {
           this.lasaTrapCount += 1;
         }
@@ -2198,6 +2203,11 @@ export class PharmacyGameEngine {
       scoreBreakdown,
       newlyUnlockedBadges,
       isNewPersonalBest,
+      logAksi: {
+        detikMain: Math.ceil(this.detikBermain * 10) / 10,
+        waktuLayani: [...this.waktuLayani],
+        waktuSalah: [...this.waktuSalah],
+      },
     };
 
     this.emitHudSnapshot();

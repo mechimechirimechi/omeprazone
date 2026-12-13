@@ -27,7 +27,7 @@ export function terbitkanTokenShift(role: string, difficulty: string, panjang: s
 }
 
 export type HasilTokenShift =
-  | { ok: true; nonce: string }
+  | { ok: true; nonce: string; iat: number }
   | { ok: false; alasan: "format" | "tanda" | "cocok" | "singkat" | "kedaluwarsa" };
 
 export function periksaTokenShift(
@@ -55,5 +55,5 @@ export function periksaTokenShift(
   const umur = now - isi.iat;
   if (umur < DURASI_SHIFT_MIN_MS) return { ok: false, alasan: "singkat" };
   if (umur > UMUR_TOKEN_MAKS_MS) return { ok: false, alasan: "kedaluwarsa" };
-  return { ok: true, nonce: isi.n };
+  return { ok: true, nonce: isi.n, iat: isi.iat };
 }
