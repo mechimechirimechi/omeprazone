@@ -9,6 +9,40 @@ Game web simulasi pelayanan instalasi farmasi rumah sakit 2D *top-down pixel-art
 
 ---
 
+## Dokumentasi Rekayasa Perangkat Lunak
+
+Dokumen lengkap ada di folder [`docs/rpl/`](docs/rpl/). Semua isi diambil dari kode, tes, dan migrasi pada commit `2894a11` (13 Desember 2026). Diagram ditulis dalam Mermaid sehingga tampil langsung di GitHub.
+
+> **Catatan:** tampilan (UI) masih bisa berubah. Bagian tentang layar, wireframe, dan mockup mengikuti kode saat dokumen ditulis.
+
+| No | Dokumen | Ringkasan |
+|---|---|---|
+| 1 | [Model pengembangan](docs/rpl/01-model-pengembangan.md) | Iterative & Incremental: 5 fase awal, 7 fase audit (A–G), alasan memilih model ini dan bukan Waterfall, Scrum, atau Prototyping |
+| 2 | [SRS](docs/rpl/02-SRS.md) (ISO/IEC/IEEE 29148) | 4 jenis pengguna (tamu, pemain, admin, pemilik), 44 kebutuhan fungsional (FR-01 s.d. FR-44), 18 kebutuhan non-fungsional yang dipetakan ke ISO/IEC 25010, matriks keterlacakan ke tes |
+| 3 | [SDD](docs/rpl/03-SDD.md) (IEEE 1016) | arsitektur berlapis, API engine, modul domain, desain data dan RLS, cookie, tabel API dan kode status, desain keamanan, 26 keputusan desain (D-01 s.d. D-26) |
+| 4 | [Diagram](docs/rpl/04-diagram.md) | 21 diagram: ERD, Use Case, Activity, Sequence, State Machine, Flowchart, Class, Component, Deployment, User Flow, DFD level 0 dan 1 |
+| 5 | [STD](docs/rpl/05-STD.md) (ISO/IEC/IEEE 29119) | rencana uji, 42 kasus black box, white box (cakupan kode dan uji jalur dasar), unit, integrasi, E2E, keamanan, kinerja, bot, laporan insiden, evaluasi ISO/IEC 25010 |
+| 6 | [Panduan Pengguna](docs/rpl/06-panduan-pengguna.md) | cara membuka game, menu, kontrol keyboard dan sentuh, Lab Racik, akun, mode admin, masalah umum |
+| 7 | [Wireframe dan Mockup](docs/rpl/07-wireframe-mockup.md) | 8 layar dalam versi low-fi dan piksel berwarna di Figma |
+
+**Wireframe dan mockup (Figma):** [OmepraZone - Wireframe & Mockup](https://www.figma.com/design/YW8wMzk0rNxUUY33CWeWwq)
+
+### Ringkasan hasil pengujian (commit `2894a11`, 13 Desember 2026)
+
+Dijalankan di GitHub Actions (Ubuntu, Node.js 24, Chromium) dan diulang secara lokal (Node.js 22). Rincian di [STD](docs/rpl/05-STD.md).
+
+| Pengujian | Hasil |
+|---|---|
+| Lint, typecheck, build | lulus |
+| Tes Vitest (unit, integrasi, keamanan) | 159 dari 159 lulus |
+| Cakupan kode (pernyataan / cabang) | 70,98 % / 57,94 % |
+| Keamanan (API, admin, RLS, header, statis, browser, pemindai rahasia) | 89 + 2 tes lulus, 0 rahasia bocor, 0 kerentanan dependensi |
+| E2E di 6 ukuran layar | 54 lulus, 12 dilewati karena tidak berlaku, 0 gagal |
+| Tata letak dan aksesibilitas | 35 lulus, 1 dilewati, 0 gagal |
+| Kinerja | 6 dari 11 target terpenuhi. Belum terpenuhi: skor Lighthouse ponsel 78 (target 90), TBT 1041 ms (target 200), unduhan awal 1207 KB (target 1024), waktu sampai interaktif 7337 ms (target 2500), jeda rata-rata 302 ms saat CPU diperlambat 4× (target 100) |
+
+---
+
 ## 1. Teknologi, Bahasa Pemrograman, & Database
 
 | Lapisan | Teknologi yang Digunakan | Keterangan |
@@ -32,6 +66,8 @@ Proyek ini dikembangkan menggunakan pendekatan **Iterative & Incremental Phased 
 3. **Fase 3 — Ekspansi Modular 4 Unit Lain**: Pembangunan unit *Gudang*, *Rawat Inap*, *Unit VAS*, dan *Ruang Packing* yang memakai ulang engine, sistem stat, event acak, dan rumus skor yang sama (**Data-Driven Design** lewat `balance.ts`, `drugs.ts`, dan `events.ts`).
 4. **Fase 4 — Persistensi & Keamanan Papan Peringkat**: Integrasi PostgreSQL Supabase dengan validasi batas kewajaran skor di server, token sesi bertanda tangan **HMAC-SHA256**, dan pembatas laju berbasis database.
 5. **Fase 5 — Polish, Audio, Kontrol Ganda, & Rilis Produksi**: Dukungan penuh keyboard PC + sentuh mobile, sintesis Web Audio, optimasi kompresi PNG, dan deploy Vercel + custom domain.
+
+Setelah rilis, pengembangan dilanjutkan dengan audit bertahap (Fase A–G): kontrol ponsel, Lab Racik, akun username dan password, mode admin, kamera dan garis bantu, serta perbaikan tata letak. Penjelasan lengkap dan alasannya ada di [Model pengembangan](docs/rpl/01-model-pengembangan.md).
 
 ---
 
@@ -73,6 +109,8 @@ erDiagram
 
 - **Indeks Komposit**: `(role, difficulty, shift_length, score DESC)` untuk pengambilan Top 20 tercepat per kategori shift.
 
+ERD di atas hanya tabel skor awal. Sejak migrasi `0002` dan `0003`, database juga punya `profiles`, `player_progress`, `auth_rate_limits`, `admin_users`, dan `admin_audit_log`, serta kolom `scores.user_id` dan `scores.shift_nonce`. ERD lengkapnya ada di [Diagram](docs/rpl/04-diagram.md).
+
 ---
 
 ## 4. Fitur Utama
@@ -86,6 +124,10 @@ erDiagram
 - **Manajemen 5 Indikator & Game Over Dini**: `Tenaga`, `Stamina`, `Moral`, `Uang`, dan `Kacau` (*Game Over* dini aktif bila `Tenaga = 0`, `Moral = 0`, atau `Kacau = 100`).
 - **24 Data Obat Nyata (12 Pasangan LASA)** di `lib/game/drugs.ts` & **10 Event Random Rumah Sakit** di `lib/game/events.ts`.
 - **8 Lencana Pencapaian**, **Rincian Skor & Bintang (0–3)**, **Tutorial Interaktif**, **Buku Panduan Cara Main**, serta **Papan Peringkat Top 20**.
+- **Lab Racik**: meracik obat dalam 4 tahap (ambil, takar, aduk, kemas) dengan 8 resep yang terbuka bertahap dan dinilai 1–3 bintang.
+- **Kamera dan garis bantu**: kamera mengikuti karakter dan memperbesar peta, titik cahaya menunjukkan jalan ke tujuan, dan HUD ponsel dirapatkan jadi satu baris di layar di bawah 1024 px.
+- **Akun username + password** (tanpa email): skor online dan progres resep tersimpan di akun. Tamu tetap bisa bermain dengan papan peringkat lokal.
+- **Mode admin** di `/admin`: blokir dan buka blokir akun, hapus skor, dan log aksi admin. Hanya untuk akun yang terdaftar di tabel `admin_users`.
 - **Kontrol PC & Mobile**: Gerak `W/A/S/D` atau `Panah`, interaksi `E`/`Spasi`/`Enter`, navigasi modal `1–9`/`Panah`, jeda `Esc`/`P`, buku panduan `H`, suara `M`, serta ketuk layar sentuh di mode *landscape*.
 
 ---
@@ -111,9 +153,33 @@ npm run lint
 npm run build
 ```
 
+Perintah pengujian (cara membaca hasilnya ada di [STD](docs/rpl/05-STD.md)):
+
+```bash
+npm run test:unit       # Vitest + cakupan kode
+npm run test:security   # tes keamanan, tes browser, pemindai rahasia
+npx playwright install --with-deps chromium   # sekali saja, untuk tes browser
+npm run test:e2e        # alur bermain di 6 ukuran layar
+npm run test:layout     # tata letak dan aksesibilitas
+npm run test:perf       # kinerja
+npm run test:all        # semuanya, lalu menulis laporan
+```
+
 ---
 
 ## 6. Konfigurasi Database Supabase
+
+### Yang wajib dijalankan manual oleh pemilik
+
+Kode tidak menjalankan migrasi ke database produksi. Migrasi dijalankan sendiri di **Supabase Dashboard → SQL Editor**, berurutan, dan setiap skrip aman dijalankan ulang:
+
+- [ ] `supabase/migrations/0001_scores.sql`: tabel skor (Bagian 6.1). Biasanya sudah ada sejak rilis pertama.
+- [ ] `supabase/migrations/0002_auth_progress.sql`: akun, progres resep, batas laju (Bagian 6.0). Fitur akun dan papan peringkat online membutuhkan tabel dari migrasi ini.
+- [ ] `supabase/migrations/0003_admin.sql`: mode admin dan blokir akun (Bagian 6.0b). Sebelum migrasi ini dijalankan, masuk akun tetap berjalan, tetapi mode admin belum bisa dipakai.
+- [ ] Jadikan akunmu admin dengan perintah SQL di Bagian 6.0b langkah 3.
+- [ ] Opsional: jalankan `supabase/tests/rls_check.sql` di Supabase lokal atau staging untuk memeriksa RLS.
+
+Env Vercel tidak berubah: tetap hanya `SUPABASE_URL` dan `SUPABASE_SERVICE_ROLE_KEY`.
 
 ### 6.0 Langkah manual pemilik untuk akun (username + password)
 
@@ -187,7 +253,7 @@ SUPABASE_SERVICE_ROLE_KEY=sb_secret_...
 
 ## 7. Langkah Deploy ke Vercel
 
-1. Buat project di **Supabase** dan jalankan SQL pada Bagian 6.1 dan 6.0 di **SQL Editor**.
+1. Buat project di **Supabase** dan jalankan ketiga migrasi secara berurutan di **SQL Editor**: `0001` (Bagian 6.1), `0002` (Bagian 6.0), lalu `0003` (Bagian 6.0b).
 2. Uji terlebih dahulu secara lokal dengan mengisi `.env.local` lalu memastikan `npm run build` lulus tanpa error maupun warning.
 3. *Push* repositori proyek ke **GitHub** (pastikan `.env*` tercantum di `.gitignore`).
 4. Masuk ke [Vercel](https://vercel.com/), klik **Add New... -> Project**, lalu **Import** repositori GitHub tersebut.
@@ -200,30 +266,27 @@ SUPABASE_SERVICE_ROLE_KEY=sb_secret_...
 
 ```text
 app/
-  layout.tsx                 # Font pixel, metadata, & ikon tab/PWA
-  manifest.ts                # Web App Manifest landscape dinamis
-  page.tsx                   # Entry halaman game (client)
-  api/scores/route.ts        # GET Top 20 / token sesi & POST skor tervalidasi (nodejs)
-components/
-  ui/PixelUI.tsx             # Primitif tombol 9-slice 5-state, ikon pixel, bar, & volume
-  AnimatedBrowserIcon.tsx    # Animasi kedip 8-frame favicon tab browser
-  GameClientApp.tsx          # Preloader, BGM sync, & registrasi SW production
-  GameStage.tsx  GameHud.tsx  GameplayModals.tsx  ShiftRecapModal.tsx
-  LoadingScreen.tsx  LobbyDioramaCanvas.tsx  MainMenu.tsx  MenuModals.tsx
-  OrientationGuard.tsx  ShiftSetup.tsx  HowToPlayBook.tsx  TutorialPanel.tsx
-  EventCutscene.tsx  TalkingBust.tsx
+  layout.tsx  manifest.ts  page.tsx    # kerangka halaman, PWA, halaman game
+  admin/page.tsx                       # halaman mode admin
+  api/scores/  api/progress/           # skor (token shift HMAC) dan progres resep
+  api/auth/  api/admin/                # akun dan mode admin
+components/                            # UI React: menu, HUD, Lab Racik, Akun, Admin, kontrol sentuh, dll.
 lib/
-  config.ts                  # GAME_TITLE ("OmepraZone")
-  teks.ts  i18n/             # Kamus teks terpusat
-  store/game-store.ts        # State UI, pengaturan audio, lencana, & snapshot HUD
-  supabase/server.ts         # Klien Supabase service-role khusus server
-  game/
-    assets.ts  sprites-atlas.ts  balance.ts  pathfinding.ts  audio.ts
-    engine.ts  hints.ts  input.ts  phone.ts  shadows.ts  tutorial.ts
-    stats.ts  drugs.ts  events.ts  scoring.ts  badges.ts  leaderboard-client.ts
-    roles/ (index.ts, types.ts, kasir.ts, gudang.ts, rawat-inap.ts, vas.ts, packing.ts)
-public/
-  favicon.ico  sw.js
-  assets/                    # Sprite karakter, potret talk, tileset, item, & UI 9-slice
-supabase/migrations/0001_scores.sql
+  game/        # engine kanvas, kamera, garis bantu, A*, stat, skor, racik, resep, input, audio, data obat & event
+  game/roles/  # aturan tiap unit: kasir, gudang, rawat inap, VAS, packing
+  auth/        # aturan username/password, sesi cookie, rute akun, penyedia Supabase & memori
+  admin/       # rute dan token mode admin
+  skor/        # rute skor dan token shift
+  keamanan/    # CSP
+  store/       # state UI (Zustand) dan penyimpanan lokal
+  i18n/  teks.ts  config.ts
+proxy.ts       # CSP ber-nonce per permintaan
+public/        # aset, ikon, service worker (sw.js)
+supabase/
+  migrations/  # 0001_scores, 0002_auth_progress, 0003_admin
+  tests/       # rls_check.sql
+scripts/       # perf, pemindai rahasia, ukuran bundle, laporan tes
+tests/         # unit, security, e2e, layout
+docs/
+  rpl/         # dokumentasi rekayasa perangkat lunak (lihat daftar di atas)
 ```

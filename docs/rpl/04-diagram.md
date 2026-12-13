@@ -1,0 +1,802 @@
+# 04. Diagram UML, ERD, DFD, Flowchart, dan User Flow
+
+Semua diagram ditulis dalam Mermaid supaya tampil langsung di GitHub dan ikut berubah bersama kode. Sumber setiap diagram adalah kode pada commit `2894a11` (13 Desember 2026); nama berkas disebut di bawah tiap diagram.
+
+Mermaid tidak punya jenis diagram khusus untuk Use Case dan DFD, jadi keduanya digambar dengan `flowchart` memakai notasi yang setara (lihat keterangan di bagian masing-masing).
+
+Daftar isi:
+1. [ERD](#1-erd)
+2. [Use Case Diagram](#2-use-case-diagram)
+3. [Activity Diagram](#3-activity-diagram)
+4. [Sequence Diagram](#4-sequence-diagram)
+5. [State Machine Diagram](#5-state-machine-diagram)
+6. [Flowchart](#6-flowchart)
+7. [Class Diagram](#7-class-diagram)
+8. [Component Diagram](#8-component-diagram)
+9. [Deployment Diagram](#9-deployment-diagram)
+10. [User Flow](#10-user-flow)
+11. [Data Flow Diagram](#11-data-flow-diagram)
+
+---
+
+## 1. ERD
+
+Sumber: `supabase/migrations/0001_scores.sql`, `0002_auth_progress.sql`, `0003_admin.sql`. Tabel `auth.users` milik Supabase Auth; aplikasi hanya merujuknya.
+
+```mermaid
+erDiagram
+    AUTH_USERS {
+        uuid id PK
+    }
+    PROFILES {
+        uuid id PK, FK "ke auth.users, on delete cascade"
+        text username "a-z 0-9 _, 3 sampai 20"
+        text username_lower UK
+        timestamptz created_at
+        timestamptz blocked_at "null jika tidak diblokir"
+    }
+    PLAYER_PROGRESS {
+        uuid user_id PK, FK "ke auth.users, on delete cascade"
+        text_array unlocked_recipes "maks 64"
+        text_array achievements "maks 32"
+        jsonb counters "maks 2048 byte"
+        timestamptz updated_at
+    }
+    SCORES {
+        uuid id PK
+        text player_name "1 sampai 20"
+        text character_id
+        text role "kasir, gudang, rawat_inap, vas, packing"
+        text difficulty "mudah, sedang, sulit"
+        text shift_length "pendek, sedang, penuh"
+        integer score "0 sampai 1000000"
+        integer served
+        integer mistakes
+        timestamptz created_at
+        uuid user_id FK "ke auth.users, on delete set null"
+        text shift_nonce UK "maks 64, tersembunyi dari publik"
+    }
+    ADMIN_USERS {
+        uuid user_id PK, FK "ke auth.users, on delete cascade"
+        text catatan "maks 200"
+        timestamptz created_at
+    }
+    ADMIN_AUDIT_LOG {
+        bigint id PK
+        uuid admin_id FK "ke auth.users, on delete set null"
+        text aksi "masuk_admin, blokir_akun, buka_blokir_akun, hapus_skor"
+        text target "maks 64"
+        jsonb detail "maks 1024 byte"
+        timestamptz created_at
+    }
+    AUTH_RATE_LIMITS {
+        text kunci PK "hash, maks 128"
+        timestamptz jendela_mulai
+        integer jumlah
+    }
+
+    AUTH_USERS ||--|| PROFILES : "punya"
+    AUTH_USERS ||--o| PLAYER_PROGRESS : "punya"
+    AUTH_USERS |o--o{ SCORES : "mengirim"
+    AUTH_USERS ||--o| ADMIN_USERS : "bisa menjadi"
+    AUTH_USERS |o--o{ ADMIN_AUDIT_LOG : "melakukan"
+```
+
+`AUTH_RATE_LIMITS` berdiri sendiri: kuncinya hash dari jenis batas + username/IP/ID akun, bukan kunci asing. Skor lama dari sebelum akun ada boleh tanpa `user_id`.
+
+---
+
+## 2. Use Case Diagram
+
+Sumber: `components/*.tsx`, `app/api/**`. Notasi: aktor digambar sebagai node persegi, use case sebagai node bulat (elips), garis `-.include.->` dan `-.extend.->` mengikuti UML.
+
+```mermaid
+flowchart LR
+    Tamu["👤 Tamu"]
+    Pemain["👤 Pemain terdaftar"]
+    Admin["👤 Admin"]
+    Supabase[["Supabase (sistem luar)"]]
+
+    Pemain -. "generalisasi" .-> Tamu
+    Admin -. "generalisasi" .-> Pemain
+
+    subgraph OmepraZone
+        UC1(["Mengatur shift"])
+        UC2(["Bermain satu shift"])
+        UC3(["Melayani resep / tugas unit"])
+        UC4(["Menangani event dan telepon"])
+        UC5(["Meracik di Lab Racik"])
+        UC6(["Membuka buku resep"])
+        UC7(["Melihat rekap, skor, lencana"])
+        UC8(["Menyimpan skor lokal"])
+        UC9(["Melihat papan peringkat"])
+        UC10(["Mengikuti tutorial"])
+        UC11(["Mengubah pengaturan"])
+        UC12(["Mendaftar akun"])
+        UC13(["Masuk / keluar"])
+        UC14(["Ganti password"])
+        UC15(["Mengirim skor global"])
+        UC16(["Sinkron progres resep"])
+        UC17(["Masuk mode admin"])
+        UC18(["Melihat ringkasan"])
+        UC19(["Blokir / buka blokir akun"])
+        UC20(["Hapus skor"])
+        UC21(["Membaca log admin"])
+    end
+
+    Tamu --- UC1 & UC2 & UC9 & UC10 & UC11 & UC12 & UC13
+    Pemain --- UC14 & UC15 & UC16
+    Admin --- UC17 & UC18 & UC19 & UC20 & UC21
+
+    UC2 -. "include" .-> UC3
+    UC2 -. "include" .-> UC7
+    UC4 -. "extend" .-> UC2
+    UC5 -. "extend" .-> UC3
+    UC6 -. "extend" .-> UC5
+    UC7 -. "include" .-> UC8
+    UC15 -. "extend" .-> UC7
+    UC18 -. "include" .-> UC17
+    UC19 -. "include" .-> UC17
+    UC20 -. "include" .-> UC17
+    UC21 -. "include" .-> UC17
+
+    UC12 & UC13 & UC14 & UC15 & UC16 & UC17 --- Supabase
+```
+
+---
+
+## 3. Activity Diagram
+
+### 3.1 Satu shift dari menu sampai rekap
+Sumber: `lib/store/game-store.ts`, `components/GameStage.tsx`, `lib/game/engine.ts`.
+
+```mermaid
+flowchart TD
+    Mulai(("●")) --> Muat["Muat aset bertahap"]
+    Muat --> Siap{"Tekan SAYA SUDAH SIAP?"}
+    Siap -- ya --> Menu["Menu utama"]
+    Menu --> Atur["Pilih karakter, unit, kesulitan, durasi"]
+    Atur --> Tut{"Pilih tutorial?"}
+    Tut -- ya --> MainTut["Shift tutorial Kasir (jam berhenti)"]
+    Tut -- tidak --> Akun{"Sudah masuk akun?"}
+    Akun -- ya --> Token["Minta token shift ke server"]
+    Akun -- tidak --> Main
+    Token --> Main["Bermain: bergerak, interaksi, layani tugas"]
+    Main --> Event{"Ada event / telepon?"}
+    Event -- ya --> Pilih["Pilih keputusan event"] --> Main
+    Event -- tidak --> Racik{"Ada pesanan racikan?"}
+    Racik -- ya --> Lab["Lab Racik: ambil, takar, campur, kemas"] --> Main
+    Racik -- tidak --> Cek{"Tenaga 0, Moral 0, atau Kacau 100?"}
+    Cek -- ya --> Selesai["Shift berakhir dini (skor x 0,55)"]
+    Cek -- tidak --> Jam{"Jam 17:00?"}
+    Jam -- tidak --> Main
+    Jam -- ya --> Selesai2["Shift selesai"]
+    Selesai --> Rekap
+    Selesai2 --> Rekap["Rekap: skor, bintang, lencana baru"]
+    Rekap --> Simpan{"Simpan skor?"}
+    Simpan -- "tamu" --> Lokal["Papan lokal (localStorage)"]
+    Simpan -- "akun" --> Global["POST /api/scores dengan token"]
+    Lokal --> Akhir(("◉"))
+    Global --> Akhir
+    MainTut --> Akhir
+```
+
+### 3.2 Meracik di Lab Racik
+Sumber: `lib/game/racik.ts`, `components/LabRacikModal.tsx`.
+
+```mermaid
+flowchart TD
+    A(("●")) --> B["Pesanan racikan diambil di Kasir / Packing"]
+    B --> C["Buka Lab Racik"]
+    C --> D["Ambil bahan dari rak"]
+    D --> E{"Bahan ada di resep?"}
+    E -- tidak --> E1["Ditolak, salah ambil +1, kembali ke rak"] --> D
+    E -- ya --> F{"Semua bahan terambil?"}
+    F -- tidak --> D
+    F -- ya --> G["Takar bahan ke-i (langkah 0,5 bagian)"]
+    G --> H{"Takaran > 0 lalu konfirmasi?"}
+    H -- tidak --> G
+    H -- ya --> I{"Masih ada bahan?"}
+    I -- ya --> G
+    I -- tidak --> J["Campur sampai homogen 100%"]
+    J --> K["Pilih wadah sesuai bentuk sediaan"]
+    K --> L{"Wadah benar?"}
+    L -- tidak --> L1["Salah kemas +1"] --> K
+    L -- ya --> M["Pilih etiket"]
+    M --> N{"Etiket benar?"}
+    N -- tidak --> N1["Salah kemas +1"] --> M
+    N -- ya --> O["Nilai racikan: 1 sampai 3 bintang"]
+    O --> P["Serahkan, efek ke stat, buka resep / pencapaian"]
+    P --> Q(("◉"))
+```
+
+---
+
+## 4. Sequence Diagram
+
+### 4.1 Masuk akun
+Sumber: `lib/auth/klien.ts`, `lib/auth/rute.ts`, `lib/auth/http.ts`, `lib/auth/sesi.ts`.
+
+```mermaid
+sequenceDiagram
+    actor P as Pemain
+    participant UI as AkunPanel (React)
+    participant API as POST /api/auth/login
+    participant Rute as lib/auth/rute.ts
+    participant DB as Postgres (omz_batas_laju)
+    participant SA as Supabase Auth
+
+    P->>UI: isi username + password, tekan Masuk
+    UI->>API: fetch JSON (same-origin)
+    API->>Rute: tanganiMasuk(req)
+    Rute->>Rute: cek Origin, Content-Type, ukuran ≤ 4096 byte, zod
+    Rute->>DB: tambah hitungan masuk per IP, baca hitungan gagal per username
+    alt melewati batas
+        DB-->>Rute: tunggu N detik
+        Rute-->>UI: 429 + Retry-After
+    else di dalam batas
+        Rute->>SA: signInWithPassword(email sintetis, password)
+        alt salah
+            SA-->>Rute: gagal
+            Rute->>DB: tambah hitungan gagal per username
+            Rute-->>UI: 401 "Username atau password salah."
+        else benar
+            SA-->>Rute: token akses + token segar
+            Rute->>DB: reset hitungan gagal per username
+            Rute->>DB: akun diblokir?
+            alt diblokir
+                Rute->>SA: cabut sesi baru
+                Rute-->>UI: 403 akun diblokir
+            else aktif
+                Rute->>SA: cabut sesi lama di cookie (cegah fiksasi sesi)
+                Rute-->>UI: 200 + Set-Cookie __Host-omz_akses, __Host-omz_segar (HttpOnly)
+                UI-->>P: tampil "Masuk sebagai …"
+            end
+        end
+    end
+```
+
+### 4.2 Mengirim skor global
+Sumber: `components/GameStage.tsx`, `components/ShiftRecapModal.tsx`, `lib/game/leaderboard-client.ts`, `lib/skor/rute.ts`, `lib/skor/token-shift.ts`.
+
+```mermaid
+sequenceDiagram
+    actor P as Pemain (akun)
+    participant GS as GameStage
+    participant RM as ShiftRecapModal
+    participant LC as leaderboard-client
+    participant API as /api/scores
+    participant TS as token-shift (HMAC)
+    participant DB as Postgres
+
+    GS->>LC: fetchShiftSessionToken(role, difficulty, length)
+    LC->>API: GET ?session=1 (cookie sesi)
+    API->>TS: terbitkan token (waktu terbit, nonce acak, unit, kesulitan, durasi) bertanda HMAC-SHA256
+    API-->>LC: token shift
+    Note over GS: shift dimainkan di engine
+    P->>RM: tekan Simpan skor
+    RM->>LC: submitLeaderboardScore(skor, sudahMasuk)
+    LC->>API: POST JSON + shift_token
+    API->>API: cek sesi, batas laju, zod strict, batas kewajaran
+    API->>TS: verifikasi tanda tangan, umur 8 detik s.d. 3 jam, kecocokan unit, kesulitan, durasi
+    alt token tidak sah
+        API-->>LC: 403
+    else skor tidak wajar
+        API-->>LC: 422
+    else sah
+        API->>DB: insert scores (nama dari sesi, shift_nonce unik)
+        alt nonce sudah dipakai
+            DB-->>API: pelanggaran unik
+            API-->>LC: 409
+        else berhasil
+            API-->>LC: 201
+            LC-->>RM: tersimpan di papan global
+        end
+    end
+```
+
+### 4.3 Lab Racik di dalam engine
+Sumber: `lib/game/engine.ts` (`tanganiAksiLab`, `prosesPeristiwaResep`), `components/LabRacikModal.tsx`, `lib/game/racik.ts`, `lib/game/resep-progress.ts`.
+
+```mermaid
+sequenceDiagram
+    actor P as Pemain
+    participant M as LabRacikModal
+    participant E as PharmacyGameEngine
+    participant R as racik.ts
+    participant RP as resep-progress.ts
+    participant API as /api/progress
+
+    P->>E: interaksi stasiun Lab dengan pesanan racikan
+    E->>R: buatStateRacik(resep, rak)
+    E-->>M: buka modal (snapshot state)
+    loop setiap aksi
+        P->>M: ambil / takar / aduk / kemas
+        M->>E: dispatchModalAction(aksi lab)
+        E->>R: reduksiRacik(state, aksi)
+        R-->>E: state baru
+        E-->>M: snapshot baru
+    end
+    E->>R: nilaiRacik(ringkasan, kesulitan)
+    R-->>E: skor 0..1, bintang 1..3
+    E->>E: terapkan efek ke stat, tandai pesanan selesai
+    E->>RP: catat resep terbuka dan pencapaian
+    RP-->>RP: simpan ke localStorage omz_resep_v1
+    opt pemain punya akun
+        RP->>API: PUT progres (gabung, hanya bertambah)
+    end
+```
+
+### 4.4 Mode admin
+Sumber: `app/admin/page.tsx`, `components/AdminPanel.tsx`, `lib/admin/rute.ts`, `lib/admin/token-admin.ts`.
+
+```mermaid
+sequenceDiagram
+    actor A as Admin
+    participant UI as /admin (AdminPanel)
+    participant API as /api/admin/*
+    participant SA as Supabase Auth
+    participant DB as Postgres
+
+    A->>UI: buka /admin
+    UI->>API: GET /status (cookie sesi)
+    API->>DB: omz_is_admin(userId)
+    alt bukan admin atau tamu
+        API-->>UI: 404
+    else admin
+        API-->>UI: 200 perlu konfirmasi
+        A->>UI: ketik ulang password
+        UI->>API: POST /masuk
+        API->>SA: verifikasi password
+        API->>DB: catat audit masuk_admin
+        API-->>UI: Set-Cookie __Host-omz_admin (HMAC, 30 menit, SameSite=Strict)
+        A->>UI: blokir akun X
+        UI->>API: POST /akun {blokir}
+        API->>API: cek cookie admin + batas 120 aksi per menit
+        API->>DB: set profiles.blocked_at
+        API->>SA: ban akun X di Supabase Auth
+        API->>DB: catat audit blokir_akun
+        API-->>UI: 200
+    end
+```
+
+---
+
+## 5. State Machine Diagram
+
+### 5.1 Layar aplikasi (`AppScreen`)
+Sumber: `lib/store/game-store.ts`.
+
+```mermaid
+stateDiagram-v2
+    [*] --> loading
+    loading --> menu: aset termuat dan pemain siap
+    menu --> setup: MULAI MAIN
+    setup --> menu: kembali
+    setup --> playing: mulai shift / tutorial
+    playing --> setup: rekap ditutup / keluar shift
+    playing --> playing: ulangi shift
+```
+
+### 5.2 Tahap racik (`TahapRacik`)
+Sumber: `lib/game/racik.ts` (`reduksiRacik`).
+
+```mermaid
+stateDiagram-v2
+    [*] --> ambil
+    ambil --> ambil: bahan jebakan ditolak / bahan belum lengkap
+    ambil --> takar: semua bahan resep terambil
+    takar --> takar: ubah takaran / konfirmasi bahan berikut
+    takar --> campur: bahan terakhir dikonfirmasi
+    campur --> campur: aduk, homogen < 100%
+    campur --> kemas: homogen = 100%
+    kemas --> kemas: wadah atau etiket salah / baru salah satu benar
+    kemas --> selesai: wadah dan etiket benar
+    selesai --> [*]
+```
+
+### 5.3 Fase pasien Kasir (`PatientPhase`)
+Sumber: `lib/game/roles/kasir.ts`.
+
+```mermaid
+stateDiagram-v2
+    [*] --> arriving
+    arriving --> toSeat: kursi kosong didapat
+    arriving --> standing: kursi penuh, antre berdiri
+    toSeat --> sitting: tiba di kursi
+    toSeat --> arriving: kursi tidak lagi tersedia
+    sitting --> seated: animasi duduk selesai
+    seated --> standing: dipanggil / kesabaran habis
+    standing --> toCounter: dipanggil ke loket
+    toCounter --> served: tiba di loket
+    standing --> leaving: kesabaran habis (walkout)
+    served --> leaving: obat diserahkan
+    leaving --> [*]
+```
+
+### 5.4 Telepon (`StatusTelepon`)
+Sumber: `lib/game/phone.ts`.
+
+```mermaid
+stateDiagram-v2
+    [*] --> diam
+    diam --> berdering: mulai (event / peran / tutorial)
+    berdering --> angkat: pemain mengangkat
+    berdering --> diam: batas dering habis (tidak diangkat)
+    angkat --> diangkat: animasi angkat selesai
+    diangkat --> menutup: pembicaraan selesai
+    menutup --> diam: gagang ditaruh
+```
+
+---
+
+## 6. Flowchart
+
+### 6.1 Satu frame game loop
+Sumber: `lib/game/engine.ts` (`loop`, `update`).
+
+```mermaid
+flowchart TD
+    S(["requestAnimationFrame(t)"]) --> DT["dt = min(t − t_sebelum, maxDelta)"]
+    DT --> J{"Jeda, shift selesai, atau overlay terbuka?"}
+    J -- ya --> H
+    J -- tidak --> U1["Majukan jam shift"]
+    U1 --> U1a{"Jam ≥ 17:00 dan bukan tutorial?"}
+    U1a -- ya --> FS["finishShift(null)"] --> H
+    U1a -- tidak --> U2["Kurangi cooldown Pantri"]
+    U2 --> U3["Gerak pemain: keyboard / joystick / jalur A*"]
+    U3 --> U4["Cari objek interaktif terdekat, proses tombol Aksi"]
+    U4 --> U5["Update tutorial, pasien latar, peran, resep, telepon, petunjuk"]
+    U5 --> U6["Update event acak"]
+    U6 --> U7["Stat pasif"]
+    U7 --> GO{"Game over dini?"}
+    GO -- ya --> FS2["finishShift(alasan)"] --> H
+    GO -- tidak --> U8["Timer toast"]
+    U8 --> U9{"Sudah 0,15 detik sejak sinkron HUD?"}
+    U9 -- ya --> HUD["Kirim snapshot HUD ke Zustand"] --> H
+    U9 -- tidak --> H
+    H{"Tab tersembunyi?"} -- ya --> N(["jadwalkan frame berikut tanpa render"])
+    H -- tidak --> R["render(): perbarui kamera dan garis bantu, gambar cache lantai + aktor"] --> N
+```
+
+### 6.2 Menghitung skor akhir
+Sumber: `lib/game/scoring.ts` (`calculateShiftScoreBreakdown`).
+
+```mermaid
+flowchart TD
+    A(["Masukan: dilayani, jawaban benar, total pertanyaan, kesalahan, stat akhir, kesulitan, durasi, alasan game over"]) --> B["poin = 120 × dilayani + 60 × benar"]
+    B --> C{"dilayani ≥ 3 dan kesalahan = 0?"}
+    C -- ya --> C1["+ 180 bonus akurasi"] --> D
+    C -- tidak --> D["+ 3 × (tenaga + stamina + moral + (100 − kacau))"]
+    D --> E["+ 2 × uang − 80 × kesalahan"]
+    E --> F["mentah = maks(0, total)"]
+    F --> G["× pengali kesulitan (0,8 / 1,0 / 1,5) × pengali durasi (0,75 / 1,0 / 1,35)"]
+    G --> H{"Game over dini?"}
+    H -- ya --> H1["× 0,55"] --> I
+    H -- tidak --> I["bulatkan, batasi ≤ 1.000.000"]
+    I --> J{"Game over dini?"}
+    J -- ya --> J1{"skor ≥ 750?"}
+    J1 -- ya --> K1["1 bintang"]
+    J1 -- tidak --> K0["0 bintang"]
+    J -- tidak --> L{"skor ≥ 1200?"}
+    L -- ya --> K3["3 bintang"]
+    L -- tidak --> M{"skor ≥ 750?"}
+    M -- ya --> K2["2 bintang"]
+    M -- tidak --> N{"skor ≥ 350?"}
+    N -- ya --> K1b["1 bintang"]
+    N -- tidak --> K0b["0 bintang"]
+```
+
+---
+
+## 7. Class Diagram
+
+Sumber: `lib/game/engine.ts`, `lib/game/gameplay-types.ts`, `lib/game/roles/*`, `lib/auth/layanan.ts`, `lib/auth/penyedia-*.ts`. Hanya anggota utama yang digambar.
+
+```mermaid
+classDiagram
+    class PharmacyGameEngine {
+        -canvas
+        -stats: ShiftStats
+        -clockMinutes: number
+        -role: RoleId
+        -controller: RoleSessionController
+        -phone: Telepon
+        +start()
+        +stop()
+        +setPaused(b)
+        +setAnalogMove(x, y)
+        +triggerAction()
+        +dispatchModalAction(aksi)
+        +handlePointerInput(e)
+        +syncCanvasResolution()
+        -update(dt)
+        -render()
+        -checkAndHandleGameOver() bool
+        -finishShift(alasan)
+        -tanganiAksiLab(aksi)
+    }
+    class RoleSessionController {
+        <<interface>>
+        +update(dt, walkable, callbacks, seats)
+        +onStationInteract(id)
+        +onNpcClicked(id)
+        +handleModalAction(aksi)
+        +getCurrentTaskText() string
+        +getActiveModal()
+        +getQueuedCount() number
+        +getVisualNpcs()
+    }
+    class KasirController
+    class GudangController
+    class RawatInapController
+    class VasController
+    class PackingController
+    RoleSessionController <|.. KasirController
+    RoleSessionController <|.. GudangController
+    RoleSessionController <|.. RawatInapController
+    RoleSessionController <|.. VasController
+    RoleSessionController <|.. PackingController
+    PharmacyGameEngine o-- RoleSessionController : createRoleSessionController()
+
+    class GameStore {
+        <<Zustand>>
+        +screen: AppScreen
+        +hud: snapshot
+        +setScreen(s)
+    }
+    PharmacyGameEngine ..> GameStore : snapshot HUD tiap 0,15 s
+
+    class LayananAkun {
+        +auth: PenyediaAuth
+        +batas: PenyimpanBatasLaju
+        +skor: PenyimpanSkor
+        +admin: PenyediaAdmin
+    }
+    class PenyediaAuth {
+        <<interface>>
+        +daftar()
+        +masuk()
+        +pengguna(akses)
+        +segarkan(segar)
+        +keluar(akses, cakupan)
+        +gantiPassword()
+        +muatProgres()
+        +simpanProgres()
+    }
+    class PenyimpanBatasLaju {
+        <<interface>>
+        +periksa(kunci, jendelaDetik, maks, tambah)
+        +reset(kunci)
+    }
+    class PenyimpanSkor {
+        <<interface>>
+        +daftar(role, difficulty, length, batas)
+        +simpan(skor)
+    }
+    class PenyediaAdmin {
+        <<interface>>
+        +adalahAdmin(id)
+        +diblokir(id)
+        +ringkasan()
+        +daftarAkun()
+        +aturBlokir()
+        +daftarSkor()
+        +hapusSkor()
+        +catatAudit()
+        +daftarAudit()
+    }
+    LayananAkun *-- PenyediaAuth
+    LayananAkun *-- PenyimpanBatasLaju
+    LayananAkun *-- PenyimpanSkor
+    LayananAkun *-- PenyediaAdmin
+    class PenyediaSupabase
+    class PenyediaMemori {
+        <<hanya tes>>
+    }
+    PenyediaAuth <|.. PenyediaSupabase
+    PenyediaAuth <|.. PenyediaMemori
+```
+
+Nama kelas pengendali peran di diagram adalah sebutan per berkas (`kasir.ts`, `gudang.ts`, dst.); pengendali dibuat oleh pabrik `createRoleSessionController` di `lib/game/roles/index.ts`. `PenyediaSupabase` dan `PenyediaMemori` juga mengisi tiga antarmuka lainnya.
+
+---
+
+## 8. Component Diagram
+
+Sumber: struktur folder `app/`, `components/`, `lib/`.
+
+```mermaid
+flowchart LR
+    subgraph Browser
+        direction TB
+        Page["app/page.tsx"] --> GCA["GameClientApp"]
+        GCA --> Screens["LoadingScreen, MainMenu, ShiftSetup, MenuModals"]
+        GCA --> Stage["GameStage + GameHud + GameplayModals"]
+        Stage --> Lab["LabRacikModal, BukuResep"]
+        Stage --> Touch["TouchControls, TouchSettingsPanel"]
+        GCA --> Akun["AkunPanel"]
+        AdminPage["app/admin/page.tsx"] --> AdminPanel["AdminPanel"]
+        Stage --> Engine["lib/game/engine.ts"]
+        Engine --> Domain["roles, racik, scoring, stats, pathfinding, kamera, pemandu, events, phone"]
+        Engine --> Store["lib/store (Zustand)"]
+        Screens --> Store
+        Akun --> KlienAuth["lib/auth/klien.ts"]
+        Stage --> KlienSkor["lib/game/leaderboard-client.ts"]
+        AdminPanel --> KlienAdmin["lib/admin/klien.ts"]
+        SW["public/sw.js"]
+    end
+
+    subgraph Server["Server Next.js (Vercel)"]
+        direction TB
+        Proxy["proxy.ts (CSP nonce)"]
+        RAuth["app/api/auth/*"] --> LAuth["lib/auth (rute, http, sesi, aturan, skema)"]
+        RSkor["app/api/scores"] --> LSkor["lib/skor (rute, token-shift)"]
+        RProg["app/api/progress"] --> LAuth
+        RAdmin["app/api/admin/*"] --> LAdmin["lib/admin (rute, token-admin)"]
+        LAuth --> Layanan["LayananAkun"]
+        LSkor --> Layanan
+        LAdmin --> Layanan
+        Layanan --> PSup["penyedia-supabase"]
+    end
+
+    subgraph Supabase
+        SAuth["Auth"]
+        PG[("Postgres + RLS")]
+    end
+
+    KlienAuth -- "HTTPS JSON" --> RAuth
+    KlienAuth --> RProg
+    KlienSkor --> RSkor
+    KlienAdmin --> RAdmin
+    PSup --> SAuth
+    PSup --> PG
+```
+
+---
+
+## 9. Deployment Diagram
+
+Sumber: `README.md` (bagian Deploy), `next.config.ts`, `public/sw.js`, `app/manifest.ts`.
+
+```mermaid
+flowchart TB
+    subgraph Perangkat["«device» PC / ponsel / tablet"]
+        subgraph Browser["«execution environment» Browser"]
+            App["«artifact» bundle Next.js (React + engine kanvas)"]
+            SW["«artifact» service worker omeprazone-pwa-v6"]
+            LS[("«store» localStorage")]
+            Cookie[("«store» cookie __Host- HttpOnly")]
+        end
+    end
+
+    subgraph Vercel["«node» Vercel"]
+        CDN["«execution environment» Edge / CDN: aset statis, cache"]
+        Fn["«execution environment» Fungsi Node.js: halaman dinamis, proxy.ts, /api/*"]
+    end
+
+    subgraph SupabaseCloud["«node» Supabase"]
+        GoTrue["«service» Supabase Auth"]
+        Postgres[("«database» PostgreSQL + RLS")]
+    end
+
+    Browser -- "HTTPS" --> CDN
+    Browser -- "HTTPS JSON + cookie" --> Fn
+    Fn -- "HTTPS (service role, hanya server)" --> GoTrue
+    Fn -- "HTTPS PostgREST / RPC" --> Postgres
+```
+
+Domain produksi: `https://www.dakusaido.web.id`, cadangan `https://omeprazone.vercel.app` (README).
+
+---
+
+## 10. User Flow
+
+Sumber: `components/*.tsx`, `lib/i18n/id.ts`. Kotak bulat adalah layar, belah ketupat adalah keputusan pemain.
+
+```mermaid
+flowchart TD
+    L(["Layar muat"]) -->|SAYA SUDAH SIAP!| M(["Menu utama"])
+    M -->|Cara Main| CM(["Buku cara main"]) --> M
+    M -->|Papan Peringkat| PP(["Papan peringkat"]) --> M
+    M -->|Lencana| LC(["Koleksi lencana"]) --> M
+    M -->|Pengaturan| PG(["Pengaturan suara dan petunjuk"]) --> M
+    M -->|Akun| AK(["Dialog akun"])
+    AK --> AKP{"Punya akun?"}
+    AKP -- belum --> DF(["Form Daftar"]) --> M
+    AKP -- sudah --> MS(["Form Masuk"]) --> M
+    M -->|MULAI MAIN| ST(["Atur shift"])
+    ST --> TQ{"Tutorial?"}
+    TQ -- ya --> TU(["Shift tutorial"]) --> M
+    TQ -- tidak --> PL(["Bermain"])
+    PL -->|Esc / P / Jeda| JD(["Jeda"]) --> PL
+    PL -->|R| BR(["Buku resep"]) --> PL
+    PL -->|stasiun Lab| LB(["Lab Racik"]) --> PL
+    PL -->|shift berakhir| RK(["Rekap shift"])
+    RK -->|Simpan skor| RK
+    RK -->|Main lagi| ST
+    RK -->|Menu| M
+    AD(["/admin"]) --> ADQ{"Admin?"}
+    ADQ -- tidak --> NF(["404"])
+    ADQ -- ya --> KP(["Konfirmasi password"]) --> PA(["Panel admin: Ringkasan, Akun, Skor, Log"])
+```
+
+---
+
+## 11. Data Flow Diagram
+
+Notasi Yourdon/DeMarco dengan `flowchart`: entitas luar = persegi, proses = bulat, penyimpanan data = silinder bernomor D.
+
+### 11.1 DFD level 0 (diagram konteks)
+
+```mermaid
+flowchart LR
+    T["Tamu"]
+    P["Pemain terdaftar"]
+    A["Admin"]
+    S["Supabase Auth"]
+    Sys(("0. Sistem OmepraZone"))
+
+    T -- "input gerak, aksi, pengaturan" --> Sys
+    Sys -- "tampilan game, rekap, papan peringkat" --> T
+    P -- "username, password, skor, progres resep" --> Sys
+    Sys -- "status sesi, papan global, progres" --> P
+    A -- "konfirmasi password, perintah blokir / hapus skor" --> Sys
+    Sys -- "ringkasan, daftar akun, daftar skor, log" --> A
+    Sys -- "kredensial, permintaan token" --> S
+    S -- "token sesi, identitas pengguna" --> Sys
+```
+
+### 11.2 DFD level 1
+
+```mermaid
+flowchart TB
+    T["Tamu / Pemain"]
+    A["Admin"]
+    SA["Supabase Auth"]
+
+    P1(("1.0 Jalankan shift"))
+    P2(("2.0 Racik dan kelola resep"))
+    P3(("3.0 Hitung skor dan lencana"))
+    P4(("4.0 Kelola akun dan sesi"))
+    P5(("5.0 Kelola papan peringkat"))
+    P6(("6.0 Kelola admin"))
+
+    D1[("D1 localStorage")]
+    D2[("D2 scores")]
+    D3[("D3 profiles")]
+    D4[("D4 player_progress")]
+    D5[("D5 auth_rate_limits")]
+    D6[("D6 admin_users")]
+    D7[("D7 admin_audit_log")]
+
+    T -- "input, pilihan shift" --> P1
+    P1 -- "tampilan, modal" --> T
+    P1 -- "pesanan racikan" --> P2
+    T -- "aksi racik" --> P2
+    P2 -- "bintang, efek stat" --> P1
+    P2 -- "resep terbuka" --> D1
+    P2 -- "progres resep (akun)" --> P4
+    P1 -- "hasil shift" --> P3
+    P3 -- "skor, bintang, lencana" --> T
+    P3 -- "skor terbaik, lencana" --> D1
+    P3 -- "skor" --> P5
+    P5 -- "skor tamu" --> D1
+    T -- "username, password" --> P4
+    P4 -- "kredensial" --> SA
+    SA -- "token" --> P4
+    P4 -- "cookie sesi" --> T
+    P4 <-- "hitungan batas" --> D5
+    P4 <-- "username, blokir" --> D3
+    P4 <-- "progres" --> D4
+    P4 -- "identitas sesi" --> P5
+    P5 <-- "skor akun, Top 20" --> D2
+    P5 -- "papan peringkat" --> T
+    A -- "perintah admin" --> P6
+    P6 -- "ringkasan, daftar" --> A
+    P6 -- "cek peran" --> D6
+    P6 <-- "blokir" --> D3
+    P6 <-- "hapus / saring skor" --> D2
+    P6 -- "catat aksi" --> D7
+    P6 <-- "batas aksi" --> D5
+```

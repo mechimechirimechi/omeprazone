@@ -1,0 +1,263 @@
+# 02. SRS: Spesifikasi Kebutuhan Perangkat Lunak
+
+Struktur mengikuti ISO/IEC/IEEE 29148:2018 (penerus IEEE 830-1998), bagian *Software Requirements Specification*.
+
+| Butir | Isi |
+|---|---|
+| Produk | OmepraZone (nama paket npm: `farmasi-ceria`) |
+| Versi kode acuan | commit `2894a11`, cabang `audit/mobile-lab-auth`, 13 Desember 2026 |
+| Disusun | 13 Desember 2026 |
+| Status | Menggambarkan kode yang ada. Tampilan (UI, kamera, pencahayaan, tata letak ponsel) masih diubah oleh audit yang sedang berjalan, jadi bagian antarmuka bisa berubah. |
+
+Semua kebutuhan di bawah diambil dari kode, tes, dan migrasi. Kolom **Sumber** menunjuk berkas yang menjadi bukti.
+
+---
+
+## 1. Pendahuluan
+
+### 1.1 Tujuan
+Dokumen ini menetapkan apa yang harus dilakukan OmepraZone, untuk pengembang, penguji, dan penilai tugas rekayasa perangkat lunak.
+
+### 1.2 Ruang lingkup
+OmepraZone adalah game web 2D bergaya piksel yang menyimulasikan satu shift kerja pegawai farmasi rumah sakit (08:00 sampai 17:00 waktu game). Pemain melayani resep di lima unit farmasi, menjaga stat (Tenaga, Stamina, Moral, Kacau, Uang), meracik sediaan di Lab Racik, dan mengumpulkan skor. Game berjalan di browser PC dan ponsel, bisa dipasang sebagai PWA, dan menyimpan skor global untuk pemain yang punya akun.
+
+Di luar ruang lingkup: transaksi uang sungguhan, data pasien sungguhan, nasihat medis. Game menyatakan: "Untuk tujuan edukasi, bukan nasihat medis. Takaran memakai satuan permainan, bukan dosis klinis." (`lib/i18n/id.ts`).
+
+### 1.3 Definisi dan singkatan
+
+| Istilah | Arti |
+|---|---|
+| Shift | satu sesi permainan dari 08:00 sampai 17:00 waktu game |
+| Unit / peran | lima tempat kerja: Kasir, Gudang, Rawat Inap, Unit VAS, Ruang Packing (`role` di database: `kasir`, `gudang`, `rawat_inap`, `vas`, `packing`) |
+| LASA | *Look-Alike Sound-Alike*, obat dengan nama atau rupa mirip |
+| FEFO | *First Expired, First Out* |
+| Cold chain | sediaan yang wajib disimpan pada suhu 2–8 °C |
+| Lab Racik | mini-game meracik sediaan sederhana |
+| Tamu | pemain tanpa akun; data hanya di perangkat |
+| RLS | *Row Level Security* PostgreSQL |
+| CSP | *Content Security Policy* |
+| HMAC | *Hash-based Message Authentication Code* |
+| PWA | *Progressive Web App* |
+
+### 1.4 Rujukan
+- ISO/IEC/IEEE 29148:2018, *Systems and software engineering — Life cycle processes — Requirements engineering*.
+- IEEE Std 830-1998, *Recommended Practice for Software Requirements Specifications*.
+- ISO/IEC 25010:2023, *Systems and software Quality Requirements and Evaluation (SQuaRE) — Product quality model*.
+- Dokumen proyek: `README.md`, `docs/audit/*`, `docs/SECURITY_AUDIT.md`.
+
+### 1.5 Ikhtisar
+Bagian 2 menggambarkan produk secara umum. Bagian 3 berisi kebutuhan fungsional dan non-fungsional bernomor. Bagian 4 berisi matriks keterlacakan ke modul dan tes.
+
+---
+
+## 2. Deskripsi umum
+
+### 2.1 Perspektif produk
+OmepraZone adalah aplikasi Next.js 16 (App Router) yang di-host di Vercel. Logika game berjalan di browser (Canvas 2D). Server Next.js menyediakan API akun, progres, skor, dan admin yang memakai Supabase (PostgreSQL + Auth). Tanpa konfigurasi Supabase, game tetap bisa dimainkan sebagai tamu dengan papan peringkat lokal.
+
+### 2.2 Fungsi utama
+1. Memuat aset dan menampilkan menu.
+2. Mengatur shift: karakter, unit, tingkat kesulitan, durasi.
+3. Bermain satu shift di salah satu dari lima unit, dengan event acak dan telepon.
+4. Meracik sediaan di Lab Racik dan membuka resep di buku resep.
+5. Menghitung skor, bintang, lencana, dan rekap shift.
+6. Mendaftar, masuk, keluar, dan ganti password akun.
+7. Menyimpan skor ke papan peringkat (global untuk akun, lokal untuk tamu) dan menyinkronkan progres resep.
+8. Mode admin: melihat ringkasan, memblokir akun, menghapus skor, membaca log audit.
+9. Tutorial terpandu, buku cara main, pengaturan suara dan petunjuk visual.
+
+### 2.3 Karakteristik pengguna
+
+| Pengguna | Deskripsi | Hak |
+|---|---|---|
+| Tamu | pemain tanpa akun | main semua fitur game; skor dan progres disimpan di `localStorage` |
+| Pemain terdaftar | punya akun username + password | skor masuk papan global; progres resep tersimpan di server |
+| Admin | akun yang tercatat di tabel `admin_users` | membuka `/admin` setelah konfirmasi password; blokir akun, hapus skor, baca log |
+| Pemilik / pengembang | mengelola Supabase dan Vercel | menjalankan migrasi, mengisi env, menambah admin lewat SQL (README 6.0b) |
+
+### 2.4 Batasan
+- Browser modern dengan Canvas 2D dan JavaScript; Node.js ≥ 20.9 untuk pengembangan (`package.json` `engines`).
+- Orientasi yang dituju lanskap (`app/manifest.ts`: `orientation: "landscape"`).
+- Akun tidak memakai email; password yang lupa tidak bisa dipulihkan (`lib/i18n/id.ts`, `akun.peringatanLupa`).
+- Bahasa antarmuka: Indonesia (`lib/i18n/id.ts`).
+
+### 2.5 Asumsi dan ketergantungan
+- Supabase menyediakan Postgres, Auth, dan RLS. Tiga migrasi `supabase/migrations/0001..0003` sudah dijalankan.
+- Variabel lingkungan Supabase diisi di Vercel (nama variabel ada di `.env.example`; nilainya rahasia dan tidak dicantumkan di dokumen ini).
+
+---
+
+## 3. Kebutuhan spesifik
+
+### 3.1 Antarmuka eksternal
+
+| ID | Antarmuka | Uraian | Sumber |
+|---|---|---|---|
+| EI-01 | Antarmuka pengguna | layar Muat, Menu, Atur Shift, Bermain (kanvas + HUD), modal gameplay, Lab Racik, Buku Resep, Rekap Shift, Akun, Admin; gaya jendela piksel pastel | `components/*.tsx`, `app/globals.css` (D-22) |
+| EI-02 | Perangkat keras | keyboard, mouse, layar sentuh (multitouch) | `lib/game/input.ts`, `lib/game/input-terpadu.ts`, `components/TouchControls.tsx` |
+| EI-03 | Perangkat lunak | Supabase Auth dan PostgREST lewat `@supabase/supabase-js` di server | `lib/auth/penyedia-supabase.ts`, `lib/supabase/server.ts` |
+| EI-04 | Komunikasi | HTTPS JSON ke `/api/*`; cookie `__Host-` HttpOnly; header CSP per permintaan | `app/api/**/route.ts`, `proxy.ts`, `next.config.ts` |
+
+### 3.2 Kebutuhan fungsional
+
+#### A. Memuat, menu, dan pengaturan
+
+| ID | Kebutuhan | Sumber |
+|---|---|---|
+| FR-01 | Sistem harus memuat aset bertahap dan menampilkan persentase muat, lalu tombol "SAYA SUDAH SIAP!" yang juga bisa dipicu Enter atau Spasi. | `components/LoadingScreen.tsx`, `lib/game/assets.ts` |
+| FR-02 | Menu utama harus menyediakan MULAI MAIN, Cara Main, Papan Peringkat, Lencana, Pengaturan, dan Akun. | `components/MainMenu.tsx`, `lib/i18n/id.ts` (`menu`) |
+| FR-03 | Pengaturan harus mengatur volume musik, volume efek, bisu, dan petunjuk visual, lalu menyimpannya di `localStorage`. | `lib/store/game-store.ts` (kunci `fc_*`) |
+| FR-04 | Tombol M membisukan atau menyalakan suara; tombol H membuka buku cara main. | `components/GameClientApp.tsx` |
+
+#### B. Mengatur shift
+
+| ID | Kebutuhan | Sumber |
+|---|---|---|
+| FR-05 | Pemain harus memilih karakter (saat ini hanya Doc Susi), satu dari lima unit, tingkat kesulitan (Mudah, Sedang, Sulit), dan durasi (Pendek, Sedang, Penuh). | `components/ShiftSetup.tsx`, `lib/game/balance.ts` |
+| FR-06 | Laju jam game harus mengikuti durasi: Pendek 3,0, Sedang 1,8, Penuh 1,125 menit game per detik nyata, dikali faktor kesulitan 0,85 / 1,0 / 1,15. | `lib/game/balance.ts` |
+
+#### C. Bermain satu shift
+
+| ID | Kebutuhan | Sumber |
+|---|---|---|
+| FR-07 | Pemain bergerak dengan WASD atau panah (PC) atau joystick mengambang (sentuh); berinteraksi dengan E, Spasi, Enter, klik, atau tombol Aksi. | `lib/game/input.ts`, `lib/game/input-terpadu.ts` |
+| FR-08 | Klik atau ketuk pada lantai menggerakkan karakter memakai pathfinding A* di grid 20×11 ubin. | `lib/game/pathfinding.ts`, `lib/game/engine.ts` |
+| FR-09 | Tiap unit punya alur sendiri: Kasir (antrean, resep, rak, LASA, konseling), Gudang (kiriman, FEFO), Rawat Inap (order perawat/dokter, Unit Dose, STAT), Unit VAS (drive-thru, verifikasi nama, cold chain), Ruang Packing (PPE, hitung tablet). | `lib/game/roles/*.ts`, `lib/i18n/id.ts` (`roles`) |
+| FR-10 | Sistem harus menjaga stat Tenaga, Stamina, Moral, Uang, Kacau dengan nilai awal 100, 100, 85, 0, 0. | `lib/game/balance.ts`, `lib/game/stats.ts` |
+| FR-11 | Shift harus berakhir lebih awal (game over) jika Tenaga 0, Moral 0, atau Kacau 100. | `lib/game/stats.ts`, `lib/game/engine.ts` (`checkAndHandleGameOver`) |
+| FR-12 | Sistem harus memunculkan 10 jenis event acak (mis. pasien marah, stok habis, STAT order dari dokter, alarm cold chain); sebagian datang lewat telepon yang harus diangkat. | `lib/game/events.ts`, `lib/game/phone.ts` |
+| FR-13 | Pantri harus memulihkan stat lewat minum cepat atau makan lengkap. | `lib/game/balance.ts` (`pantry`) |
+| FR-14 | Esc atau P menjeda permainan; permainan dijeda otomatis saat tab disembunyikan. | `lib/game/input.ts`, `tests/e2e/alur.spec.ts` |
+| FR-15 | Data obat harus memuat 24 obat dengan 12 pasangan LASA. | `lib/game/drugs.ts` |
+
+#### D. Lab Racik dan buku resep
+
+| ID | Kebutuhan | Sumber |
+|---|---|---|
+| FR-16 | Pesanan racikan muncul di Kasir dan Ruang Packing dengan peluang 22/28/34% (Mudah/Sedang/Sulit), tidak sebelum detik ke-20 shift, dan paling banyak 2 menunggu. | `docs/audit/DECISIONS.md` D-10, `lib/game/balance.ts` (`LAB_BALANCE`) |
+| FR-17 | Racik harus melalui tahap berurutan Ambil bahan → Takar → Campur → Kemas & etiket → Selesai. Bahan jebakan ditolak dan dikembalikan ke rak. | `lib/game/racik.ts` |
+| FR-18 | Takaran memakai satuan "bagian"; nilai racik menghasilkan 1 sampai 3 bintang dengan ambang 0,85 dan 0,6. | `lib/game/racik.ts`, D-13 |
+| FR-19 | Tersedia 8 resep edukasi dengan tingkat 1 sampai 3 (mis. Simple Syrup, Normal Saline, Calamine Lotion, Aqueous Cream). | `lib/game/recipes.ts` |
+| FR-20 | Tombol R membuka buku resep saku di ruang yang punya Lab; takaran resep yang belum dibuka tetap terkunci. | `lib/game/engine.ts`, `tests/e2e/lab-racik.spec.ts` |
+| FR-21 | Sistem harus mencatat 8 pencapaian resep dan menyimpannya di `localStorage` (`omz_resep_v1`), serta di server untuk akun. | `lib/game/resep-progress.ts`, `app/api/progress/route.ts` |
+
+#### E. Skor, lencana, rekap
+
+| ID | Kebutuhan | Sumber |
+|---|---|---|
+| FR-22 | Skor akhir = maks(0, 120×dilayani + 60×jawaban benar + bonus akurasi 180 (jika dilayani ≥ 3 dan tanpa salah) + 3×sisa vitalitas + 2×uang − 80×kesalahan) × pengali kesulitan (0,8/1,0/1,5) × pengali durasi (0,75/1,0/1,35) × 0,55 jika game over dini; dibulatkan, maksimal 1.000.000. | `lib/game/scoring.ts`, `lib/game/balance.ts` |
+| FR-23 | Bintang: 1 ≥ 350, 2 ≥ 750, 3 ≥ 1200. Jika game over dini, paling banyak 1 bintang (bila skor ≥ 750). | `lib/game/scoring.ts` |
+| FR-24 | Sistem harus memberi 8 lencana (mis. tanpa kesalahan, jagoan konseling, bertahan di Sulit, mata elang LASA). | `lib/game/badges.ts` |
+| FR-25 | Akhir shift menampilkan rekap: rincian skor, bintang, lencana baru. | `components/ShiftRecapModal.tsx`, `lib/game/engine.ts` (`finishShift`) |
+
+#### F. Akun dan sesi
+
+| ID | Kebutuhan | Sumber |
+|---|---|---|
+| FR-26 | Pendaftaran memakai username 3–20 karakter `[a-z0-9_]` dan password minimal 10 karakter, maksimal 72 byte. Email tidak diminta. | `lib/auth/aturan.ts`, D-14 |
+| FR-27 | Masuk berhasil membuat sesi di cookie `__Host-omz_akses` dan `__Host-omz_segar` (HttpOnly); cookie penyegar berumur 30 hari. Gagal masuk selalu menjawab "Username atau password salah." | `lib/auth/konfigurasi.ts`, `lib/auth/rute.ts` |
+| FR-28 | Pemain bisa keluar dan mengganti password; ganti password mengeluarkan sesi lain. | `app/api/auth/logout`, `app/api/auth/password`, `lib/i18n/id.ts` |
+| FR-29 | Akun yang diblokir admin tidak bisa masuk dan mendapat pesan blokir. | `lib/auth/rute.ts`, `supabase/migrations/0003_admin.sql` |
+
+#### G. Papan peringkat dan progres
+
+| ID | Kebutuhan | Sumber |
+|---|---|---|
+| FR-30 | `GET /api/scores` mengembalikan Top 20 per kombinasi unit, kesulitan, durasi. | `lib/skor/rute.ts` |
+| FR-31 | Saat shift dimulai, klien akun meminta token shift (`GET /api/scores?session=1`); skor dikirim dengan token itu (`POST /api/scores`). Token sekali pakai, umur maksimal 3 jam, shift minimal 8 detik. | `lib/skor/token-shift.ts`, `lib/skor/rute.ts` |
+| FR-32 | Server menolak skor yang melebihi batas kewajaran, kesalahan > 400, token tidak sah (403), dan nonce ganda (409). | `lib/skor/rute.ts` |
+| FR-33 | Skor global hanya untuk akun dan dikirim atas nama username sesi. Tamu menyimpan skor di papan peringkat lokal. | D-18, `lib/game/leaderboard-client.ts` |
+| FR-34 | Progres resep di server hanya bisa bertambah saat digabung, tidak pernah berkurang. | D-20, `lib/auth/rute.ts` |
+
+#### H. Mode admin
+
+| ID | Kebutuhan | Sumber |
+|---|---|---|
+| FR-35 | `/admin` dan `/api/admin/*` menjawab 404 untuk tamu dan bukan admin. | D-24, `lib/admin/rute.ts` |
+| FR-36 | Admin harus mengonfirmasi ulang password; mode admin berlaku 30 menit lewat cookie `__Host-omz_admin` bertanda tangan HMAC, SameSite=Strict. | D-24, `lib/admin/token-admin.ts` |
+| FR-37 | Admin bisa melihat ringkasan (akun terdaftar, akun diblokir, skor tersimpan, skor 24 jam), mencari akun, memblokir dan membuka blokir, menyaring dan menghapus skor, serta membaca log aksi. | `components/AdminPanel.tsx`, `app/api/admin/*` |
+| FR-38 | Setiap aksi admin (masuk, blokir, buka blokir, hapus skor) dicatat di `admin_audit_log`. | `supabase/migrations/0003_admin.sql` |
+
+#### I. Bantuan
+
+| ID | Kebutuhan | Sumber |
+|---|---|---|
+| FR-39 | Tutorial Kasir terpandu 16 langkah; jam berhenti dan tanpa penalti selama tutorial; skor tutorial tidak disimpan. | `lib/game/tutorial.ts`, `lib/i18n/id.ts` |
+| FR-40 | Game bisa dipasang sebagai PWA (`display: standalone`) dan aset disimpan oleh service worker `omeprazone-pwa-v6`; API dan halaman `/admin` tidak pernah di-cache. | `app/manifest.ts`, `public/sw.js` |
+
+#### J. Kamera dan petunjuk arah
+
+| ID | Kebutuhan | Sumber |
+|---|---|---|
+| FR-41 | Peta diperbesar sehingga terlihat sekitar 9 ubin vertikal (432 piksel logis), tidak pernah lebih kecil dari ukuran pas-layar, dan kamera mengikuti pemain dengan gerak halus yang tidak bergantung FPS, berhenti di tepi peta, serta memperhitungkan tinggi HUD. Saat "gerak dikurangi" aktif, kamera langsung pindah. | `lib/game/kamera.ts`, `lib/game/balance.ts` (`CAMERA_BALANCE`), D-25 |
+| FR-42 | Garis bantu berupa titik bercahaya lembut mengikuti jalur A* dari pemain ke tujuan langkah saat ini, mengikuti pengaturan petunjuk visual. | `lib/game/pemandu.ts`, `GUIDE_BALANCE`, D-25 |
+| FR-43 | Tiap zona lantai punya warna cahaya sendiri dan area di luar dinding digelapkan bertahap; sprite karakter tidak diwarnai. | `lib/game/engine.ts`, D-25 |
+| FR-44 | Di layar lebih sempit dari 1024 px, HUD atas tampil satu baris: label teks disembunyikan dan diganti ikon berlabel aksesibel. | `components/GameHud.tsx`, D-26 |
+
+### 3.3 Kebutuhan non-fungsional
+
+Dikelompokkan menurut karakteristik ISO/IEC 25010.
+
+| ID | Karakteristik ISO 25010 | Kebutuhan | Sumber |
+|---|---|---|---|
+| NFR-01 | Efisiensi kinerja | JS awal sampai menu ≤ 200 KB gzip | `scripts/perf.mjs` (TARGET) |
+| NFR-02 | Efisiensi kinerja | Lighthouse Performance mobile ≥ 90, LCP ≤ 2500 ms, TBT ≤ 200 ms, CLS ≤ 0,05, transfer awal ≤ 1024 KB | `scripts/perf.mjs` |
+| NFR-03 | Efisiensi kinerja | FPS bermain ≥ 55 (desktop) dan ≥ 30 (CPU diperlambat 4×); rata-rata long task ≤ 100 ms; pertumbuhan heap setelah shift penuh ≤ 15 MB | `scripts/perf.mjs` |
+| NFR-04 | Efisiensi kinerja | HUD React disinkronkan dari engine paling cepat tiap 0,15 detik, bukan tiap frame | `lib/game/balance.ts` (`hudSyncIntervalSeconds`) |
+| NFR-05 | Keamanan (kerahasiaan) | password tidak pernah disimpan atau dicatat oleh aplikasi; sesi di cookie HttpOnly, Secure, awalan `__Host-` | `lib/auth/sesi.ts`, `docs/SECURITY_AUDIT.md` |
+| NFR-06 | Keamanan (integritas) | CSP ber-nonce per permintaan dan header keamanan di semua halaman | `proxy.ts`, `next.config.ts`, D-15 |
+| NFR-07 | Keamanan (integritas) | semua badan permintaan dibatasi 4096 byte, wajib JSON, Origin sama, dan divalidasi zod mode strict | `lib/auth/http.ts`, `lib/auth/skema.ts` |
+| NFR-08 | Keamanan (ketahanan serangan) | batas laju di Postgres, menolak saat database gagal (fail-closed): gagal masuk 5 per username per 15 menit, masuk 30 per IP per 15 menit, daftar 5 per IP per jam, ganti password 5 per akun per jam, skor 1 per akun per 30 detik, progres 30 per akun per menit; admin 5 gagal per akun dan 20 per IP per 15 menit, 120 aksi per menit | `lib/auth/konfigurasi.ts`, D-16, D-24 |
+| NFR-09 | Keamanan (kerahasiaan data) | RLS aktif di semua tabel; kolom `user_id` dan `shift_nonce` di `scores` tidak bisa dibaca publik; tabel admin tidak bisa diakses klien | `supabase/migrations/0002_auth_progress.sql`, `0003_admin.sql` |
+| NFR-10 | Keamanan (akuntabilitas) | aksi admin tercatat dengan waktu, admin, aksi, target | `0003_admin.sql` |
+| NFR-11 | Keandalan | tanpa Supabase, game tetap bisa dimainkan sebagai tamu dengan papan peringkat lokal | `lib/game/leaderboard-client.ts` |
+| NFR-12 | Keandalan | engine tidak bocor memori dan tetap stabil saat dimainkan bot selama shift penuh di tiga kesulitan | `tests/unit/bot-kasir.test.ts` |
+| NFR-13 | Kemudahan penggunaan | teks minimal 12 px (14 px untuk isi utama), tanpa teks terpotong, kontras warna ≥ 4,5:1, lolos axe-core | `tests/layout/layout.spec.ts`, commit `c984906` |
+| NFR-14 | Kemudahan penggunaan | dialog Akun dan formulir Daftar muat tanpa gulir di lanskap tinggi 390 px | `tests/layout/layout.spec.ts`, commit `c984906` |
+| NFR-15 | Portabilitas | berjalan di desktop 720p/1080p, ponsel lanskap (640, 844, 851 px), dan tablet 1024 px | `playwright.config.ts` |
+| NFR-16 | Kemudahan pemeliharaan | TypeScript strict, ESLint, angka keseimbangan terpusat di `balance.ts`, teks di `lib/i18n/id.ts` | `tsconfig.json`, `eslint.config.mjs` |
+| NFR-17 | Kemudahan pemeliharaan | CI menjalankan lint, typecheck, build, unit, security, e2e, layout, perf di setiap push dan PR | `.github/workflows/ci.yml`, `package.json` (`test:all`) |
+| NFR-18 | Keandalan (toleransi kesalahan) | satu nilai rusak di `localStorage` tidak mereset pengaturan lain; masuk tetap berjalan sebelum migrasi admin `0003` dijalankan | `lib/store/game-store.ts`, `lib/auth/penyedia-supabase.ts` |
+
+### 3.4 Kebutuhan data
+
+| Entitas | Isi pokok | Sumber |
+|---|---|---|
+| `scores` | skor per shift: nama pemain, unit, kesulitan, durasi, skor 0–1.000.000, dilayani, kesalahan, `user_id`, `shift_nonce` | `0001_scores.sql`, `0002_auth_progress.sql` |
+| `profiles` | username unik (tidak peka huruf besar), waktu dibuat, `blocked_at` | `0002`, `0003` |
+| `player_progress` | resep terbuka (≤ 64), pencapaian (≤ 32), penghitung (≤ 2048 byte) | `0002` |
+| `auth_rate_limits` | kunci (hash), awal jendela, jumlah | `0002` |
+| `admin_users` | daftar admin | `0003` |
+| `admin_audit_log` | log aksi admin | `0003` |
+| `localStorage` | pengaturan, skor terbaik, lencana, unit tuntas, status tutorial, papan lokal, progres resep | `lib/store/game-store.ts`, `lib/game/leaderboard-client.ts`, `lib/game/resep-progress.ts` |
+
+Rancangan lengkap dan ERD ada di [03-SDD.md](03-SDD.md) dan [04-diagram.md](04-diagram.md#1-erd).
+
+### 3.5 Batasan desain
+- Kanvas logis 960×540, ubin 48 px, grid 20×11 (`lib/game/balance.ts`).
+- Next.js App Router, semua rute API `runtime = "nodejs"` dan `dynamic = "force-dynamic"`.
+- Kunci HMAC token shift diturunkan dari service role key (D-17); nilai kunci tidak boleh ditulis di kode atau dokumen.
+
+---
+
+## 4. Matriks keterlacakan
+
+| Kebutuhan | Modul utama | Tes yang membuktikan |
+|---|---|---|
+| FR-01, FR-02 | `LoadingScreen`, `MainMenu` | e2e "loading → menu → shift tanpa error console" |
+| FR-07, FR-14 | `input.ts`, `input-terpadu.ts` | e2e "PC: WASD menggerakkan karakter", joystick (4 tes), "jeda otomatis saat tab tersembunyi" |
+| FR-08 | `pathfinding.ts` | unit `pathfinding.test.ts` (4 tes) |
+| FR-10, FR-11, FR-22, FR-23 | `stats.ts`, `scoring.ts` | unit `stats-scoring.test.ts` (7 tes), bot "diam game over dini" |
+| FR-16 s.d. FR-21 | `racik.ts`, `recipes.ts`, `resep-progress.ts`, `engine.ts` | unit `lab-racik.test.ts` (22), `engine-lab.test.ts` (4), e2e "Lab Racik alur racik penuh 3 bintang", "Buku saku resep terkunci tanpa takaran" |
+| FR-26 s.d. FR-29 | `lib/auth/*` | security `aturan.test.ts` (14), `api.test.ts` (29), browser "daftar via UI" |
+| FR-30 s.d. FR-34 | `lib/skor/*`, `lib/auth/rute.ts` | security `api.test.ts`, `rls.test.ts` (16) |
+| FR-35 s.d. FR-38 | `lib/admin/*` | security `admin.test.ts` (21) |
+| FR-39 | `tutorial.ts` | unit `tutorial-input.test.ts` (4) |
+| NFR-01 s.d. NFR-03 | seluruh klien | `npm run test:perf` |
+| NFR-05 s.d. NFR-10 | `proxy.ts`, `lib/auth/*`, migrasi | `npm run test:security` (89 tes vitest + 2 Playwright + pemindai rahasia) |
+| NFR-12 | `engine.ts` | unit `bot-kasir.test.ts` (10) |
+| NFR-18 | `game-store.ts` | unit `store-penyimpanan.test.ts` (2) |
+| FR-41, FR-42 | `kamera.ts`, `pemandu.ts`, `engine.ts` | unit `kamera-pemandu.test.ts` (15), e2e "kamera: peta diperbesar dan karakter selalu di dalam pandangan" |
+| NFR-13 s.d. NFR-15, FR-44 | komponen UI | `npm run test:layout` |
+
+Hasil setiap tes ada di [05-STD.md](05-STD.md).
