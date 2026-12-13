@@ -356,6 +356,10 @@ export function LobbyDioramaCanvas({
       viewOffsetY = Math.round(
         (viewLogicalH - CANVAS_BALANCE.logicalHeight) / 2,
       );
+      // Resolusi kanvas mengikuti piksel layar yang benar-benar tampil: di ponsel potret
+      // diorama 960 px logis diperkecil ±0,4×, jadi menggambar pada 960 × dpr membuang
+      // >5× piksel. Di layar besar (perbesaran ≥ 1) tetap 1 px logis × dpr seperti dulu.
+      dpr *= Math.min(1, cssScale);
       const targetW = Math.round(viewLogicalW * dpr);
       const targetH = Math.round(viewLogicalH * dpr);
       if (canvas.width !== targetW || canvas.height !== targetH) {

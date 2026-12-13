@@ -2,7 +2,7 @@
 
 import { LazyMotion } from "framer-motion";
 import dynamic from "next/dynamic";
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { type AssetRegistry, mulaiAsetGame, preloadAllAssets } from "@/lib/game/assets";
 import { syncBackgroundMusic, unlockWebAudio } from "@/lib/game/audio";
 import {
@@ -148,11 +148,24 @@ export function GameClientApp() {
       <AnimatedBrowserIcon />
       <OrientationGuard />
 
-      {/* Panorama Kanvas Instalasi Farmasi Hidup — menyatu mulus dari Splash -> Lobi -> Setup */}
-      {screen !== "playing" && <LobbyDioramaCanvas mode={dioramaMode} />}
+      {/* Panorama Kanvas Instalasi Farmasi Hidup — menyatu mulus dari Splash -> Lobi -> Setup.
+          Batas Suspense memecah hidrasi awal menjadi beberapa tugas kecil (bukan satu tugas panjang). */}
+      {screen !== "playing" && (
+        <Suspense fallback={null}>
+          <LobbyDioramaCanvas mode={dioramaMode} />
+        </Suspense>
+      )}
 
-      {screen === "loading" && <LoadingScreen />}
-      {screen === "menu" && <MainMenu />}
+      {screen === "loading" && (
+        <Suspense fallback={null}>
+          <LoadingScreen />
+        </Suspense>
+      )}
+      {screen === "menu" && (
+        <Suspense fallback={null}>
+          <MainMenu />
+        </Suspense>
+      )}
       {screen === "setup" && <ShiftSetup />}
       {screen === "playing" && <GameStage assetRegistry={assetRegistry} />}
       {screen !== "loading" && activeModal !== "none" && <MenuModals />}
