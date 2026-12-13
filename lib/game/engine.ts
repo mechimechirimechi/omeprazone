@@ -11,7 +11,10 @@ import {
 import { playGameSfx, syncPhoneRing } from "./audio";
 import { type BadgeId, evaluateNewlyUnlockedBadges } from "./badges";
 import {
+  CAMERA_BALANCE,
   CANVAS_BALANCE,
+  GUIDE_BALANCE,
+  LIGHTING_BALANCE,
   type CharacterId,
   type DifficultyId,
   EVENT_BALANCE,
@@ -60,6 +63,17 @@ import {
   isPauseCode,
 } from "./input";
 import { InputGerakTerpadu } from "./input-terpadu";
+import {
+  batasKamera,
+  hitungUkuranPandang,
+  langkahKamera,
+  layarKeDunia,
+  targetKamera,
+  type InsetPandang,
+  type PosisiKamera,
+  type UkuranPandang,
+} from "./kamera";
+import { alphaTitik, titikSepanjangJalur, type TitikPemandu } from "./pemandu";
 import { e2eEventAcakMati, isE2eMode } from "./e2e";
 import { findPathAStar, type GridPoint, isWalkableTile } from "./pathfinding";
 import { PhoneStateMachine, sedangBerbunyi } from "./phone";
@@ -286,6 +300,32 @@ export class PharmacyGameEngine {
   private viewLogicalH: number = CANVAS_BALANCE.logicalHeight;
   private viewOffsetX = 0;
   private viewOffsetY = 0;
+  /** Kamera (Fase G): pandangan diperbesar dan mengikuti pemain. */
+  private pandang: UkuranPandang = {
+    skala: 1,
+    lebar: CANVAS_BALANCE.logicalWidth,
+    tinggi: CANVAS_BALANCE.logicalHeight,
+  };
+  /** Piksel perangkat per piksel logis (skala CSS × DPR). */
+  private skalaRender = 1;
+  private kamera: PosisiKamera = { x: 0, y: 0 };
+  private kameraSiap = false;
+  private insetHud: InsetPandang = { atas: 0, bawah: 0 };
+  private dtRender = 0;
+  /** Persegi dunia yang dicakup cache lapisan statis (kelipatan tile). */
+  private rectCache: { x0: number; y0: number; x1: number; y1: number } = {
+    x0: 0,
+    y0: 0,
+    x1: CANVAS_BALANCE.logicalWidth,
+    y1: CANVAS_BALANCE.logicalHeight,
+  };
+  /** Garis bantu: jalur ke tujuan (di-cache per tile pemain & tujuan). */
+  private pemandu: { kunci: string; titik: TitikPemandu[]; jalur: GridPoint[] } = {
+    kunci: "",
+    titik: [],
+    jalur: [],
+  };
+  private spritePendar: HTMLCanvasElement | null = null;
 
   private readonly controllerCallbacks: RoleControllerCallbacks;
   /** Kotak plakat nama stasiun yang sudah digambar pada frame ini (x, y, w, h berurutan), dipakai ulang tiap frame. */
@@ -957,6 +997,8 @@ export class PharmacyGameEngine {
     task: string;
     score: number | null;
     earlyReason: string | null;
+    kamera: { x: number; y: number; skala: number; lebar: number; tinggi: number };
+    pemandu: number;
   } {
     return {
       x: this.player.x,
@@ -974,6 +1016,14 @@ export class PharmacyGameEngine {
       task: this.roleController.getCurrentTaskText(),
       score: this.recapData ? this.recapData.scoreBreakdown.finalScore : null,
       earlyReason: this.recapData ? this.recapData.earlyGameOverReason : null,
+      kamera: {
+        x: -this.viewOffsetX,
+        y: -this.viewOffsetY,
+        skala: this.pandang.skala,
+        lebar: this.pandang.lebar,
+        tinggi: this.pandang.tinggi,
+      },
+      pemandu: this.pemandu.titik.length,
     };
   }
 
@@ -1192,44 +1242,73 @@ export class PharmacyGameEngine {
       1,
       rect.height || window.innerHeight || CANVAS_BALANCE.logicalHeight,
     );
-    const cssScale = Math.min(
-      cssW / CANVAS_BALANCE.logicalWidth,
-      cssH / CANVAS_BALANCE.logicalHeight,
-    );
 
-    this.viewLogicalW = Math.max(
-      CANVAS_BALANCE.logicalWidth,
-      Math.ceil(cssW / cssScale),
-    );
-    this.viewLogicalH = Math.max(
-      CANVAS_BALANCE.logicalHeight,
-      Math.ceil(cssH / cssScale),
-    );
-    this.viewOffsetX = Math.round(
-      (this.viewLogicalW - CANVAS_BALANCE.logicalWidth) / 2,
-    );
-    this.viewOffsetY = Math.round(
-      (this.viewLogicalH - CANVAS_BALANCE.logicalHeight) / 2,
-    );
+    // Kamera: peta diperbesar (tinggi terlihat ±9 tile) dan pandangan mengikuti pemain.
+    this.pandang = hitungUkuranPandang(cssW, cssH);
+    this.viewLogicalW = this.pandang.lebar;
+    this.viewLogicalH = this.pandang.tinggi;
+    this.skalaRender = this.pandang.skala * nextDpr;
+    this.bacaInsetHud();
+    this.hitungRectCache();
 
-    const targetW = Math.round(this.viewLogicalW * nextDpr);
-    const targetH = Math.round(this.viewLogicalH * nextDpr);
+    const targetW = Math.round(cssW * nextDpr);
+    const targetH = Math.round(cssH * nextDpr);
 
     if (this.canvas.width !== targetW || this.canvas.height !== targetH) {
       this.canvas.width = targetW;
       this.canvas.height = targetH;
     }
+    // Ukuran berubah → kamera langsung ke posisi benar (tanpa animasi geser)
+    this.kameraSiap = false;
+    this.perbaruiKamera(0);
     if (this.ctx) {
-      this.ctx.setTransform(
-        nextDpr,
-        0,
-        0,
-        nextDpr,
-        nextDpr * this.viewOffsetX,
-        nextDpr * this.viewOffsetY,
-      );
+      this.terapkanTransformDunia(this.ctx);
       this.ctx.imageSmoothingEnabled = false;
     }
+  }
+
+  /** Bagian layar yang tertutup HUD (dibaca dari variabel CSS yang ditulis GameHud). */
+  private bacaInsetHud(): void {
+    if (typeof document === "undefined") return;
+    const gaya = getComputedStyle(document.documentElement);
+    const atas = parseFloat(gaya.getPropertyValue("--hud-atas")) || 0;
+    const bawah = parseFloat(gaya.getPropertyValue("--hud-bawah")) || 0;
+    const skala = this.pandang.skala || 1;
+    this.insetHud = { atas: atas / skala, bawah: bawah / skala };
+  }
+
+  /** Area dunia yang mungkin terlihat di semua posisi kamera → ukuran cache lantai/dinding/cahaya. */
+  private hitungRectCache(): void {
+    const { tileSize, logicalWidth, logicalHeight } = CANVAS_BALANCE;
+    const batas = batasKamera(this.pandang, this.insetHud);
+    const ke = (v: number, naik: boolean) =>
+      (naik ? Math.ceil(v / tileSize) : Math.floor(v / tileSize)) * tileSize;
+    this.rectCache = {
+      x0: ke(Math.min(0, batas.x[0]), false) - tileSize,
+      y0: ke(Math.min(0, batas.y[0]), false) - tileSize,
+      x1: ke(Math.max(logicalWidth, batas.x[1] + this.pandang.lebar), true) + tileSize,
+      y1: ke(Math.max(logicalHeight, batas.y[1] + this.pandang.tinggi), true) + tileSize,
+    };
+  }
+
+  /** Geser kamera menuju pemain (tidak bergantung FPS; langsung saat gerak dikurangi). */
+  private perbaruiKamera(dt: number): void {
+    const { tileSize, gridOffsetY } = CANVAS_BALANCE;
+    const fokusX = this.player.x * tileSize + tileSize / 2;
+    const fokusY = gridOffsetY + this.player.y * tileSize + tileSize / 2;
+    const target = targetKamera(fokusX, fokusY, this.pandang, this.insetHud);
+    const langsung = !this.kameraSiap || this.hintSystem.isReducedMotion();
+    this.kamera = langkahKamera(this.kamera, target, dt, langsung);
+    this.kameraSiap = true;
+    // Bulatkan ke piksel perangkat agar seni piksel tetap tajam saat bergeser
+    const r = this.skalaRender || 1;
+    this.viewOffsetX = -Math.round(this.kamera.x * r) / r;
+    this.viewOffsetY = -Math.round(this.kamera.y * r) / r;
+  }
+
+  private terapkanTransformDunia(ctx: CanvasRenderingContext2D): void {
+    const r = this.skalaRender;
+    ctx.setTransform(r, 0, 0, r, r * this.viewOffsetX, r * this.viewOffsetY);
   }
 
   private clientToRoomLogical(
@@ -1238,24 +1317,12 @@ export class PharmacyGameEngine {
   ): { x: number; y: number } | null {
     const rect = this.canvas.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return null;
-    const cssScale = Math.min(
-      rect.width / CANVAS_BALANCE.logicalWidth,
-      rect.height / CANVAS_BALANCE.logicalHeight,
+    return layarKeDunia(
+      clientX - rect.left,
+      clientY - rect.top,
+      this.pandang.skala,
+      { x: -this.viewOffsetX, y: -this.viewOffsetY },
     );
-    const viewW = Math.max(
-      CANVAS_BALANCE.logicalWidth,
-      Math.ceil(rect.width / cssScale),
-    );
-    const viewH = Math.max(
-      CANVAS_BALANCE.logicalHeight,
-      Math.ceil(rect.height / cssScale),
-    );
-    const offX = Math.round((viewW - CANVAS_BALANCE.logicalWidth) / 2);
-    const offY = Math.round((viewH - CANVAS_BALANCE.logicalHeight) / 2);
-    return {
-      x: (clientX - rect.left) / cssScale - offX,
-      y: (clientY - rect.top) / cssScale - offY,
-    };
   }
 
   public handlePointerInput(clientX: number, clientY: number): void {
@@ -1551,6 +1618,7 @@ export class PharmacyGameEngine {
       this.getSfxVolume(),
     );
 
+    this.dtRender = dt;
     this.render();
     this.rafId = window.requestAnimationFrame(this.loop);
   };
@@ -2597,37 +2665,224 @@ export class PharmacyGameEngine {
     ctx: CanvasRenderingContext2D,
     jenis: "lantai" | "dinding",
   ): void {
-    const kunci = `${this.viewLogicalW}x${this.viewLogicalH}@${this.dpr}:${this.assets.size}`;
+    const { x0, y0, x1, y1 } = this.rectCache;
+    const r = Math.min(this.skalaRender, CAMERA_BALANCE.skalaCacheMaks);
+    const kunci = `${x0},${y0},${x1},${y1}@${r.toFixed(3)}:${this.assets.size}`;
     if (!this.lapisanStatis || this.lapisanStatis.kunci !== kunci) {
       const buat = (gambar: (c: CanvasRenderingContext2D) => void) => {
         const kanvas = document.createElement("canvas");
-        kanvas.width = Math.round(this.viewLogicalW * this.dpr);
-        kanvas.height = Math.round(this.viewLogicalH * this.dpr);
+        kanvas.width = Math.max(1, Math.ceil((x1 - x0) * r));
+        kanvas.height = Math.max(1, Math.ceil((y1 - y0) * r));
         const c = kanvas.getContext("2d");
         if (c) {
-          c.setTransform(
-            this.dpr,
-            0,
-            0,
-            this.dpr,
-            this.dpr * this.viewOffsetX,
-            this.dpr * this.viewOffsetY,
-          );
+          c.setTransform(r, 0, 0, r, -x0 * r, -y0 * r);
           c.imageSmoothingEnabled = false;
           gambar(c);
         }
         return kanvas;
       };
+      // Pencahayaan tiap ruangan "dipanggang" ke cache: biaya per frame tetap dua drawImage.
       this.lapisanStatis = {
-        lantai: buat((c) => this.renderRoomInteriorFloors(c)),
-        dinding: buat((c) => this.renderRoomWallsAndBorders(c)),
+        lantai: buat((c) => {
+          this.renderRoomInteriorFloors(c);
+          this.panggangCahaya(c);
+        }),
+        dinding: buat((c) => {
+          this.renderRoomWallsAndBorders(c);
+          this.panggangCahaya(c);
+          this.gambarGelapLuar(c);
+        }),
         kunci,
       };
     }
+    const kanvas = this.lapisanStatis[jenis];
+    ctx.drawImage(kanvas, x0, y0, kanvas.width / r, kanvas.height / r);
+  }
+
+  /**
+   * Terapkan tint (multiply) + kolam cahaya (screen) hanya pada piksel yang sudah ada
+   * di kanvas cache (dimasker dengan salinan aslinya agar area transparan tetap transparan).
+   */
+  private panggangCahaya(c: CanvasRenderingContext2D): void {
+    const kanvas = c.canvas;
+    if (kanvas.width === 0 || kanvas.height === 0) return;
+    const salinan = document.createElement("canvas");
+    salinan.width = kanvas.width;
+    salinan.height = kanvas.height;
+    salinan.getContext("2d")?.drawImage(kanvas, 0, 0);
+    c.save();
+    c.globalCompositeOperation = "multiply";
+    this.gambarTintCahaya(c);
+    c.globalCompositeOperation = "screen";
+    this.gambarPendarCahaya(c);
+    c.globalCompositeOperation = "destination-in";
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.drawImage(salinan, 0, 0);
+    c.restore();
+  }
+
+  /** Lapisan tint (multiply): tiap ruangan/zona lantai punya warna cahaya sendiri. */
+  private gambarTintCahaya(c: CanvasRenderingContext2D): void {
+    const { tileSize, gridOffsetY } = CANVAS_BALANCE;
+    const { x0, y0, x1, y1 } = this.rectCache;
+    const { tema, kekuatanTint } = LIGHTING_BALANCE;
+    c.fillStyle = "#ffffff";
+    c.fillRect(x0, y0, x1 - x0, y1 - y0);
+    c.globalAlpha = kekuatanTint;
+    c.fillStyle = tema[this.layout.defaultFloor].tint;
+    c.fillRect(x0, y0, x1 - x0, y1 - y0);
+    for (const z of this.layout.zones) {
+      c.fillStyle = tema[z.theme].tint;
+      c.fillRect(
+        z.col * tileSize,
+        gridOffsetY + z.row * tileSize,
+        z.widthTiles * tileSize,
+        z.heightTiles * tileSize,
+      );
+    }
+    c.globalAlpha = 1;
+  }
+
+  /** Kolam cahaya lembut di tengah tiap ruangan (digambar dengan mode "screen"). */
+  private gambarPendarCahaya(c: CanvasRenderingContext2D): void {
+    const { tileSize, gridOffsetY, gridCols, gridRows } = CANVAS_BALANCE;
+    const { tema } = LIGHTING_BALANCE;
+    const kolam = (cx: number, cy: number, rad: number, warna: string) => {
+      const g = c.createRadialGradient(cx, cy, 0, cx, cy, rad);
+      g.addColorStop(0, warna);
+      g.addColorStop(1, "rgba(0, 0, 0, 0)");
+      c.fillStyle = g;
+      c.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+    };
+    // Lampu ruang utama (lorong/area umum)
+    kolam(
+      (gridCols * tileSize) / 2,
+      gridOffsetY + (gridRows * tileSize) / 2,
+      gridRows * tileSize * 0.75,
+      tema[this.layout.defaultFloor].pendar,
+    );
+    for (const z of this.layout.zones) {
+      const w = z.widthTiles * tileSize;
+      const h = z.heightTiles * tileSize;
+      kolam(
+        z.col * tileSize + w / 2,
+        gridOffsetY + z.row * tileSize + h / 2,
+        Math.max(w, h) * 0.6,
+        tema[z.theme].pendar,
+      );
+    }
+  }
+
+  /** Area di luar dinding peta digelapkan bertahap (anak tangga piksel), di dalam tetap terang. */
+  private gambarGelapLuar(c: CanvasRenderingContext2D): void {
+    const { logicalWidth, logicalHeight } = CANVAS_BALANCE;
+    const { x0, y0, x1, y1 } = this.rectCache;
+    const { warnaLuarRgb, alphaLuar, lebarTepiLuar, langkahTepi } = LIGHTING_BALANCE;
+    const langkah = lebarTepiLuar / langkahTepi;
+    for (let k = langkahTepi; k >= 0; k -= 1) {
+      const e = k * langkah;
+      const alpha = k === langkahTepi ? alphaLuar : (alphaLuar * (k + 1)) / (langkahTepi + 1);
+      c.beginPath();
+      if (k === langkahTepi) {
+        c.rect(x0, y0, x1 - x0, y1 - y0);
+      } else {
+        const e2 = e + langkah;
+        c.rect(-e2, -e2, logicalWidth + e2 * 2, logicalHeight + e2 * 2);
+      }
+      c.rect(-e, -e, logicalWidth + e * 2, logicalHeight + e * 2);
+      c.fillStyle = `rgba(${warnaLuarRgb}, ${alpha.toFixed(3)})`;
+      c.fill("evenodd");
+    }
+  }
+
+  /** Titik tujuan langkah saat ini: penanda tutorial, atau stasiun target terdekat. */
+  private tujuanPemandu(): GridPoint | null {
+    if (this.tutorialMarker) return this.tutorialMarker;
+    if (!this.getVisualHintsEnabled() || !this.allowStationObjectivePulse()) {
+      return null;
+    }
+    const ids = this.targetSaatIni();
+    let terbaik: GridPoint | null = null;
+    let jarakTerbaik = Infinity;
+    for (const id of ids) {
+      const st = this.layout.stations.find((s) => s.id === id);
+      if (!st) continue;
+      const d =
+        Math.abs(st.interactTile.col - this.player.x) +
+        Math.abs(st.interactTile.row - this.player.y);
+      if (d < jarakTerbaik) {
+        jarakTerbaik = d;
+        terbaik = st.interactTile;
+      }
+    }
+    return terbaik;
+  }
+
+  /** Garis bantu cahaya lembut (titik berpendar) dari pemain ke tujuan; jalur di-cache per tile. */
+  private renderGarisBantu(ctx: CanvasRenderingContext2D): void {
+    const tujuan = this.tujuanPemandu();
+    if (!tujuan) {
+      this.pemandu.titik = [];
+      return;
+    }
+    const { tileSize, gridOffsetY } = CANVAS_BALANCE;
+    const tile = { col: Math.round(this.player.x), row: Math.round(this.player.y) };
+    const kunci = `${tujuan.col},${tujuan.row}|${tile.col},${tile.row}`;
+    if (kunci !== this.pemandu.kunci) {
+      this.pemandu.kunci = kunci;
+      this.pemandu.jalur = findPathAStar(
+        buildWalkableForActor(this.walkable, this.seats, "player"),
+        tile,
+        tujuan,
+      );
+    }
+    if (this.pemandu.jalur.length === 0) {
+      this.pemandu.titik = [];
+      return;
+    }
+    const awal = {
+      x: this.player.x * tileSize + tileSize / 2,
+      y: gridOffsetY + this.player.y * tileSize + tileSize / 2,
+    };
+    const titik = titikSepanjangJalur(awal, this.pemandu.jalur);
+    this.pemandu.titik = titik;
+    if (titik.length === 0) return;
+
+    const sprite = this.ambilSpritePendar();
+    const tenang = this.hintSystem.isReducedMotion();
+    const { radiusPendar, radiusInti } = GUIDE_BALANCE;
     ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.drawImage(this.lapisanStatis[jenis], 0, 0);
+    ctx.globalCompositeOperation = "screen";
+    for (let i = 0; i < titik.length; i += 1) {
+      const t = titik[i]!;
+      ctx.globalAlpha = alphaTitik(i, titik.length, this.worldAnimSeconds, tenang);
+      if (sprite) {
+        ctx.drawImage(sprite, t.x - radiusPendar, t.y - radiusPendar, radiusPendar * 2, radiusPendar * 2);
+      }
+      ctx.fillStyle = "#fff6d8";
+      ctx.fillRect(Math.round(t.x - radiusInti / 2), Math.round(t.y - radiusInti / 2), radiusInti, radiusInti);
+    }
     ctx.restore();
+  }
+
+  /** Sprite pendar kecil (dibuat sekali, beresolusi rendah → tepi berpiksel). */
+  private ambilSpritePendar(): HTMLCanvasElement | null {
+    if (this.spritePendar) return this.spritePendar;
+    if (typeof document === "undefined") return null;
+    const ukuran = GUIDE_BALANCE.radiusPendar * 2;
+    const kanvas = document.createElement("canvas");
+    kanvas.width = ukuran;
+    kanvas.height = ukuran;
+    const c = kanvas.getContext("2d");
+    if (!c) return null;
+    const g = c.createRadialGradient(ukuran / 2, ukuran / 2, 0, ukuran / 2, ukuran / 2, ukuran / 2);
+    g.addColorStop(0, "rgba(255, 240, 190, 0.95)");
+    g.addColorStop(0.45, "rgba(255, 214, 120, 0.45)");
+    g.addColorStop(1, "rgba(255, 200, 90, 0)");
+    c.fillStyle = g;
+    c.fillRect(0, 0, ukuran, ukuran);
+    this.spritePendar = kanvas;
+    return kanvas;
   }
 
   private render(): void {
@@ -2640,14 +2895,8 @@ export class PharmacyGameEngine {
       this.frameSejakUkur = 0;
       this.syncCanvasResolution();
     }
-    ctx.setTransform(
-      this.dpr,
-      0,
-      0,
-      this.dpr,
-      this.dpr * this.viewOffsetX,
-      this.dpr * this.viewOffsetY,
-    );
+    this.perbaruiKamera(this.dtRender);
+    this.terapkanTransformDunia(ctx);
     ctx.imageSmoothingEnabled = false;
 
     ctx.fillStyle = "#D5C9B1";
@@ -2687,6 +2936,7 @@ export class PharmacyGameEngine {
     this.renderHighlightedStations(ctx);
     this.renderTutorialMarker(ctx);
     this.renderPathPreview(ctx);
+    this.renderGarisBantu(ctx);
 
     // 5. Urutan-Y seluruh perabot, kursi terpisah (dudukan vs sandaran), NPC, dan pemain
     interface RenderDrawable {
@@ -3100,8 +3350,10 @@ export class PharmacyGameEngine {
 
   private renderRoomInteriorFloors(ctx: CanvasRenderingContext2D): void {
     const { tileSize, gridCols, gridRows, gridOffsetY } = CANVAS_BALANCE;
-    const padCols = Math.ceil(this.viewOffsetX / tileSize) + 2;
-    const padRows = Math.ceil((this.viewOffsetY + gridOffsetY) / tileSize) + 2;
+    const { x0, x1, y1 } = this.rectCache;
+    const padCols = Math.ceil(Math.max(-x0, x1 - gridCols * tileSize) / tileSize) + 2;
+    const padRows =
+      Math.ceil(Math.max(0, y1 - gridOffsetY - gridRows * tileSize) / tileSize) + 2;
 
     for (let r = 2; r <= gridRows - 1 + padRows; r += 1) {
       const sampleRow = Math.max(2, Math.min(gridRows - 2, r));
@@ -3137,7 +3389,8 @@ export class PharmacyGameEngine {
 
   private renderRoomWallsAndBorders(ctx: CanvasRenderingContext2D): void {
     const { tileSize, gridCols, gridRows, gridOffsetY } = CANVAS_BALANCE;
-    const padCols = Math.ceil(this.viewOffsetX / tileSize) + 2;
+    const padCols =
+      Math.ceil(Math.max(-this.rectCache.x0, this.rectCache.x1 - gridCols * tileSize) / tileSize) + 2;
     const dict = ambilTeks(this.locale);
 
     const drawWallUpperExtension = (key: AtlasSpriteKey, dx: number): void => {
@@ -3147,7 +3400,7 @@ export class PharmacyGameEngine {
       const stepH = 30;
       for (
         let ey = gridOffsetY + 18 - stepH;
-        ey > -this.viewOffsetY - stepH;
+        ey > this.rectCache.y0 - stepH;
         ey -= stepH
       ) {
         drawAtlasRegionOrPlaceholder(

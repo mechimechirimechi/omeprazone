@@ -79,3 +79,14 @@ Bilah kosong di atas judul dan footer yang hanya berisi tombol Tutup dihapus (to
 - Semua aksi (buka mode admin, blokir, buka blokir, hapus skor) dicatat di `admin_audit_log`.
 - Pilihan isi (ringkasan, akun, papan peringkat, log) adalah usulan; mengubah data lain (progres, rename) sengaja tidak disediakan.
 
+
+## D-25 — Kamera mengikuti pemain, garis bantu cahaya, pencahayaan tiap ruangan
+Atas permintaan pemilik (tangkapan layar ponsel: HUD dua baris menutupi rak atas, peta terlalu kecil):
+- Peta tidak lagi dipaskan seluruhnya ke layar. Pandangan memperlihatkan ±9 tile vertikal (`CAMERA_BALANCE.tinggiPandangLogis` = 432) dan tidak pernah lebih kecil dari ukuran pas-layar. Kamera mengejar pemain dengan peluruhan eksponensial (tidak bergantung FPS), langsung pindah saat gerak dikurangi, dan berhenti di tepi peta. Batas atas/bawah kamera memperhitungkan tinggi HUD (`--hud-atas`/`--hud-bawah`), sehingga rak paling atas bisa digeser keluar dari bawah HUD. Berlaku untuk semua unit karena semua peta memakai engine yang sama.
+- Garis bantu: deretan titik berpendar lembut (alpha 0,18–0,55, gelombang pelan menuju tujuan, tetap diam saat gerak dikurangi) mengikuti jalur A* dari pemain ke tujuan langkah saat ini (penanda tutorial atau stasiun target terdekat). Mengikuti pengaturan petunjuk visual dan aturan petunjuk per kesulitan. Jalur dihitung ulang hanya saat tile pemain atau tujuan berubah.
+- Pencahayaan: tiap zona lantai (ruang kayu, krem, mint, steril, aspal) diberi tint dan kolam cahaya sendiri, area di luar dinding digelapkan bertahap (anak tangga piksel). Semuanya "dipanggang" ke cache lantai/dinding, jadi biaya per frame tetap dua `drawImage`. Sprite aktor tidak ditint, agar warna karakter tetap.
+- Matematika kamera dan garis bantu ada di modul murni `lib/game/kamera.ts` dan `lib/game/pemandu.ts` (diuji unit). Semua angka di `balance.ts`.
+- "Semua map terhubung" (satu dunia yang menyambungkan semua unit) tidak dibuat sekarang: itu mengubah struktur permainan per unit, skor, dan tutorial. Dicatat di BACKLOG untuk keputusan pemilik.
+
+## D-26 — HUD ponsel satu baris
+Di bawah lebar 1024 px, HUD atas tidak lagi membungkus: label unit/kesulitan, tulisan UANG, dan teks tombol Jeda/Buku resep/Layar penuh disembunyikan (ikon dengan `aria-label` dan `title`), bilah vitalitas dipersempit. Layar Pilih Unit: kartu karakter mendatar, kolom tidak lagi diregangkan (`items-start`), nama unit boleh dua baris.
