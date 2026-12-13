@@ -16,6 +16,18 @@ interface LobbyDioramaCanvasProps {
   className?: string;
 }
 
+const TOKOH_DIORAMA = [
+  "susi",
+  "don",
+  "towa",
+  "ciel",
+  "sooda",
+  "ezra",
+  "miko",
+  "kaf",
+  "sekai",
+] as const;
+
 const IMAGE_CACHE = new Map<string, HTMLImageElement>();
 
 const ASSET_URL_BY_ID: Readonly<Record<string, string>> = {
@@ -253,6 +265,31 @@ export function LobbyDioramaCanvas({
     modeRef.current = mode;
   }, [mode]);
 
+  // Sheet jalan 4 arah (36 berkas, ±1,5 MB) baru diunduh setelah pemain meninggalkan
+  // layar pembuka; sebelum siap, pejalan digambar dengan sheet diam (backlog kecepatan, D-28).
+  const lewatPembuka = mode !== "splash";
+  useEffect(() => {
+    if (!lewatPembuka) return;
+    const muatSheetJalan = () => {
+      for (const ch of TOKOH_DIORAMA) {
+        for (const arah of ["up", "down", "left", "right"] as const) {
+          getCachedImage(`/assets/characters/${ch}-walk-${arah}.webp`);
+        }
+      }
+    };
+    const idleHandle =
+      typeof window.requestIdleCallback === "function"
+        ? window.requestIdleCallback(muatSheetJalan, { timeout: 1500 })
+        : window.setTimeout(muatSheetJalan, 300);
+    return () => {
+      if (typeof window.cancelIdleCallback === "function") {
+        window.cancelIdleCallback(idleHandle);
+      } else {
+        window.clearTimeout(idleHandle);
+      }
+    };
+  }, [lewatPembuka]);
+
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -263,37 +300,14 @@ export function LobbyDioramaCanvas({
     for (const url of Object.values(ASSET_URL_BY_ID)) {
       getCachedImage(url);
     }
-    const tokohDiorama = [
-      "susi",
-      "don",
-      "towa",
-      "ciel",
-      "sooda",
-      "ezra",
-      "miko",
-      "kaf",
-      "sekai",
-    ] as const;
     // Tahap menu: hanya sheet diam & duduk (≈13 berkas). Sheet jalan 4 arah (36 berkas)
     // dimuat saat browser senggang; sebelum siap, pejalan digambar dengan sheet diam.
-    for (const ch of tokohDiorama) {
+    for (const ch of TOKOH_DIORAMA) {
       getCachedImage(`/assets/characters/${ch}-idle.webp`);
     }
     for (const seated of SEATED_WAITING_ACTORS) {
       getCachedImage(`/assets/characters/${seated.charId}-sit.webp`);
     }
-    const muatSheetJalan = () => {
-      for (const ch of tokohDiorama) {
-        for (const arah of ["up", "down", "left", "right"] as const) {
-          getCachedImage(`/assets/characters/${ch}-walk-${arah}.webp`);
-        }
-      }
-    };
-    const idleHandle =
-      typeof window.requestIdleCallback === "function"
-        ? window.requestIdleCallback(muatSheetJalan, { timeout: 3000 })
-        : window.setTimeout(muatSheetJalan, 1500);
-
     const shadowLayer = document.createElement("canvas");
     shadowLayer.width = CANVAS_BALANCE.logicalWidth;
     shadowLayer.height = CANVAS_BALANCE.logicalHeight;
@@ -875,11 +889,6 @@ export function LobbyDioramaCanvas({
     rafId = window.requestAnimationFrame(tick);
 
     return () => {
-      if (typeof window.cancelIdleCallback === "function") {
-        window.cancelIdleCallback(idleHandle);
-      } else {
-        window.clearTimeout(idleHandle);
-      }
       window.cancelAnimationFrame(rafId);
       window.removeEventListener("resize", syncResolution);
     };

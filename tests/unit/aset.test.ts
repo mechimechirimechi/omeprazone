@@ -6,8 +6,9 @@ import { ASSET_MANIFEST, isCriticalAsset } from "@/lib/game/assets";
  * Anggaran ukuran aset (Fase G): sprite karakter, potret, & tileset disimpan sebagai WebP lossless
  * (piksel identik dengan PNG asli). Tahap 1 (sebelum tombol SAYA SUDAH SIAP) harus tetap kecil.
  * Angka sebelum Fase G: tahap 1 = 376,1 KB (21 berkas), tahap 2 = 3.891,5 KB (106 berkas).
+ * Backlog kecepatan (D-28): sprite tokoh & strip ikon pindah ke tahap 2, tahap 1 tinggal ±20 KB.
  */
-const ANGGARAN_KB = { tahap1: 320, total: 3600 } as const;
+const ANGGARAN_KB = { tahap1: 40, total: 3600 } as const;
 
 const ukuran = (src: string) => statSync(`public${src}`).size;
 
