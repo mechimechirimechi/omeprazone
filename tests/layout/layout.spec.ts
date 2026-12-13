@@ -14,6 +14,17 @@ interface Masalah { jenis: string; detail: string }
  */
 async function periksa(page: Page, layar: string, mobile: boolean): Promise<Masalah[]> {
   await page.waitForTimeout(450); // animasi masuk Framer Motion selesai
+  // Runner CI bisa lambat: tunggu sampai tidak ada elemen yang masih memudar (opacity inline < 1)
+  await page
+    .waitForFunction(
+      () =>
+        [...document.querySelectorAll<HTMLElement>("[style*='opacity']")].every(
+          (el) => el.closest("[aria-hidden=true]") || Number(el.style.opacity || "1") >= 0.999,
+        ),
+      undefined,
+      { timeout: 3000 },
+    )
+    .catch(() => {});
   // Bekukan animasi (kedip/transisi) agar warna & posisi stabil saat diukur
   const gaya = await page.addStyleTag({ content: "*,*::before,*::after{animation-play-state:paused!important;animation-delay:-0.001s!important;transition:none!important}" });
   const masalah: Masalah[] = await page.evaluate((isMobile) => {
