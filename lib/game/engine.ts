@@ -98,8 +98,10 @@ import { e2eEventAcakMati, isE2eMode } from "./e2e";
 import { findPathAStar, type GridPoint, isWalkableTile } from "./pathfinding";
 import {
   caraNpcMenghubungi,
+  ID_ASET_KE_TOKOH,
   type KedatanganStaf,
   PengaturStaf,
+  type StafHidup,
   unitAsalPenelepon,
 } from "./kesadaran-npc";
 import { PhoneStateMachine, sedangBerbunyi } from "./phone";
@@ -246,6 +248,11 @@ interface ItemGambarUrut {
 
 const bandingkanUrutanY = (a: ItemGambarUrut, b: ItemGambarUrut): number => a.sortY - b.sortY;
 
+/** Posisi pemain semu di luar ruangan (staf tetangga hanya menjalankan rutinitas). */
+const LUAR_RUANG = { x: -1000, y: -1000 } as const;
+/** Kotak kerja staf tetangga relatif ke pojok petak staf (logis): sprite 68 px + gerak naik-turun. */
+const KOTAK_STAF_TETANGGA = { kiri: -12, atas: -22, lebar: 72, tinggi: 76 } as const;
+
 export class PharmacyGameEngine {
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D | null;
@@ -385,6 +392,11 @@ export class PharmacyGameEngine {
     RoleId,
     { kanvas: HTMLCanvasElement; kunci: string }
   >();
+  /** Staf ruangan tetangga di peta gabungan yang ikut bekerja (rutinitas saja, tanpa event). */
+  private readonly stafTetangga = new Map<RoleId, PengaturStaf>();
+  /** Kanvas kerja kecil untuk menggambar & menyinari staf tetangga (dipakai ulang tiap frame). */
+  private kanvasStafTetangga: HTMLCanvasElement | null = null;
+  private salinanStafTetangga: HTMLCanvasElement | null = null;
   private tetanggaTertunda: { st: RoomStation; pemilik: RoleId } | null = null;
   private tetanggaDekat: { st: RoomStation; pemilik: RoleId } | null = null;
   private ruangPemain: RoleId | null = null;
@@ -448,6 +460,13 @@ export class PharmacyGameEngine {
       ? null
       : new PengaturStaf(this.layout, this.walkable);
     this.petaDunia = this.isTutorial ? null : bangunPetaDunia(this.role);
+    for (const r of this.petaDunia?.ruang ?? []) {
+      if (r.aktif || !r.layout.rutinitasStaf) continue;
+      this.stafTetangga.set(
+        r.role,
+        new PengaturStaf(r.layout, buildWalkableMatrix(r.layout)),
+      );
+    }
     this.ruangPemain = this.role;
     if (this.petaDunia) {
       const { tileSize, gridOffsetY } = CANVAS_BALANCE;
@@ -2049,6 +2068,10 @@ export class PharmacyGameEngine {
 
   /** Rutinitas staf + staf yang sampai di sebelah karakter membuka cutscene. */
   private updateStaf(dt: number): void {
+    // Staf ruangan tetangga tetap menjalankan rutinitas tupoksinya (tidak menghampiri karakter)
+    for (const p of this.stafTetangga.values()) {
+      p.update(dt, LUAR_RUANG, false, false);
+    }
     const pengatur = this.pengaturStaf;
     if (!pengatur) return;
     // Cutscene sudah ditutup (dipilih atau habis waktu): staf kembali bekerja
@@ -3260,11 +3283,118 @@ export class PharmacyGameEngine {
       }
       if (cache) {
         ctx.drawImage(cache.kanvas, x, y, logicalWidth, tinggi);
+        this.gambarStafTetangga(ctx, r, skala);
       } else {
         ctx.fillStyle = "#3A4258";
         ctx.fillRect(x, y, logicalWidth, tinggi);
       }
     }
+  }
+
+  /**
+   * Staf hidup di ruangan tetangga. Tiap staf digambar ke kanvas kecil bersama potongan
+   * perabot yang berada di depannya (urutan-Y), lalu disinari dengan tint & pendar yang sama
+   * seperti cache ruangan itu, sehingga warnanya menyatu dengan ruangan yang dipanggang.
+   */
+  private gambarStafTetangga(
+    ctx: CanvasRenderingContext2D,
+    r: RuangDunia,
+    skala: number,
+  ): void {
+    const pengatur = this.stafTetangga.get(r.role);
+    if (!pengatur || typeof document === "undefined") return;
+    const { tileSize, gridOffsetY, logicalWidth, gridRows } = CANVAS_BALANCE;
+    const { lebar, tinggi, kiri, atas } = KOTAK_STAF_TETANGGA;
+    const urut = [...pengatur.staf].sort((a, b) => a.sv.row - b.sv.row);
+    const kanvas = (this.kanvasStafTetangga ??= document.createElement("canvas"));
+    const salinan = (this.salinanStafTetangga ??= document.createElement("canvas"));
+    const w = Math.max(1, Math.ceil(lebar * skala));
+    const h = Math.max(1, Math.ceil(tinggi * skala));
+    if (kanvas.width !== w || kanvas.height !== h) {
+      kanvas.width = w;
+      kanvas.height = h;
+      salinan.width = w;
+      salinan.height = h;
+    }
+    const c = kanvas.getContext("2d");
+    const cs = salinan.getContext("2d");
+    if (!c || !cs) return;
+    const layoutAsli = this.layout;
+    const rectAsli = this.rectCache;
+    this.layout = r.layout;
+    this.rectCache = { x0: 0, y0: 0, x1: logicalWidth, y1: gridOffsetY + gridRows * tileSize };
+    try {
+      for (const staf of urut) {
+        const x0 = Math.round(staf.sv.col * tileSize) + kiri;
+        const y0 = gridOffsetY + Math.round(staf.sv.row * tileSize) + atas;
+        c.setTransform(1, 0, 0, 1, 0, 0);
+        c.globalCompositeOperation = "source-over";
+        c.clearRect(0, 0, w, h);
+        c.setTransform(skala, 0, 0, skala, -x0 * skala, -y0 * skala);
+        c.imageSmoothingEnabled = false;
+        this.renderChibiStaff(c, staf.sv, staf.bergerak);
+        this.gambarPenutupStaf(c, r, staf, x0, y0);
+        // Sinari isi kanvas kecil persis seperti panggangCahaya pada cache ruangan
+        cs.setTransform(1, 0, 0, 1, 0, 0);
+        cs.clearRect(0, 0, w, h);
+        cs.drawImage(kanvas, 0, 0);
+        c.save();
+        c.globalCompositeOperation = "multiply";
+        this.gambarTintCahaya(c);
+        c.globalCompositeOperation = "screen";
+        this.gambarPendarCahaya(c);
+        c.globalCompositeOperation = "destination-in";
+        c.setTransform(1, 0, 0, 1, 0, 0);
+        c.drawImage(salinan, 0, 0);
+        c.restore();
+        ctx.drawImage(
+          kanvas,
+          r.ox * tileSize + x0,
+          r.oy * tileSize + y0,
+          lebar,
+          tinggi,
+        );
+      }
+    } finally {
+      this.layout = layoutAsli;
+      this.rectCache = rectAsli;
+    }
+  }
+
+  /** Perabot ruangan tetangga yang berada di depan staf (urutan-Y) dan menumpuk kotaknya. */
+  private gambarPenutupStaf(
+    c: CanvasRenderingContext2D,
+    r: RuangDunia,
+    staf: StafHidup,
+    x0: number,
+    y0: number,
+  ): void {
+    const { tileSize, gridOffsetY } = CANVAS_BALANCE;
+    const { lebar, tinggi } = KOTAK_STAF_TETANGGA;
+    const ySort = (staf.sv.row + 0.85) * tileSize;
+    const menumpuk = (col: number, row: number, wT: number, hT: number) => {
+      const ax = col * tileSize;
+      const bx = (col + wT) * tileSize;
+      // Sprite perabot tinggi bisa menjulang sampai dua ubin di atas petaknya
+      const ay = gridOffsetY + (row - 2) * tileSize;
+      const by = gridOffsetY + (row + hT) * tileSize;
+      return ax < x0 + lebar && bx > x0 && ay < y0 + tinggi && by > y0;
+    };
+    const isi: Array<{ y: number; gambar: () => void }> = [];
+    for (const st of r.layout.stations) {
+      const y = (st.row + st.heightTiles) * tileSize;
+      if (y > ySort && menumpuk(st.col, st.row, st.widthTiles, st.heightTiles)) {
+        isi.push({ y, gambar: () => this.renderStationSpriteOnly(c, st) });
+      }
+    }
+    for (const prop of r.layout.props) {
+      const y = (prop.row + prop.heightTiles) * tileSize;
+      if (y > ySort && menumpuk(prop.col, prop.row, prop.widthTiles, prop.heightTiles)) {
+        isi.push({ y, gambar: () => this.renderProp(c, prop) });
+      }
+    }
+    isi.sort((a, b) => a.y - b.y);
+    for (const it of isi) it.gambar();
   }
 
   private bangunKanvasTetangga(r: RuangDunia, skala: number): HTMLCanvasElement {
@@ -3297,7 +3427,10 @@ export class PharmacyGameEngine {
         isi.push({ y: (seat.tile.row + 0.15) * tileSize, gambar: () => this.renderSeatDudukan(c, seat) });
         isi.push({ y: (seat.tile.row + 0.5) * tileSize, gambar: () => this.renderSeatSandaran(c, seat) });
       }
+      const stafHidup = this.stafTetangga.has(r.role);
       for (const sv of r.layout.staffAndVehicles) {
+        // Staf yang punya rutinitas digambar hidup tiap frame (gambarStafTetangga), bukan dipanggang
+        if (stafHidup && ID_ASET_KE_TOKOH[sv.assetId]) continue;
         isi.push({ y: (sv.row + 0.85) * tileSize, gambar: () => this.renderStaffOrVehicle(c, sv) });
       }
       isi.sort((a, b) => a.y - b.y);

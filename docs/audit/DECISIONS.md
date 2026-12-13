@@ -183,3 +183,9 @@ Permintaan pemilik 2026-12-13: NPC tidak diam, bekerja melayani pasien sesuai tu
 - Layer bayangan hanya membersihkan dan menggabungkan kotak yang terisi bayangan (dulu seluruh 960×540 tiap frame). Berlaku juga untuk engine; hasil gambar sama.
 - Lencana status staf dipanggang sekali per teks/warna/dpr; tidak lagi mengatur font dan mengukur teks tiap frame. Cache dikosongkan saat font web selesai dimuat.
 - Persentase pemuatan diperbarui per langkah 10%, mengurangi render ulang layar pembuka saat halaman baru dimuat.
+
+## D-38 — Staf ruangan tetangga ikut bekerja di peta gabungan
+
+- Ruangan tetangga yang punya rutinitas staf (Kasir, Rawat Inap, VAS) mendapat `PengaturStaf` sendiri. Stafnya menjalankan rutinitas tupoksi yang sama (melayani, ambil stok, mencatat, antar paket) tetapi tidak pernah menghampiri karakter atau membawa event; itu tetap tugas staf ruangan aktif (D-34).
+- Staf tersebut tidak lagi dipanggang ke cache ruangan tetangga. Tiap frame, tiap staf digambar ke kanvas kecil yang dipakai ulang bersama potongan perabot di depannya (urutan-Y), lalu disinari dengan tint multiply dan pendar yang sama seperti cache ruangan itu, sehingga warna menyatu. Kendaraan tetap dipanggang.
+- Biaya per frame kecil (kanvas ±72×76 logis per staf yang terlihat); ruangan yang tidak terlihat tidak digambar.

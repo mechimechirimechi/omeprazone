@@ -119,3 +119,23 @@ describe("staf menunggu saat karakter sibuk di layar lain", () => {
     expect(p.update(1 / 60, { x: 10, y: 4 }, true, true)).toMatchObject({ pembawa: "towa" });
   });
 });
+
+describe("staf ruangan tetangga di peta gabungan", () => {
+  it("staf ruangan lain ikut bekerja (berpindah dari meja), tidak hanya staf ruangan aktif", async () => {
+    const { buatEngineHeadless } = await import("../support/headless");
+    const h = await buatEngineHeadless({ role: "gudang", difficulty: "mudah", shiftLength: "pendek" });
+    const dalam = h.engine as unknown as {
+      stafTetangga: Map<string, PengaturStaf>;
+    };
+    expect(dalam.stafTetangga.size).toBeGreaterThan(0);
+    const semua = [...dalam.stafTetangga.values()].flatMap((p) => p.staf);
+    expect(semua.length).toBeGreaterThan(0);
+    const awal = semua.map((s) => `${s.sv.col},${s.sv.row}`);
+    let pernahPindah = false;
+    for (let i = 0; i < 40 && !pernahPindah; i += 1) {
+      h.advance(1);
+      pernahPindah = semua.some((s, j) => `${s.sv.col},${s.sv.row}` !== awal[j]);
+    }
+    expect(pernahPindah).toBe(true);
+  });
+});

@@ -126,7 +126,7 @@ export interface KedatanganStaf {
   aktivitasAtasNama: AktivitasStaf | null;
 }
 
-const ID_ASET_KE_TOKOH: Readonly<Record<string, StaffCharacterId>> = {
+export const ID_ASET_KE_TOKOH: Readonly<Record<string, StaffCharacterId>> = {
   "npc-don": "don",
   "npc-towa": "towa",
   "npc-ciel": "ciel",
