@@ -13,6 +13,7 @@ import { AnimatedBrowserIcon } from "./AnimatedBrowserIcon";
 import { LoadingScreen } from "./LoadingScreen";
 import { LobbyDioramaCanvas } from "./LobbyDioramaCanvas";
 import { OrientationGuard } from "./OrientationGuard";
+import { TiraiTransisi } from "./TiraiTransisi";
 
 // Dimuat malas: hanya layar pembuka & kanvas latar yang masuk JS awal untuk hidrasi cepat;
 // MainMenu, ShiftSetup, MenuModals, GameStage, dan framer-motion menyusul sesudah pembuka tampil.
@@ -201,6 +202,7 @@ export function GameClientApp() {
           {activeModal !== "none" && <MenuModals />}
         </MotionHost>
       ) : null}
+      <TiraiTransisi />
     </div>
   );
 }

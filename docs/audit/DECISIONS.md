@@ -236,3 +236,9 @@ Permintaan pemilik 2026-12-13: NPC tidak diam, bekerja melayani pasien sesuai tu
 - Penyebab 1 (diorama lobby, D-40): `getCachedImage` menunggu `createImageBitmap` selesai. Bila `decode()`/`createImageBitmap` gagal atau macet (Safari dan Firefox tertentu, terutama potongan `createImageBitmap(img, x, y, w, h)`), gambar tidak pernah digambar karena `catch` kosong dan `src` tetap tercatat sudah diantre. Sekarang kegagalan dicatat (`BITMAP_GAGAL`) dan gambar biasa langsung dipakai; bitmap yang belum siap setelah 1,5 detik juga diganti gambar biasa.
 - Penyebab 2 (aset game): satu unduhan gagal (jaringan seluler sesaat, Safari membatalkan permintaan ketika banyak gambar dimuat) membuat aset itu menjadi kotak placeholder sampai halaman dimuat ulang. Sekarang `loadAssetIntoRegistry` mencoba ulang 2 kali (jeda 0,5 dan 1 detik, `?coba=n` agar tidak memakai respons gagal dari cache), dan aset yang masih gagal dicoba lagi saat browser kembali online.
 - Diperiksa juga: semua wilayah atlas berada di dalam gambar sumber, dan ukuran seluruh 104 gambar di `public/assets` cocok dengan manifest, jadi tidak ada potongan di luar batas yang ditolak Safari.
+
+## D-45 — Tirai transisi dari akhir tutorial ke pemilihan shift
+
+- Sebelumnya `finishTutorial` langsung mengganti layar ke `setup`: permainan hilang seketika dan diorama lobi muncul sambil memanggang lantainya, jadi terasa "patah".
+- Sekarang store memasang `tiraiTransisi` (komponen `TiraiTransisi`, warna lantai lobi): tirai menutup permainan yang sudah membeku (420 ms, bertangga gaya piksel) dengan kartu "Tutorial selesai!" atau "Tutorial dilewati", layar berganti ke pemilihan shift di balik tirai, ditahan 700 ms supaya diorama selesai memanggang, lalu tirai membuka (420 ms). Angka ada di `TUTORIAL_BALANCE.transisiKeLobby`; teks di `lib/i18n/id-pembuka.ts` (`pembukaTransisi`) agar tidak menambah kamus besar ke JS awal.
+- `prefers-reduced-motion`: animasi dimatikan, urutan dan pesan tetap.

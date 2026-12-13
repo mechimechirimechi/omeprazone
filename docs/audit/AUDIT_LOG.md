@@ -97,3 +97,9 @@ Dikerjakan:
 - Bayangan kontak untuk setiap barang di atas meja/konter di semua ruangan dan lobby; bayangan lantai yang hilang di lobby ditambahkan.
 - Diorama lobby memakai gambar biasa bila bitmap gagal atau terlambat; aset game dicoba ulang 2 kali dan dimuat lagi saat kembali online.
 - Tes baru `tests/unit/aset-coba-ulang.test.ts`. Unit 222/222 dan keamanan 100/100 lulus.
+
+## 2026-12-14 — Transisi akhir tutorial (D-45)
+
+Dikerjakan:
+- Tirai transisi bertangga dari akhir tutorial (selesai atau dilewati) ke pemilihan shift.
+- Tes baru `tests/unit/tirai-transisi.test.ts`.
