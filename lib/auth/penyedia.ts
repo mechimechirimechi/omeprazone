@@ -101,7 +101,17 @@ export interface BarisSkorAdmin extends BarisSkor {
   pemilik: string | null;
 }
 
-export type AksiAudit = "masuk_admin" | "blokir_akun" | "buka_blokir_akun" | "hapus_skor";
+export type AksiAudit =
+  | "masuk_admin"
+  | "blokir_akun"
+  | "buka_blokir_akun"
+  | "hapus_skor"
+  | "ganti_username"
+  | "reset_password"
+  | "ekspor_csv";
+
+/** "ditolak": akun tidak ada atau akun admin (admin tidak bisa diubah lewat mode admin). */
+export type HasilUbahAkunAdmin = "ok" | "dipakai" | "ditolak" | "gagal";
 
 export interface BarisAudit {
   id: string;
@@ -133,6 +143,10 @@ export interface PenyediaAdmin {
   aturBlokir(userId: string, blokir: boolean): Promise<boolean>;
   daftarSkor(f: FilterSkorAdmin): Promise<{ baris: BarisSkorAdmin[]; total: number }>;
   hapusSkor(id: string): Promise<boolean>;
+  /** Ganti username akun pemain (mis. nama tidak pantas); nama di skor lamanya ikut diganti. */
+  gantiUsername(userId: string, usernameBaru: string): Promise<HasilUbahAkunAdmin>;
+  /** Pasang password sementara dan cabut semua sesi akun itu. */
+  resetPassword(userId: string, passwordSementara: string): Promise<HasilUbahAkunAdmin>;
   catatAudit(adminId: string, aksi: AksiAudit, target: string | null, detail?: Record<string, string | number>): Promise<void>;
   daftarAudit(batas: number): Promise<BarisAudit[]>;
 }
