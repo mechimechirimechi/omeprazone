@@ -133,6 +133,7 @@ Catatan: setelah migrasi, skor global hanya bisa dikirim akun yang masuk. Tamu t
 Mode admin ada di `/admin`. Izin admin diperiksa di server pada setiap permintaan: peran disimpan di tabel `admin_users` (bukan di kode, env, atau metadata akun), lalu admin wajib mengetik ulang password-nya untuk membuka mode admin selama 30 menit. Tidak ada username atau password admin di repo.
 
 1. **Supabase Dashboard → SQL Editor**: tempel isi `supabase/migrations/0003_admin.sql`, jalankan (aman dijalankan ulang). Ia membuat `admin_users`, `admin_audit_log`, kolom `profiles.blocked_at`, dan fungsi `omz_is_admin`. Semua dengan RLS aktif dan tanpa akses untuk `anon`/`authenticated`.
+1b. Lalu jalankan `supabase/migrations/0004_admin_lanjutan.sql` (aman dijalankan ulang). Ia menambah aksi log baru (ganti username, reset password, ekspor CSV) dan fungsi `omz_cabut_sesi` yang dipakai reset password. Tanpa migrasi ini, reset password menolak dengan aman.
 2. Daftar akun biasa di game dengan username pilihanmu (password hanya kamu yang tahu; jangan dibagikan ke siapa pun, termasuk ke chat).
 3. Di **SQL Editor** yang sama, jadikan akun itu admin. Ganti `USERNAME_KAMU` dengan username tadi (huruf kecil):
 
@@ -149,7 +150,7 @@ Mode admin ada di `/admin`. Izin admin diperiksa di server pada setiap permintaa
 Isi mode admin: ringkasan (jumlah akun, akun diblokir, skor), daftar akun dengan pencarian serta blokir/buka blokir (akun diblokir langsung keluar dan tidak bisa masuk atau mengirim skor), papan peringkat dengan filter dan hapus skor, serta log aksi admin. Akun admin tidak bisa diblokir lewat UI dan admin tidak bisa memblokir dirinya sendiri. **Env Vercel tidak berubah.**
 
 ### 6.1 Jalankan Migrasi SQL
-Buat proyek baru di [Supabase](https://supabase.com/), buka **SQL Editor**, lalu jalankan skrip dari `supabase/migrations/0001_scores.sql`, lalu `0002_auth_progress.sql` (Bagian 6.0), lalu `0003_admin.sql` (Bagian 6.0b):
+Buat proyek baru di [Supabase](https://supabase.com/), buka **SQL Editor**, lalu jalankan skrip dari `supabase/migrations/0001_scores.sql`, lalu `0002_auth_progress.sql` (Bagian 6.0), lalu `0003_admin.sql` dan `0004_admin_lanjutan.sql` (Bagian 6.0b):
 
 ```sql
 create table public.scores (

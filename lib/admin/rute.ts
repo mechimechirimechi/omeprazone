@@ -9,8 +9,10 @@
  * 5. batas laju per akun.
  * Bukan admin / belum masuk → 404 yang sama persis (tidak membocorkan keberadaan mode admin).
  */
+import { randomBytes } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
+import { validasiPassword, validasiUsername } from "@/lib/auth/aturan";
 import {
   asalSama,
   bacaJsonAman,
@@ -34,6 +36,7 @@ import {
   rahasiaModeAdmin,
   terbitkanTokenAdmin,
 } from "./token-admin";
+import { susunCsv } from "./csv";
 
 const T = () => ambilTeks();
 const tidakDitemukan = () => galat(T().admin.tidakDitemukan, 404);
@@ -298,4 +301,111 @@ export const tanganiAuditAdmin: Tangani = async (req, l) => {
   const k = await penjagaModeAdmin(req, l);
   if (k instanceof Response) return k;
   return jawab(k, { baris: await l.admin.daftarAudit(50) });
+};
+
+// ---------- Ubah akun pemain & ekspor ----------
+
+async function batasUbahAkun(k: KonteksAdmin, l: LayananAkun): Promise<Response | null> {
+  const tunggu = await l.batas.periksa(
+    `admin:ubah:${hashKunci(k.sesi.userId)}`,
+    BATAS_ADMIN.ubahAkunPerAkun.jendelaDetik,
+    BATAS_ADMIN.ubahAkunPerAkun.maks,
+    true,
+  );
+  return tunggu > 0 ? terlaluBanyak(tunggu) : null;
+}
+
+function jawabUbah(k: KonteksAdmin, h: "ok" | "dipakai" | "ditolak" | "gagal", ok: unknown): Response {
+  if (h === "ok") return jawab(k, ok);
+  if (h === "dipakai") return jawab(k, { error: T().akun.galat.usernameDipakai }, 409);
+  if (h === "ditolak") return jawab(k, { error: T().admin.galat.gagalUbah }, 409);
+  return galat(T().akun.galat.layananSibuk, 503);
+}
+
+const skemaGantiUsername = z
+  .object({ userId: z.uuid(), username: z.string().min(1).max(40) })
+  .strict();
+
+/** Ganti username tidak pantas. Admin & diri sendiri ditolak; skor lama ikut memakai nama baru. */
+export const tanganiGantiUsernameAdmin: Tangani = async (req, l) => {
+  const badan = await bacaJsonAman(req);
+  if (!badan.ok) return badan.respons;
+  const k = await penjagaModeAdmin(req, l);
+  if (k instanceof Response) return k;
+  const p = skemaGantiUsername.safeParse(badan.data);
+  if (!p.success) return galat(T().akun.galat.permintaan, 400);
+  if (p.data.userId === k.sesi.userId) return jawab(k, { error: T().admin.galat.diriSendiriUbah }, 422);
+  const u = validasiUsername(p.data.username);
+  if (!u.ok) return jawab(k, { error: T().admin.galat.usernameTidakSah }, 422);
+  const batas = await batasUbahAkun(k, l);
+  if (batas) return batas;
+  const h = await l.admin.gantiUsername(p.data.userId, u.username);
+  if (h === "ok") await l.admin.catatAudit(k.sesi.userId, "ganti_username", p.data.userId);
+  return jawabUbah(k, h, { ok: true, username: u.username });
+};
+
+const skemaTargetAkun = z.object({ userId: z.uuid() }).strict();
+
+/** Password sementara acak dari server (≥ 128 bit), ditampilkan sekali ke admin, tidak pernah dicatat. */
+export function buatPasswordSementara(username = ""): string {
+  for (;;) {
+    const pw = `${randomBytes(9).toString("base64url")}-${randomBytes(9).toString("base64url")}`;
+    if (validasiPassword(pw, username).ok) return pw;
+  }
+}
+
+export const tanganiResetPasswordAdmin: Tangani = async (req, l) => {
+  const badan = await bacaJsonAman(req);
+  if (!badan.ok) return badan.respons;
+  const k = await penjagaModeAdmin(req, l);
+  if (k instanceof Response) return k;
+  const p = skemaTargetAkun.safeParse(badan.data);
+  if (!p.success) return galat(T().akun.galat.permintaan, 400);
+  if (p.data.userId === k.sesi.userId) return jawab(k, { error: T().admin.galat.diriSendiriUbah }, 422);
+  const batas = await batasUbahAkun(k, l);
+  if (batas) return batas;
+  const username = (await l.auth.usernameDari(p.data.userId)) ?? "";
+  const passwordSementara = buatPasswordSementara(username);
+  const h = await l.admin.resetPassword(p.data.userId, passwordSementara);
+  if (h === "ok") await l.admin.catatAudit(k.sesi.userId, "reset_password", p.data.userId);
+  return jawabUbah(k, h, { ok: true, passwordSementara });
+};
+
+const MAKS_BARIS_EKSPOR = 5000;
+
+/** Ekspor semua skor (maks 5000 terbaru) sebagai CSV yang aman dari CSV injection. */
+export const tanganiEksporSkorAdmin: Tangani = async (req, l) => {
+  const k = await penjagaModeAdmin(req, l);
+  if (k instanceof Response) return k;
+  const tunggu = await l.batas.periksa(
+    `admin:ekspor:${hashKunci(k.sesi.userId)}`,
+    BATAS_ADMIN.eksporPerAkun.jendelaDetik,
+    BATAS_ADMIN.eksporPerAkun.maks,
+    true,
+  );
+  if (tunggu > 0) return terlaluBanyak(tunggu);
+
+  const baris: unknown[][] = [];
+  const perHalaman = 1000;
+  for (let h = 0; h * perHalaman < MAKS_BARIS_EKSPOR; h += 1) {
+    const hasil = await l.admin.daftarSkor({ urut: "terbaru", halaman: h, batas: perHalaman });
+    for (const b of hasil.baris) {
+      baris.push([b.created_at, b.player_name, b.pemilik ?? "", b.role, b.difficulty, b.shift_length, b.score, b.served, b.mistakes]);
+    }
+    if (hasil.baris.length < perHalaman) break;
+  }
+  await l.admin.catatAudit(k.sesi.userId, "ekspor_csv", null, { baris: baris.length });
+  const K = T().admin.csv;
+  const isi = susunCsv([K.waktu, K.pemain, K.akun, K.peran, K.kesulitan, K.durasi, K.skor, K.dilayani, K.kesalahan], baris);
+  const res = new Response(isi, {
+    status: 200,
+    headers: {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": 'attachment; filename="skor-omeprazone.csv"',
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "X-Robots-Tag": "noindex",
+    },
+  });
+  return res;
 };

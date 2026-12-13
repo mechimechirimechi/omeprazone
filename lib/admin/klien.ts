@@ -80,5 +80,36 @@ export const daftarSkorAdmin = (f: FilterSkorKlien) =>
   );
 export const hapusSkorAdmin = (id: string) =>
   panggil<{ ok: true }>("/api/admin/skor", { id });
+export const gantiUsernameAdmin = (userId: string, username: string) =>
+  panggil<{ ok: true; username: string }>("/api/admin/akun/username", { userId, username });
+export const resetPasswordAdmin = (userId: string) =>
+  panggil<{ ok: true; passwordSementara: string }>("/api/admin/akun/reset", { userId });
+
+/** Unduh CSV skor: fetch (asal sama + cookie), lalu simpan lewat tautan blob sementara. */
+export async function unduhCsvSkorAdmin(): Promise<HasilAdmin<{ ok: true }>> {
+  try {
+    const res = await fetch("/api/admin/ekspor", { credentials: "same-origin", cache: "no-store" });
+    if (!res.ok) {
+      const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+      return {
+        ok: false,
+        status: res.status,
+        pesan: typeof json.error === "string" ? json.error : null,
+        perluPassword: json.perluPassword === true,
+      };
+    }
+    const url = URL.createObjectURL(await res.blob());
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "skor-omeprazone.csv";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return { ok: true, data: { ok: true } };
+  } catch {
+    return { ok: false, status: 0, pesan: null, perluPassword: false };
+  }
+}
 export const auditAdmin = () =>
   panggil<{ baris: BarisAudit[] }>("/api/admin/audit");

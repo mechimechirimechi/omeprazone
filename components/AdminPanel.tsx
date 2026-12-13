@@ -19,10 +19,13 @@ import {
   bukaModeAdmin,
   daftarAkunAdmin,
   daftarSkorAdmin,
+  gantiUsernameAdmin,
   hapusSkorAdmin,
   kunciModeAdmin,
+  resetPasswordAdmin,
   ringkasanAdmin,
   statusAdmin,
+  unduhCsvSkorAdmin,
   type FilterSkorKlien,
   type HasilAdmin,
   type Halaman,
@@ -391,6 +394,32 @@ function TabAkun({ tanganiGagal, setPesan, minta }: KonteksTab) {
   const [kueri, setKueri] = useState({ cari: "", halaman: 0 });
   const [data, setData] = useState<Halaman<BarisAkunAdmin> | null>(null);
   const [versi, setVersi] = useState(0);
+  const [gantiNama, setGantiNama] = useState<{ akun: BarisAkunAdmin; nilai: string } | null>(null);
+  const [sementara, setSementara] = useState<{ username: string; password: string } | null>(null);
+  const [tersalin, setTersalin] = useState(false);
+
+  async function simpanNama(e: FormEvent) {
+    e.preventDefault();
+    if (!gantiNama) return;
+    const h = await gantiUsernameAdmin(gantiNama.akun.id, gantiNama.nilai.trim().toLowerCase());
+    if (tanganiGagal(h)) return;
+    setGantiNama(null);
+    setPesan({ teks: A.berhasil, galat: false });
+    setVersi((v) => v + 1);
+  }
+
+  function reset(a: BarisAkunAdmin) {
+    minta({
+      pesan: formatTeks(A.yakinReset, { username: a.username }),
+      bahaya: true,
+      jalankan: async () => {
+        const h = await resetPasswordAdmin(a.id);
+        if (tanganiGagal(h) || !h.ok) return;
+        setTersalin(false);
+        setSementara({ username: a.username, password: h.data.passwordSementara });
+      },
+    });
+  }
 
   useEffect(() => {
     let batal = false;
@@ -472,13 +501,31 @@ function TabAkun({ tanganiGagal, setPesan, minta }: KonteksTab) {
                   {a.admin ? (
                     "-"
                   ) : (
-                    <PixelButton
-                      variant={a.diblokir ? "secondary" : "danger"}
-                      className="px-2 py-0.5 text-xs"
-                      onClick={() => ubah(a)}
-                    >
-                      {a.diblokir ? A.tombolBukaBlokir : A.tombolBlokir}
-                    </PixelButton>
+                    <div className="flex flex-wrap gap-1">
+                      <PixelButton
+                        variant={a.diblokir ? "secondary" : "danger"}
+                        className="px-2 py-0.5 text-xs"
+                        onClick={() => ubah(a)}
+                      >
+                        {a.diblokir ? A.tombolBukaBlokir : A.tombolBlokir}
+                      </PixelButton>
+                      <PixelButton
+                        variant="slate"
+                        className="px-2 py-0.5 text-xs"
+                        data-ui="tombol-ganti-nama"
+                        onClick={() => setGantiNama({ akun: a, nilai: a.username })}
+                      >
+                        {A.tombolGantiNama}
+                      </PixelButton>
+                      <PixelButton
+                        variant="warn"
+                        className="px-2 py-0.5 text-xs"
+                        data-ui="tombol-reset-password"
+                        onClick={() => reset(a)}
+                      >
+                        {A.tombolResetPassword}
+                      </PixelButton>
+                    </div>
                   )}
                 </td>
               </tr>
@@ -492,6 +539,65 @@ function TabAkun({ tanganiGagal, setPesan, minta }: KonteksTab) {
           />
         </>
       )}
+      {gantiNama ? (
+        <form
+          onSubmit={(e) => void simpanNama(e)}
+          className="px-inset space-y-1.5 bg-[var(--px-sterile)] p-2"
+          data-ui="form-ganti-nama"
+        >
+          <p className="text-sm font-bold">
+            {formatTeks(A.gantiNamaJudul, { username: gantiNama.akun.username })}
+          </p>
+          <p className="text-xs">{A.gantiNamaInfo}</p>
+          <label className="block text-xs font-bold">
+            {A.usernameBaru}
+            <input
+              value={gantiNama.nilai}
+              maxLength={20}
+              pattern="[A-Za-z0-9_]{3,20}"
+              required
+              onChange={(e) => setGantiNama({ ...gantiNama, nilai: e.target.value })}
+              className="px-inset mt-0.5 block w-full bg-[var(--px-white)] px-2 py-1 font-normal"
+            />
+          </label>
+          <div className="flex gap-1.5">
+            <PixelButton type="submit" variant="secondary" className="px-2.5 py-0.5 text-xs">
+              {A.simpan}
+            </PixelButton>
+            <PixelButton variant="slate" className="px-2.5 py-0.5 text-xs" onClick={() => setGantiNama(null)}>
+              {A.batal}
+            </PixelButton>
+          </div>
+        </form>
+      ) : null}
+      {sementara ? (
+        <div role="status" className="px-inset space-y-1.5 bg-[var(--px-sterile)] p-2" data-ui="password-sementara">
+          <p className="text-sm font-bold">
+            {formatTeks(A.passwordSementaraJudul, { username: sementara.username })}
+          </p>
+          <code className="block break-all bg-[var(--px-white)] px-2 py-1 font-mono text-sm select-all">
+            {sementara.password}
+          </code>
+          <p className="text-xs">{A.passwordSementaraInfo}</p>
+          <div className="flex gap-1.5">
+            <PixelButton
+              variant="secondary"
+              className="px-2.5 py-0.5 text-xs"
+              onClick={() =>
+                void navigator.clipboard?.writeText(sementara.password).then(
+                  () => setTersalin(true),
+                  () => {},
+                )
+              }
+            >
+              {tersalin ? A.tersalin : A.salin}
+            </PixelButton>
+            <PixelButton variant="slate" className="px-2.5 py-0.5 text-xs" onClick={() => setSementara(null)}>
+              {A.tutup}
+            </PixelButton>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -610,6 +716,20 @@ function TabSkor({ tanganiGagal, setPesan, minta }: KonteksTab) {
             ["tertinggi", A.urutTertinggi],
           ]}
         />
+      </div>
+      <div className="flex justify-end">
+        <PixelButton
+          variant="slate"
+          className="px-2.5 py-0.5 text-xs"
+          data-ui="tombol-ekspor-csv"
+          onClick={() =>
+            void unduhCsvSkorAdmin().then((h) => {
+              if (!tanganiGagal(h)) setPesan({ teks: A.berhasil, galat: false });
+            })
+          }
+        >
+          {A.tombolEkspor}
+        </PixelButton>
       </div>
       {!data ? (
         <p>{A.memuat}</p>

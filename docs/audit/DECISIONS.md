@@ -141,3 +141,10 @@ Keluhan: kamera dan gerak jalan terasa patah-patah. Penyebab dan perbaikan:
 ## D-28 (tambahan) — Dinding menu ikut dipanggang
 
 Hasil CI 59936ab: transfer awal 1001 KB (lulus), Lighthouse 96, TBT 234 ms dan TTI 4,5 detik masih merah. Long task berulang ±55 ms (CPU 4×) berasal dari gambar diorama menu per frame. Dinding utara, pintu, dan papan tanda (±150 drawImage per frame) kini ikut dipanggang ke kanvas cache bersama lantai.
+
+## D-33 — Admin lanjutan: ganti username, reset password, ekspor CSV
+
+- **Ganti username** (`POST /api/admin/akun/username`): untuk nama tidak pantas. Nama baru melewati aturan username yang sama dengan pendaftaran; nama terpakai 409; akun admin dan diri sendiri ditolak. Email sintetis Supabase dan nama di skor lama ikut berganti.
+- **Reset password** (`POST /api/admin/akun/reset`): server membuat password sementara acak (±144 bit), ditampilkan sekali ke admin, tidak pernah dicatat di log. Semua sesi akun dicabut DULU lewat fungsi `omz_cabut_sesi` (migrasi 0004); bila fungsi belum ada, password tidak diubah (gagal-tertutup). Akun admin dan diri sendiri ditolak.
+- **Ekspor CSV** (`GET /api/admin/ekspor`): maks 5000 skor terbaru, setiap sel dikutip dan sel yang diawali `= + - @` tab/CR diberi awalan `'` (anti CSV injection), `no-store`, batas 10 per jam.
+- Semua lewat penjaga mode admin yang sama (asal sama, sesi, peran di DB, cookie konfirmasi password, batas laju), tercatat di log audit. Migrasi `0004_admin_lanjutan.sql` hanya berkas, belum dijalankan ke produksi.
