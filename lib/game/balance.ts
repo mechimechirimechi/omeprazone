@@ -495,6 +495,29 @@ export const EVENT_BALANCE = {
   },
 } as const;
 
+/** NPC staf yang bekerja di ruangannya dan "sadar" saat butuh karakter pemain (D-34). */
+export const NPC_SADAR_BALANCE = {
+  /** Kecepatan jalan staf (tile per detik), sedikit lebih santai dari pemain. */
+  kecepatanTilePerDetik: 2.6,
+  /** Lama berdiam di titik kerja per jenis aktivitas, [min, maks] detik. */
+  lamaAktivitasDetik: {
+    melayani: [7, 12],
+    stok: [3, 6],
+    catat: [4, 8],
+    antar: [4, 7],
+  },
+  /** Peluang kembali ke meja asal setelah satu aktivitas selesai. */
+  peluangKembaliKeMeja: 0.45,
+  /** Jarak (tile) yang dianggap sudah sampai di sebelah karakter pemain atau rekan. */
+  jarakSampaiTile: 1.15,
+  /** Batas waktu staf berjalan mencari karakter; lewat ini ia memanggil dari tempatnya. */
+  batasWaktuDatangDetik: 9,
+  /** Selang hitung ulang jalur saat karakter pemain berpindah. */
+  selangRencanaUlangDetik: 0.5,
+  /** Lama dua staf bertukar pesan sebelum rekan yang senggang berangkat. */
+  lamaObrolanRekanDetik: 1.1,
+} as const;
+
 export const DIFFICULTY_SCORE_MULTIPLIER: Record<DifficultyId, number> = {
   mudah: 0.8,
   sedang: 1.0,

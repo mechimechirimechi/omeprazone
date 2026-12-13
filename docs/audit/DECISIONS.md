@@ -148,3 +148,14 @@ Hasil CI 59936ab: transfer awal 1001 KB (lulus), Lighthouse 96, TBT 234 ms dan T
 - **Reset password** (`POST /api/admin/akun/reset`): server membuat password sementara acak (±144 bit), ditampilkan sekali ke admin, tidak pernah dicatat di log. Semua sesi akun dicabut DULU lewat fungsi `omz_cabut_sesi` (migrasi 0004); bila fungsi belum ada, password tidak diubah (gagal-tertutup). Akun admin dan diri sendiri ditolak.
 - **Ekspor CSV** (`GET /api/admin/ekspor`): maks 5000 skor terbaru, setiap sel dikutip dan sel yang diawali `= + - @` tab/CR diberi awalan `'` (anti CSV injection), `no-store`, batas 10 per jam.
 - Semua lewat penjaga mode admin yang sama (asal sama, sesi, peran di DB, cookie konfirmasi password, batas laju), tercatat di log audit. Migrasi `0004_admin_lanjutan.sql` hanya berkas, belum dijalankan ke produksi.
+
+## D-34 — NPC sadar dan bekerja sesuai tupoksi
+
+Permintaan pemilik 2026-12-13: NPC tidak diam, bekerja melayani pasien sesuai tupoksi, dan bila butuh karakter ia datang (cutscene) atau menelepon dari ruangan tupoksinya; NPC yang tidak sibuk bisa menyampaikan kebutuhan rekannya.
+
+- **Rutinitas kerja** (`rutinitasStaf` di layout ruangan, logika `PengaturStaf` di `lib/game/kesadaran-npc.ts`): Doc Towa melayani di loket 2, ambil obat dingin dan stok rak; Suster Ciel dan Sooda memeriksa pasien ranjang dan pasien menunggu, menyiapkan troli; Doc Don visite; Kurir Ezra ambil paket, antar ke drive-thru, sortir di MAIL RX. Lama tiap aktivitas di `NPC_SADAR_BALANCE`. Palang merah kecil di atas kepala saat melayani pasien.
+- **Cara menghubungi karakter** (`caraNpcMenghubungi`): staf seruangan dengan karakter berjalan mendatanginya (jalur A*, dihitung ulang saat karakter pindah, batas 9 detik), lalu cutscene dengan keterangan "X menghampirimu". Staf dari unit lain, atau karakter sedang di ruangan lain, menelepon telepon klinis di ruangan tupoksi karakter: toast dan cutscene menyebut nama dan unit penelepon. Event dari pasien tetap langsung; event telepon tetap telepon; ruangan tanpa telepon (Gudang, Packing) tetap langsung.
+- **Antar-NPC**: bila staf yang butuh sedang sibuk melayani dan ada rekan seruangan yang senggang, rekan itu menghampirinya, mereka bertukar pesan sebentar (gelembung bicara), lalu rekan menyampaikan ke karakter ("Sooda membawa pesan dari Ciel yang sedang melayani pasien"). Peminta tetap melayani pasien.
+- Staf yang sudah sampai menunggu di sebelah karakter bila karakter sedang membuka resep, telepon, atau pantri. Event berikutnya ditunda selama staf masih membawa pesan. Tutorial tetap memakai pemandu lama tanpa rutinitas.
+- Meja asal staf tetap diblokir untuk pemain (tidak berubah); staf boleh melintasinya. Staf tidak bertabrakan dengan pemain.
+- Belum: staf di ruangan tetangga pada peta gabungan masih statis karena ruangan itu dipanggang ke cache gambar (D-27); tetap di BACKLOG.
