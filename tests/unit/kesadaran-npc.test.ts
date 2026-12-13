@@ -40,9 +40,11 @@ describe("kesadaran NPC", () => {
     ).toBe("datang_jauh");
     expect(perantaraKeluhanPasien("gudang")).toBe("towa");
     expect(perantaraKeluhanPasien("packing")).toBe("ezra");
+    // Pasien hanya di ruang tunggu Kasir (D-41): di tempat lain keluhannya dibawa staf (D-48)
     expect(perantaraKeluhanPasien("kasir")).toBeNull();
-    expect(perantaraKeluhanPasien("vas")).toBeNull();
-    expect(perantaraKeluhanPasien("rawat_inap")).toBeNull();
+    expect(perantaraKeluhanPasien("kasir", false)).toBe("towa");
+    expect(perantaraKeluhanPasien("vas")).toBe("ezra");
+    expect(perantaraKeluhanPasien("rawat_inap")).toBe("sooda");
   });
   it("event telepon tetap lewat telepon; pasien tetap langsung", () => {
     expect(caraNpcMenghubungi({ viaTelepon: true }, dasar)).toBe("telepon");
@@ -263,7 +265,7 @@ describe("kedatangan staf lintas ruangan (datang_jauh, D-39)", () => {
     });
   });
 
-  it("keluhan pasien: di Gudang disampaikan Towa, di Packing disampaikan Ezra, di VAS tetap langsung", async () => {
+  it("keluhan pasien: di Gudang disampaikan Towa, di Packing disampaikan Ezra (D-39)", async () => {
     await ujiDatangJauhDanPulang({
       role: "gudang",
       eventId: "angry_patient",
@@ -278,16 +280,33 @@ describe("kedatangan staf lintas ruangan (datang_jauh, D-39)", () => {
       keteranganMemuat: "menyampaikan keluhan pasien",
     });
 
+  });
+
+  it("keluhan pasien di Unit VAS & Rawat Inap dibawa staf seruangan yang berjalan mendekat (D-48)", async () => {
     const { buatEngineHeadless } = await import("../support/headless");
-    const hVas = await buatEngineHeadless({
-      role: "vas",
-      difficulty: "mudah",
-      shiftLength: "pendek",
-    });
-    const dalamVas = hVas.engine as unknown as EngineKesadaranInternal;
-    const evPasien = RANDOM_EVENTS.find((e) => e.id === "angry_patient")!;
-    dalamVas.sampaikanEvent(evPasien);
-    expect(dalamVas.activeRandomEvent?.id).toBe("angry_patient");
+    for (const [role, tokoh] of [
+      ["vas", "ezra"],
+      ["rawat_inap", "sooda"],
+    ] as const) {
+      const h = await buatEngineHeadless({ role, difficulty: "mudah", shiftLength: "penuh" });
+      const dalam = h.engine as unknown as EngineKesadaranInternal;
+      const evPasien = RANDOM_EVENTS.find((e) => e.id === "angry_patient")!;
+      dalam.sampaikanEvent(evPasien);
+      // Tidak ada pasien yang tiba-tiba bicara: staf berjalan dulu
+      expect(dalam.activeRandomEvent).toBeNull();
+      let t = 0;
+      while (!dalam.activeRandomEvent && t < 30) {
+        h.advance(0.1);
+        t += 0.1;
+      }
+      expect(dalam.activeRandomEvent?.id).toBe("angry_patient");
+      const modal = h.modal();
+      expect(modal.kind).toBe("random_event");
+      if (modal.kind === "random_event") {
+        expect(modal.speakerId).toBe(tokoh);
+        expect(modal.keterangan ?? "").toContain("menyampaikan keluhan pasien");
+      }
+    }
   });
 
   it("menghitung ulang jalur saat pemain pindah posisi, dan fallback langsung bila jalur terputus", async () => {
