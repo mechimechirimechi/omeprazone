@@ -776,8 +776,8 @@ export function computeMaxPlausibleMetrics(
 }
 
 /**
- * Kampanye "7 Hari di Apotek" (D-49). Roadmap hari ada di `lib/game/kampanye.ts` dan
- * `docs/KAMPANYE_7_HARI.md`; semua angka penyesuaiannya di sini.
+ * Kampanye "7 Hari di Apotek". Roadmap hari ada di `lib/game/kampanye.ts` (ringkasannya di README);
+ * semua angka penyesuaiannya di sini.
  *
  * Kesulitan efektif: tingkat yang dipilih di lobby adalah titik awal. Mulai `hariNaikTingkat`
  * tingkatnya naik satu (Mudah → Sedang, Sedang → Sulit). Sulit tidak punya tingkat di atasnya,
@@ -808,7 +808,7 @@ export const KAMPANYE_BALANCE = {
   bintangLulusMin: 0,
 } as const;
 
-/** HP dalam game (D-50): animasi angkat & bantuan unit. */
+/** HP dalam game: animasi angkat & bantuan unit. */
 export const PONSEL_BALANCE = {
   /** Lama karakter mengangkat HP sebelum layar HP muncul (ms) dan lama menurunkannya. */
   angkatMs: 320,

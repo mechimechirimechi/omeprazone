@@ -250,7 +250,7 @@ export const tanganiSimpanProgres: Tangani = async (req, l) => {
   return res;
 };
 
-/** GET /api/kampanye — simpanan kampanye 7 hari + preferensi simpan otomatis + ID pemain (D-51). */
+/** GET /api/kampanye — simpanan kampanye 7 hari + preferensi simpan otomatis + ID pemain. */
 export const tanganiMuatKampanye: Tangani = async (req, l) => {
   const sesi = await ambilSesi(req, l);
   if (!sesi) return galat(T().galat.perluMasuk, 401);

@@ -6,7 +6,7 @@
 import type { SimpananKampanye } from "@/lib/game/kampanye";
 import type { ProgresResep } from "@/lib/game/resep-progress";
 
-/** Baris simpanan kampanye (D-51). `data` mentah: selalu dinormalisasi sebelum dipakai. */
+/** Baris simpanan kampanye. `data` mentah: selalu dinormalisasi sebelum dipakai. */
 export interface BarisKampanye {
   data: unknown;
   autoSimpan: boolean;

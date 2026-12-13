@@ -1,4 +1,4 @@
--- OmepraZone — D-51: simpanan kampanye "7 Hari di Apotek" per akun.
+-- OmepraZone: simpanan kampanye "7 Hari di Apotek" per akun.
 -- JALANKAN MANUAL lewat Supabase SQL Editor (lihat README). Idempoten (aman dijalankan ulang).
 -- Butuh 0002 (auth.users & pola RLS yang sama). Tidak mengubah tabel lain.
 

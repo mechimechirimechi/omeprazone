@@ -1,5 +1,5 @@
 /**
- * Kampanye "7 Hari di Apotek" (D-49): roadmap hari, kesulitan efektif per hari, dan data simpanan.
+ * Kampanye "7 Hari di Apotek": roadmap hari, kesulitan efektif per hari, dan data simpanan.
  * Logika murni (tanpa React/DOM) sehingga dipakai bersama oleh klien, engine, server, dan tes.
  * Teks yang dibaca pemain ada di `lib/i18n/id.ts` (`kampanye`); angka di `KAMPANYE_BALANCE`.
  */
@@ -24,7 +24,7 @@ export interface RencanaHari {
   tokoh: StaffCharacterId;
 }
 
-/** Roadmap 7 hari. Penjelasan lengkap: `docs/KAMPANYE_7_HARI.md`. */
+/** Roadmap 7 hari. Ringkasan untuk pemain ada di README. */
 export const ROADMAP_KAMPANYE: readonly RencanaHari[] = [
   { hari: 1, eventKhususId: "kampanye_sambutan", eventTema: ["micro_break_offer", "colleague_needs_help"], tokoh: "don" },
   { hari: 2, eventKhususId: "kampanye_kiriman_distributor", eventTema: ["stock_out_front", "cold_chain_alarm"], tokoh: "ezra" },

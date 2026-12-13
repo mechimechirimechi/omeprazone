@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 
 /**
- * ID pemain 9 digit untuk ditampilkan di HP dalam game (D-50). Diturunkan satu arah dari id akun,
+ * ID pemain 9 digit untuk ditampilkan di HP dalam game. Diturunkan satu arah dari id akun,
  * jadi stabil per akun tetapi tidak membuka id internal Supabase.
  */
 export function idPemainDari(userId: string): string {

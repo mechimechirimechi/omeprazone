@@ -34,7 +34,7 @@ export const PEMBICARA_EVENT: Readonly<Record<string, PembicaraEvent>> = {
   micro_break_offer: "sooda",
   cold_chain_alarm: "ciel",
   incomplete_rx_signature: "pasien",
-  // Event khusus kampanye 7 hari (D-49)
+  // Event khusus kampanye 7 hari
   kampanye_sambutan: "don",
   kampanye_kiriman_distributor: "ezra",
   kampanye_inspeksi_mutu: "towa",
@@ -378,7 +378,7 @@ export const RANDOM_EVENTS: readonly RandomGameEvent[] = [
 ];
 
 /**
- * Event khusus kampanye "7 Hari di Apotek" (D-49): satu per hari, pasti terjadi pada jam yang
+ * Event khusus kampanye "7 Hari di Apotek": satu per hari, pasti terjadi pada jam yang
  * ditentukan `KAMPANYE_BALANCE.perHari[n].jamEventKhusus`. Tidak masuk kolam event acak.
  */
 export const EVENT_KAMPANYE: readonly RandomGameEvent[] = [

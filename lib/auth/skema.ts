@@ -33,7 +33,7 @@ export const skemaProgres = z
   })
   .strict();
 
-/** Simpanan kampanye 7 hari (D-51). Isi dinormalisasi lagi di server (`normalisasiKampanye`). */
+/** Simpanan kampanye 7 hari. Isi dinormalisasi lagi di server (`normalisasiKampanye`). */
 export const skemaKampanye = z
   .object({
     kampanye: z

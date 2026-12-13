@@ -57,3 +57,15 @@ set local role authenticated;
 update public.profiles set blocked_at = null;               -- permission denied
 rollback;
 
+
+-- 4. Simpanan kampanye 7 hari (setelah 0005): klien hanya membaca barisnya sendiri, tidak bisa menulis
+begin;
+set local role anon;
+select * from public.campaign_saves limit 1;                -- permission denied
+rollback;
+
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000000', true);
+insert into public.campaign_saves (user_id) values ('00000000-0000-0000-0000-000000000000');  -- permission denied
+rollback;

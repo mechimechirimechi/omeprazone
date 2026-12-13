@@ -202,11 +202,13 @@ export interface EngineInitOptions {
   progresResep?: ProgresResep;
   /** Dipanggil setiap kali progres buku resep berubah (pencapaian baru). */
   onProgresResep?: (progres: ProgresResep) => void;
-  /** Aturan hari kampanye "7 Hari di Apotek" (null/absen = shift bebas). D-49. */
+  /** Aturan hari kampanye "7 Hari di Apotek" (null/absen = shift bebas). */
   kampanye?: AturanHariKampanye | null;
+  /** Dipanggil sekali ketika hari kampanye berakhir (tamat jam atau akhir dini). */
+  onHariKampanyeSelesai?: (hasil: { skor: number; bintang: 0 | 1 | 2 | 3; akhirDini: boolean }) => void;
 }
 
-/** Hasil meminta bantuan unit lewat HP (D-50). */
+/** Hasil meminta bantuan unit lewat HP. */
 export type HasilBantuanUnit =
   | { ok: true; pesan: string }
   | { ok: false; alasan: "jeda" | "selesai"; sisaDetik: number };
@@ -382,10 +384,11 @@ export class PharmacyGameEngine {
   private resepBaruBelumDilihat = false;
   /** Detik permainan berjalan (tanpa jeda), dipakai mengukur lama meracik. */
   private detikBermain = 0;
-  /** Kampanye 7 hari (D-49): aturan hari ini & status event khusus. */
+  /** Kampanye 7 hari: aturan hari ini & status event khusus. */
   private readonly kampanye: AturanHariKampanye | null;
+  private readonly onHariKampanyeSelesai: EngineInitOptions["onHariKampanyeSelesai"];
   private eventKhususTerjadi = false;
-  /** HP dalam game (D-50): waktu mulai animasi angkat/turun (ms performa) & arahnya. */
+  /** HP dalam game: waktu mulai animasi angkat/turun (ms performa) & arahnya. */
   private ponselDiangkat = false;
   private ponselAnimMulaiMs: number | null = null;
   /** Detik bermain saat tiap unit terakhir dimintai bantuan lewat HP. */
@@ -520,6 +523,7 @@ export class PharmacyGameEngine {
     this.progresResep = options.progresResep ?? progresKosong();
     this.onProgresResep = options.onProgresResep;
     this.kampanye = this.isTutorial ? null : (options.kampanye ?? null);
+    this.onHariKampanyeSelesai = options.onHariKampanyeSelesai;
 
     this.layout = getRoleRoomLayout(this.role);
     this.walkable = buildWalkableMatrix(this.layout);
@@ -2086,7 +2090,7 @@ export class PharmacyGameEngine {
     }
   }
 
-  /** Jeda antarevent acak; kampanye memakai pengali hari (D-49). */
+  /** Jeda antarevent acak; kampanye memakai pengali hari. */
   private jedaEventDetik(): number {
     return (
       EVENT_BALANCE.minIntervalSeconds[this.difficulty] *
@@ -2105,7 +2109,7 @@ export class PharmacyGameEngine {
   }
 
   // ===========================================================================
-  // HP DALAM GAME (D-50)
+  // HP DALAM GAME
   // ===========================================================================
 
   /** Karakter berhenti dan mengangkat HP ke depan wajah (animasi di kanvas). */
@@ -2205,7 +2209,7 @@ export class PharmacyGameEngine {
     // Staf sedang berjalan menyampaikan kebutuhan / masih bicara: tunda event berikutnya
     if (this.pengaturStaf?.adaTugasPesan() || this.adaTugasPesanJauh()) return;
 
-    // Kampanye: event khusus hari ini pasti terjadi begitu jamnya tiba (D-49)
+    // Kampanye: event khusus hari ini pasti terjadi begitu jamnya tiba
     if (
       this.kampanye &&
       !this.eventKhususTerjadi &&
@@ -2746,6 +2750,14 @@ export class PharmacyGameEngine {
         waktuSalah: [...this.waktuSalah],
       },
     };
+
+    if (this.kampanye) {
+      this.onHariKampanyeSelesai?.({
+        skor: scoreBreakdown.finalScore,
+        bintang: scoreBreakdown.stars,
+        akhirDini: earlyReason !== null,
+      });
+    }
 
     this.emitHudSnapshot();
   }
@@ -5581,7 +5593,7 @@ export class PharmacyGameEngine {
       );
     }
 
-    // HP dalam game (D-50): dari tangan naik ke depan wajah, layar menyala biru muda
+    // HP dalam game: dari tangan naik ke depan wajah, layar menyala biru muda
     const pPonsel = this.progresPonsel();
     if (pPonsel > 0) this.gambarPonselDiTangan(ctx, drawX, drawY, renderSize, pPonsel);
 
