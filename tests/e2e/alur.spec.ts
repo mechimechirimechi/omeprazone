@@ -21,6 +21,34 @@ test("loading → menu → shift berjalan tanpa error console", async ({ page })
   expect(errors).toEqual([]);
 });
 
+test("kamera: peta diperbesar dan karakter selalu di dalam pandangan", async ({ page, isMobile }) => {
+  await bukaMenu(page);
+  await mulaiShift(page);
+  await page.waitForTimeout(800);
+  const cek = async () => {
+    const s = await state(page);
+    const k = s.kamera;
+    expect(k.tinggi).toBeLessThanOrEqual(433);
+    expect(k.lebar).toBeLessThan(960);
+    const px = s.x * 48 + 24 - k.x;
+    const py = 6 + s.y * 48 + 24 - k.y;
+    expect(px, JSON.stringify(s.kamera)).toBeGreaterThan(0);
+    expect(px).toBeLessThan(k.lebar);
+    expect(py).toBeGreaterThan(0);
+    expect(py).toBeLessThan(k.tinggi);
+    expect(s.pemandu).toBeGreaterThanOrEqual(0);
+    return s;
+  };
+  await cek();
+  if (!isMobile) {
+    await page.keyboard.down("KeyD");
+    await page.waitForTimeout(900);
+    await page.keyboard.up("KeyD");
+    await page.waitForTimeout(900);
+    await cek();
+  }
+});
+
 test("PC: WASD menggerakkan karakter", async ({ page, isMobile }) => {
   test.skip(isMobile, "Keyboard hanya diuji di desktop");
   await bukaMenu(page);

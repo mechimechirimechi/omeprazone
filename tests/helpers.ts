@@ -5,6 +5,8 @@ export interface OmzState {
   stats: { tenaga: number; stamina: number; moral: number; uang: number; kacau: number };
   served: number; mistakes: number; queued: number; ended: boolean; paused: boolean;
   modal: string; task: string; score: number | null; earlyReason: string | null;
+  kamera: { x: number; y: number; skala: number; lebar: number; tinggi: number };
+  pemandu: number;
 }
 
 /** Siapkan localStorage: lewati tawaran tutorial & bisukan suara agar tes deterministik. */

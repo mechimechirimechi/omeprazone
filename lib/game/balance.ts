@@ -67,6 +67,64 @@ export const CANVAS_BALANCE = {
   npcAnimFps: 6.5,
 } as const;
 
+/**
+ * Kamera mengikuti pemain (Fase G). Peta tidak lagi dipaskan seluruhnya ke layar:
+ * layar memperlihatkan ±`tinggiPandangLogis` piksel-logis vertikal sehingga tile tampak
+ * lebih besar, dan kamera bergeser mengikuti karakter.
+ */
+export const CAMERA_BALANCE = {
+  /** Tinggi dunia (piksel logis) yang terlihat di layar; 432 = 9 tile. */
+  tinggiPandangLogis: 432,
+  /** Laju kejar kamera (per detik); makin besar makin cepat menempel ke pemain. */
+  kelancaranIkut: 7,
+  /** Skala maksimum kanvas cache lantai/dinding/cahaya (piksel perangkat per piksel logis). */
+  skalaCacheMaks: 3,
+  /** Jarak lompat (piksel logis) yang dianggap teleport → kamera langsung pindah. */
+  jarakLompat: 240,
+} as const;
+
+/** Garis bantu cahaya lembut dari pemain ke tujuan langkah saat ini. */
+export const GUIDE_BALANCE = {
+  /** Jarak antartitik (dalam tile). */
+  jarakTitikTile: 0.5,
+  /** Titik pertama dilewati agar tidak menimpa karakter (dalam tile). */
+  lewatiAwalTile: 0.75,
+  /** Radius inti titik & radius pendar (piksel logis). */
+  radiusInti: 2,
+  radiusPendar: 7,
+  /** Transparansi maksimum/minimum titik (lembut, tidak mencolok). */
+  alphaMaks: 0.55,
+  alphaMin: 0.18,
+  /** Gelombang cahaya bergerak menuju tujuan (siklus per detik & panjang gelombang dalam titik). */
+  kecepatanGelombang: 0.9,
+  panjangGelombang: 7,
+  /** Jumlah titik maksimum yang digambar (batas kinerja). */
+  titikMaks: 80,
+} as const;
+
+/**
+ * Pencahayaan tiap ruangan (zona lantai). `tint` dikalikan (multiply) ke adegan,
+ * `pendar` adalah kolam cahaya lembut di tengah ruangan (additive), `luar` menggelapkan
+ * area di luar dinding peta.
+ */
+export const LIGHTING_BALANCE = {
+  tema: {
+    wood: { tint: "#ffe2b8", pendar: "rgba(255, 200, 120, 0.16)" },
+    cream: { tint: "#fff0d6", pendar: "rgba(255, 228, 170, 0.12)" },
+    mint: { tint: "#e6fff1", pendar: "rgba(190, 255, 220, 0.10)" },
+    sterile: { tint: "#e4eeff", pendar: "rgba(200, 225, 255, 0.12)" },
+    asphalt: { tint: "#b9c4e6", pendar: "rgba(150, 170, 255, 0.08)" },
+  },
+  /** Kekuatan tint multiply (0..1). */
+  kekuatanTint: 0.6,
+  /** Warna (r, g, b) & kepekatan area di luar peta (gelap lembut). */
+  warnaLuarRgb: "18, 20, 38",
+  alphaLuar: 0.62,
+  /** Lebar gradasi tepi peta ke gelap (piksel logis) & jumlah anak tangga piksel. */
+  lebarTepiLuar: 72,
+  langkahTepi: 6,
+} as const;
+
 export const SHIFT_CLOCK_BALANCE = {
   startMinutes: 8 * 60, // 08:00
   endMinutes: 17 * 60, // 17:00
