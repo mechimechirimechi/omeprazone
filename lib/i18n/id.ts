@@ -1273,6 +1273,11 @@ export const idDictionary = {
       gagal: "Aksi gagal. Akun admin tidak bisa diblokir, atau data sudah berubah.",
     },
   },
+  petaGabungan: {
+    masukRuang:
+      "Kamu masuk area {unit}. Di sini kamu hanya bisa mengambil yang dibutuhkan tugasmu.",
+    aksesUnitLain: "Kamu bisa mengakses ini ketika bekerja menjadi {unit}.",
+  },
   controlsSummary: {
     title: "Ringkasan Kontrol PC & Sentuh",
     rows: [

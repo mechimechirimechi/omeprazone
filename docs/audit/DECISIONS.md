@@ -86,7 +86,17 @@ Atas permintaan pemilik (tangkapan layar ponsel: HUD dua baris menutupi rak atas
 - Garis bantu: deretan titik berpendar lembut (alpha 0,18–0,55, gelombang pelan menuju tujuan, tetap diam saat gerak dikurangi) mengikuti jalur A* dari pemain ke tujuan langkah saat ini (penanda tutorial atau stasiun target terdekat). Mengikuti pengaturan petunjuk visual dan aturan petunjuk per kesulitan. Jalur dihitung ulang hanya saat tile pemain atau tujuan berubah.
 - Pencahayaan: tiap zona lantai (ruang kayu, krem, mint, steril, aspal) diberi tint dan kolam cahaya sendiri, area di luar dinding digelapkan bertahap (anak tangga piksel). Semuanya "dipanggang" ke cache lantai/dinding, jadi biaya per frame tetap dua `drawImage`. Sprite aktor tidak ditint, agar warna karakter tetap.
 - Matematika kamera dan garis bantu ada di modul murni `lib/game/kamera.ts` dan `lib/game/pemandu.ts` (diuji unit). Semua angka di `balance.ts`.
-- "Semua map terhubung" (satu dunia yang menyambungkan semua unit) tidak dibuat sekarang: itu mengubah struktur permainan per unit, skor, dan tutorial. Dicatat di BACKLOG untuk keputusan pemilik.
+- "Semua map terhubung" awalnya ditunda ke BACKLOG; pemilik kemudian memutuskannya (lihat D-27).
 
 ## D-26 — HUD ponsel satu baris
 Di bawah lebar 1024 px, HUD atas tidak lagi membungkus: label unit/kesulitan, tulisan UANG, dan teks tombol Jeda/Buku resep/Layar penuh disembunyikan (ikon dengan `aria-label` dan `title`), bilah vitalitas dipersempit. Layar Pilih Unit: kartu karakter mendatar, kolom tidak lagi diregangkan (`items-start`), nama unit boleh dua baris.
+
+## D-27 — Peta gabungan: semua ruangan terhubung dalam satu denah
+
+Keputusan pemilik 2026-12-13: ruangan-ruangan digabung menjadi satu peta besar yang bisa dijelajahi. Di area yang bukan tupoksi unit yang sedang dimainkan muncul notifikasi "Kamu bisa mengakses ini ketika bekerja menjadi (unit)". Stasiun ruangan lain hanya bisa dipakai bila sesuai tupoksi dan memang ada yang perlu diambil untuk tugas saat ini.
+
+- Denah tetap (`lib/game/peta-dunia.ts`): baris atas Gudang, Kasir, Rawat Inap; baris bawah Ruang Packing (di bawah Gudang) dan Unit VAS (di bawah Kasir). Lima pintu: Gudang–Kasir, Kasir–Rawat Inap, Packing–VAS, Gudang–Packing, Kasir–VAS. Tes unit memastikan setiap ruangan bisa dicapai dari ruangan mana pun.
+- Ruangan unit yang dimainkan tetap di koordinat (0,0), jadi logika peran, NPC, dan skor tidak berubah. Pasien dan NPC tetap memakai matriks ruangannya sendiri (pintu tertutup bagi mereka); hanya pemain yang memakai matriks gabungan.
+- Ruangan lain digambar dari cache statis per ruangan (lantai, dinding, perabot, cahaya, papan nama unit), dibuat saat pertama terlihat, paling banyak satu per frame, skala cache ≤ 2 (`CAMERA_BALANCE.skalaCacheTetanggaMaks`). Kamera dan garis bantu cahaya bekerja di seluruh denah.
+- Aturan akses (`periksaAksesStasiun`): boleh bila unit ini punya stasiun sejenis (tupoksi) DAN (pantri, perpustakaan, Lab Racik, atau stasiun itu sedang menjadi target tugas). Aksi diteruskan ke stasiun sejenis milik unit sendiri. Selain itu notifikasi dengan nama unit pemilik.
+- Tutorial tetap satu ruangan supaya langkah tutorial tidak membingungkan.

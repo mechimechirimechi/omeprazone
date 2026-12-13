@@ -7,5 +7,5 @@
 - Hapus akun sendiri dari panel Akun (butuh keputusan pemilik soal skor yang sudah tercatat).
 - Mode admin lanjutan: ganti nama akun yang tidak pantas, reset password oleh admin, ekspor CSV, notifikasi aksi admin. Sengaja tidak dibuat di Fase G (D-24).
 - Aset UI 9-slice PNG lama (`public/assets/ui/btn-*`, `panel-*`) tidak dipakai lagi sejak gaya jendela CSS; bisa dihapus setelah gaya baru disetujui.
-- Semua peta terhubung menjadi satu dunia (berjalan dari Kasir ke Gudang, Rawat Inap, dst.) dengan lorong antarruangan. Butuh keputusan pemilik karena mengubah alur shift per unit, skor, dan tutorial (D-25).
 - Lampu dinamis per sumber (lampu meja, layar komputer) dan siklus siang–sore lewat jam shift; saat ini pencahayaan statis per ruangan (D-25).
+- Peta gabungan: pasien/NPC yang ikut berpindah antar-ruangan dan tugas lintas unit (mis. Gudang mengantar troli sampai ke Rawat Inap). Saat ini ruangan lain statis (D-27).
