@@ -774,3 +774,59 @@ export function computeMaxPlausibleMetrics(
     maxScore: Math.min(SCORING_BALANCE.maxPossibleScoreHardCap, scaledMax),
   };
 }
+
+/**
+ * Kampanye "7 Hari di Apotek" (D-49). Roadmap hari ada di `lib/game/kampanye.ts` dan
+ * `docs/KAMPANYE_7_HARI.md`; semua angka penyesuaiannya di sini.
+ *
+ * Kesulitan efektif: tingkat yang dipilih di lobby adalah titik awal. Mulai `hariNaikTingkat`
+ * tingkatnya naik satu (Mudah → Sedang, Sedang → Sulit). Sulit tidak punya tingkat di atasnya,
+ * jadi tekanannya naik lewat pengali hari saja (jeda event & batas waktu pilihan makin pendek).
+ */
+export const KAMPANYE_BALANCE = {
+  jumlahHari: 7,
+  /** Hari pertama yang memakai tingkat satu di atas pilihan lobby. */
+  hariNaikTingkat: 5,
+  /**
+   * Per hari (indeks 0 = Hari 1):
+   * - `pengaliJedaEvent`: dikali jeda antarevent acak (< 1 = event lebih sering).
+   * - `pengaliWaktuPilih`: dikali batas waktu memilih jawaban event (< 1 = lebih singkat).
+   * - `jamEventKhusus`: jam-game (menit sejak 00:00) event khusus hari itu dimulai.
+   * - `bobotTema`: bobot pilihan event acak yang sesuai tema hari dibanding event lain (bobot 1).
+   */
+  perHari: [
+    { pengaliJedaEvent: 1.3, pengaliWaktuPilih: 1.15, jamEventKhusus: 9 * 60 + 30, bobotTema: 2 },
+    { pengaliJedaEvent: 1.15, pengaliWaktuPilih: 1.1, jamEventKhusus: 10 * 60, bobotTema: 3 },
+    { pengaliJedaEvent: 1.05, pengaliWaktuPilih: 1.0, jamEventKhusus: 10 * 60 + 30, bobotTema: 3 },
+    { pengaliJedaEvent: 0.95, pengaliWaktuPilih: 1.0, jamEventKhusus: 11 * 60, bobotTema: 3 },
+    { pengaliJedaEvent: 1.0, pengaliWaktuPilih: 1.0, jamEventKhusus: 9 * 60 + 45, bobotTema: 3 },
+    { pengaliJedaEvent: 0.9, pengaliWaktuPilih: 0.95, jamEventKhusus: 10 * 60 + 15, bobotTema: 4 },
+    { pengaliJedaEvent: 0.8, pengaliWaktuPilih: 0.9, jamEventKhusus: 9 * 60 + 15, bobotTema: 4 },
+  ],
+  /** Event khusus tidak menunggu lebih dari ini (detik nyata) bila ada modal lain yang terbuka. */
+  /** Bintang minimal agar hari dianggap lulus (0 = cukup bertahan sampai jam 17:00). */
+  bintangLulusMin: 0,
+} as const;
+
+/** HP dalam game (D-50): animasi angkat & bantuan unit. */
+export const PONSEL_BALANCE = {
+  /** Lama karakter mengangkat HP sebelum layar HP muncul (ms) dan lama menurunkannya. */
+  angkatMs: 320,
+  turunMs: 240,
+  /** Lama panel HP meluncur naik/turun (ms). */
+  panelMs: 280,
+  /** Ukuran gambar HP kecil di tangan karakter (piksel logis) dan posisinya relatif kotak sprite. */
+  gambar: { lebar: 10, tinggi: 15, tangan: { x: 0.64, y: 0.74 }, wajah: { x: 0.6, y: 0.56 } },
+  /** Satu unit hanya bisa dimintai bantuan sekali per jeda ini (detik bermain). */
+  jedaBantuanDetik: 75,
+  /** Efek bantuan tiap unit ke statistik (dipakai sekali per jeda). */
+  bantuan: {
+    towa: { kacau: -10, moral: 3 },
+    ezra: { stamina: 14, tenaga: 4 },
+    ciel: { kacau: -6, stamina: 6 },
+    sooda: { moral: 7, tenaga: 6 },
+    don: { moral: 5, kacau: -5 },
+  } satisfies Record<StaffCharacterId, Partial<Record<"tenaga" | "stamina" | "moral" | "uang" | "kacau", number>>>,
+  /** Panjang catatan maksimum (karakter). */
+  catatanMaks: 600,
+} as const;
