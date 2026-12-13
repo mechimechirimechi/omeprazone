@@ -557,6 +557,61 @@ export function LobbyDioramaCanvas({
     };
 
     let frameSejakUkur = 0;
+    /** Dinding utara + pintu + papan tanda: statis, ikut dipanggang ke cache bersama lantai. */
+    const gambarDinding = (c: CanvasRenderingContext2D, padCols: number) => {
+      const { tileSize, gridCols, gridOffsetY } = CANVAS_BALANCE;
+        // 3. Dinding Utara RS membentang mulus sampai tepi atas layar tanpa mengulang lis hijau & tanpa pintu melayang di bawah
+        const drawWallUpperExtension = (key: AtlasSpriteKey, dx: number) => {
+          const reg = OWNER_SPRITE_ATLAS[key];
+          const url = ASSET_URL_BY_ID[reg.assetId];
+          const img = url ? getCachedImage(url) : null;
+          if (!img) return;
+          const srcOffY = key === "wallRoomWood" ? 16 : 4;
+          const srcH = 20;
+          const stepH = 30;
+          for (
+            let ey = gridOffsetY + 18 - stepH;
+            ey > -viewOffsetY - stepH;
+            ey -= stepH
+          ) {
+            c.drawImage(
+              img,
+              reg.sx,
+              reg.sy + srcOffY,
+              reg.sw,
+              srcH,
+              Math.round(dx),
+              Math.round(ey),
+              tileSize,
+              stepH,
+            );
+          }
+        };
+
+        for (let kol = -padCols; kol <= gridCols - 1 + padCols; kol += 1) {
+          const x = kol * tileSize;
+          if (kol <= 3) {
+            drawWallUpperExtension("wallRoomWood", x);
+            drawAtlas("wallRoomWood", x, gridOffsetY, tileSize, tileSize * 2, c);
+          } else {
+            drawWallUpperExtension("wallHospitalMint", x);
+            const isWin = kol === 5 || kol === 13 || kol === 16;
+            drawAtlas(
+              isWin ? "wallHospitalWindowMint" : "wallHospitalMint",
+              x,
+              gridOffsetY,
+              tileSize,
+              tileSize * 2,
+              c,
+            );
+          }
+        }
+        drawAtlas("doorBrownWood", 2 * tileSize + 2, gridOffsetY + 46, 44, 50, c);
+        drawAtlas("signRedCross", 9 * tileSize + 6, gridOffsetY + 14, 36, 36, c);
+        drawAtlas("signHospitalH", 10 * tileSize + 6, gridOffsetY + 14, 36, 36, c);
+        drawAtlas("doorElevator", 18 * tileSize - 2, gridOffsetY + 46, 44, 50, c);
+    };
+
     const renderScene = () => {
       // Ukur ulang sesekali saja (resize ditangani event): baca layout tiap frame memicu kerja ekstra
       frameSejakUkur += 1;
@@ -564,7 +619,7 @@ export function LobbyDioramaCanvas({
         frameSejakUkur = 0;
         syncResolution();
       }
-      const { tileSize, gridCols, gridOffsetY } = CANVAS_BALANCE;
+      const { tileSize, gridOffsetY } = CANVAS_BALANCE;
       const padCols = Math.ceil(viewOffsetX / tileSize) + 2;
       const padRows = Math.ceil((viewOffsetY + gridOffsetY) / tileSize) + 2;
 
@@ -582,7 +637,8 @@ export function LobbyDioramaCanvas({
       // tiap frame cukup satu drawImage + bayangan pejalan (backlog kecepatan, D-28).
       const kunciCache = `${canvas.width}x${canvas.height}x${dpr}x${viewOffsetX}x${viewOffsetY}`;
       const lantaiSiap =
-        getCachedImage(ASSET_URL_BY_ID["tiles-pharmacy-extras"]!) !== null;
+        getCachedImage(ASSET_URL_BY_ID["tiles-pharmacy-extras"]!) !== null &&
+        getCachedImage(ASSET_URL_BY_ID["tiles-hospital"]!) !== null;
       if (cacheLantai.kunci !== kunciCache && lantaiSiap) {
         const k = cacheLantai.kanvas ?? document.createElement("canvas");
         k.width = canvas.width;
@@ -592,6 +648,7 @@ export function LobbyDioramaCanvas({
           kc.setTransform(dpr, 0, 0, dpr, dpr * viewOffsetX, dpr * viewOffsetY);
           kc.imageSmoothingEnabled = false;
           gambarLantaiDanBayanganStatis(kc, padCols, padRows);
+          gambarDinding(kc, padCols);
           cacheLantai.kanvas = k;
           cacheLantai.kunci = kunciCache;
         }
@@ -603,6 +660,7 @@ export function LobbyDioramaCanvas({
         ctx.restore();
       } else {
         gambarLantaiDanBayanganStatis(ctx, padCols, padRows);
+        gambarDinding(ctx, padCols);
       }
 
       // Bayangan pejalan (bergerak) digambar tiap frame
@@ -618,56 +676,6 @@ export function LobbyDioramaCanvas({
         );
       }
       renderShadows(ctx, shadowLayer, shadows, klipLantai(), SHADOW_BALANCE.globalAlpha);
-
-      // 3. Dinding Utara RS membentang mulus sampai tepi atas layar tanpa mengulang lis hijau & tanpa pintu melayang di bawah
-      const drawWallUpperExtension = (key: AtlasSpriteKey, dx: number) => {
-        const reg = OWNER_SPRITE_ATLAS[key];
-        const url = ASSET_URL_BY_ID[reg.assetId];
-        const img = url ? getCachedImage(url) : null;
-        if (!img) return;
-        const srcOffY = key === "wallRoomWood" ? 16 : 4;
-        const srcH = 20;
-        const stepH = 30;
-        for (
-          let ey = gridOffsetY + 18 - stepH;
-          ey > -viewOffsetY - stepH;
-          ey -= stepH
-        ) {
-          ctx.drawImage(
-            img,
-            reg.sx,
-            reg.sy + srcOffY,
-            reg.sw,
-            srcH,
-            Math.round(dx),
-            Math.round(ey),
-            tileSize,
-            stepH,
-          );
-        }
-      };
-
-      for (let c = -padCols; c <= gridCols - 1 + padCols; c += 1) {
-        const x = c * tileSize;
-        if (c <= 3) {
-          drawWallUpperExtension("wallRoomWood", x);
-          drawAtlas("wallRoomWood", x, gridOffsetY, tileSize, tileSize * 2);
-        } else {
-          drawWallUpperExtension("wallHospitalMint", x);
-          const isWin = c === 5 || c === 13 || c === 16;
-          drawAtlas(
-            isWin ? "wallHospitalWindowMint" : "wallHospitalMint",
-            x,
-            gridOffsetY,
-            tileSize,
-            tileSize * 2,
-          );
-        }
-      }
-      drawAtlas("doorBrownWood", 2 * tileSize + 2, gridOffsetY + 46, 44, 50);
-      drawAtlas("signRedCross", 9 * tileSize + 6, gridOffsetY + 14, 36, 36);
-      drawAtlas("signHospitalH", 10 * tileSize + 6, gridOffsetY + 14, 36, 36);
-      drawAtlas("doorElevator", 18 * tileSize - 2, gridOffsetY + 46, 44, 50);
 
       // 4. Y-Sorted Perabot Farmasi, Kursi Tunggu Terpisah (Dudukan/Sandaran), & 13 Karakter Chibi
       interface DrawItem {
