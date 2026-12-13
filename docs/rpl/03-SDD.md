@@ -4,12 +4,12 @@ Struktur mengikuti IEEE Std 1016-2009, *Software Design Descriptions* (sudut pan
 
 | Butir | Isi |
 |---|---|
-| Versi kode acuan | commit `975b649` (digabung ke cabang dokumentasi sebagai `d635f9d`), 14 Desember 2026 WITA |
+| Versi kode acuan | commit `e8c03e0` (digabung ke cabang dokumentasi sebagai `6bb3e72`), 14 Desember 2026 WITA |
 | Disusun | 13 Desember 2026, diperbarui 14 Desember 2026 |
 | Kebutuhan | [02-SRS.md](02-SRS.md) |
 | Diagram | [04-diagram.md](04-diagram.md) |
 
-Bagian antarmuka pengguna bisa berubah karena audit tampilan masih berjalan.
+Bagian antarmuka pengguna bisa berubah pada iterasi berikutnya.
 
 ---
 
@@ -31,7 +31,7 @@ Arsitektur berlapis dengan pemisahan jelas antara engine game (imperatif, per fr
 | Klien API | pemanggil `fetch` ke `/api/*` dari browser | `lib/auth/klien.ts`, `lib/admin/klien.ts`, `lib/game/leaderboard-client.ts` |
 | API server | rute Next.js (runtime Node.js, dinamis) | `app/api/**/route.ts` |
 | Layanan server | aturan, validasi, sesi, batas laju, token shift, validasi rincian skor, token admin, CSV | `lib/auth/`, `lib/skor/`, `lib/admin/` |
-| Penyedia data | `penyedia-supabase.ts` (produksi), `penyedia-memori.ts` (tes saja, D-19) | `lib/auth/` |
+| Penyedia data | `penyedia-supabase.ts` (produksi), `penyedia-memori.ts` (tes saja) | `lib/auth/` |
 | Data | Postgres dengan RLS; 4 migrasi | `supabase/migrations/` |
 | Lintas | CSP nonce (`proxy.ts`), header keamanan (`next.config.ts`), service worker (`public/sw.js`, tidak meng-cache `/api/` dan `/admin`), teks (`lib/i18n/id.ts`) | |
 
@@ -56,7 +56,7 @@ Kelas pusat yang memiliki kanvas, loop, dan semua subsistem.
 
 Metode privat penting: `update(dt)`, `updateRandomEvents`, `updatePhone`, `checkAndHandleGameOver`, `finishShift(earlyReason)`, `tanganiAksiLab`, `prosesPeristiwaResep`.
 
-Engine mengirim snapshot HUD ke Zustand paling cepat tiap 0,15 detik (`hudSyncIntervalSeconds`), sehingga React tidak dirender ulang tiap frame. Kamera dan garis bantu diperbarui di langkah render (`perbaruiKamera`). Lantai, dinding, dan cahaya per ruangan digambar sekali ke kanvas cache, jadi biaya per frame tetap dua `drawImage` (D-25). Di peta gabungan, ruangan unit yang dimainkan digambar penuh, sedangkan empat ruangan lain diambil dari cache statis berskala paling besar 2 (`skalaCacheTetanggaMaks`); staf di ruangan tetangga tetap bergerak di atas cache itu (D-27, D-38). Aset dimuat bertahap: tahap pertama kecil untuk menu, sprite setelah layar pembuka; aset yang gagal dicoba ulang dan sementara diganti gambar cadangan (D-28, D-44).
+Engine mengirim snapshot HUD ke Zustand paling cepat tiap 0,15 detik (`hudSyncIntervalSeconds`), sehingga React tidak dirender ulang tiap frame. Kamera dan garis bantu diperbarui di langkah render (`perbaruiKamera`). Lantai, dinding, dan cahaya per ruangan digambar sekali ke kanvas cache, jadi biaya per frame tetap dua `drawImage`. Di peta gabungan, ruangan unit yang dimainkan digambar penuh, sedangkan empat ruangan lain diambil dari cache statis berskala paling besar 2 (`skalaCacheTetanggaMaks`); staf di ruangan tetangga tetap bergerak di atas cache itu. Aset dimuat bertahap: tahap pertama kecil untuk menu, sprite setelah layar pembuka; aset yang gagal dicoba ulang dan sementara diganti gambar cadangan.
 
 ### 3.2 `RoleSessionController` (`lib/game/gameplay-types.ts`)
 Antarmuka yang diimplementasikan kelima unit dan dibuat lewat `createRoleSessionController` di `lib/game/roles/index.ts` (pola *Strategy* + *Factory*):
@@ -120,9 +120,9 @@ ERD: [04-diagram.md §1](04-diagram.md#1-erd).
 ### 4.2 Penyimpanan di browser (`localStorage`)
 `fc_local_leaderboard_v1`, `fc_player_name_v1`, `fc_music_vol_v1`, `fc_sfx_vol_v1`, `fc_muted_v1`, `fc_visual_hints_v1`, `fc_best_scores_v1`, `fc_badges_v1`, `fc_completed_roles_v1`, `fc_tutorial_status_v1`, `omz_resep_v1`.
 
-Setiap kunci dibaca sendiri-sendiri dan isinya divalidasi (`lib/store/game-store.ts`). Jika satu nilai rusak, hanya nilai itu yang diabaikan dan diganti bawaan; pengaturan lain tetap terbaca. Skor terbaik hanya menerima peran yang dikenal dan angka (AUD-24, tes `store-penyimpanan.test.ts`).
+Setiap kunci dibaca sendiri-sendiri dan isinya divalidasi (`lib/store/game-store.ts`). Jika satu nilai rusak, hanya nilai itu yang diabaikan dan diganti bawaan; pengaturan lain tetap terbaca. Skor terbaik hanya menerima peran yang dikenal dan angka (tes `store-penyimpanan.test.ts`).
 
-Sebelum migrasi `0003_admin.sql` dijalankan, kolom `profiles.blocked_at` belum ada. Penyedia Supabase menganggap galat Postgres `42703` (kolom tidak ada) sebagai "tidak diblokir" sehingga masuk tetap berjalan (AUD-22, `lib/auth/penyedia-supabase.ts`). Service worker tidak pernah menyimpan `/api/` maupun `/admin` di cache (AUD-23, `public/sw.js`).
+Sebelum migrasi `0003_admin.sql` dijalankan, kolom `profiles.blocked_at` belum ada. Penyedia Supabase menganggap galat Postgres `42703` (kolom tidak ada) sebagai "tidak diblokir" sehingga masuk tetap berjalan (`lib/auth/penyedia-supabase.ts`). Service worker tidak pernah menyimpan `/api/` maupun `/admin` di cache (`public/sw.js`).
 
 ### 4.3 Cookie
 | Cookie | Isi | Umur | Atribut |
@@ -157,7 +157,7 @@ Semua rute: `runtime = "nodejs"`, `dynamic = "force-dynamic"`, header `Cache-Con
 | `GET /api/admin/ekspor` | unduh maksimal 5000 skor terbaru sebagai CSV | 200 (`text/csv`), 404, 429 |
 | `GET /api/admin/audit` | log aksi admin | 200, 404 |
 
-Rute admin menjawab 404 (bukan 403) untuk bukan admin agar keberadaannya tidak terbaca (D-24).
+Rute admin menjawab 404 (bukan 403) untuk bukan admin agar keberadaannya tidak terbaca.
 
 ## 6. Sudut pandang interaksi
 
@@ -175,53 +175,16 @@ Mesin keadaan untuk layar aplikasi (`loading → menu → setup → playing`), f
 | Clickjacking | `X-Frame-Options: DENY`, `frame-ancestors 'none'` | `next.config.ts` |
 | Pencurian sesi | cookie `__Host-`, HttpOnly, Secure | `lib/auth/sesi.ts` |
 | CSRF | cek Origin sama, wajib `application/json`, SameSite | `lib/auth/http.ts` |
-| Tebak password | batas gagal per username dan per IP, pesan seragam, fail-closed | `lib/auth/konfigurasi.ts`, D-16 |
-| Skor palsu | token shift HMAC sekali pakai, umur ≥ 8 detik dan ≤ 3 jam, batas kewajaran, nonce unik, nama dari sesi, skor dihitung ulang dari rincian dan log aksi | `lib/skor/*`, D-17, D-18, D-35 |
+| Tebak password | batas gagal per username dan per IP, pesan seragam, fail-closed | `lib/auth/konfigurasi.ts` |
+| Skor palsu | token shift HMAC sekali pakai, umur ≥ 8 detik dan ≤ 3 jam, batas kewajaran, nonce unik, nama dari sesi, skor dihitung ulang dari rincian dan log aksi | `lib/skor/*` |
 | CSV injection | setiap sel dikutip, sel berawalan `= + - @`, tab, atau CR diberi `'` | `lib/admin/csv.ts`, `tests/unit/csv.test.ts` |
-| Sesi lama setelah reset | sesi akun dicabut sebelum password diganti, gagal-tertutup | `omz_cabut_sesi`, D-33 |
+| Sesi lama setelah reset | sesi akun dicabut sebelum password diganti, gagal-tertutup | `omz_cabut_sesi` |
 | Akses data langsung | RLS, kolom sensitif dicabut, tanpa policy tulis untuk klien | migrasi, `tests/security/rls.test.ts` |
-| Penyalahgunaan admin | peran di database, konfirmasi password, token 30 menit SameSite=Strict, log audit, 404 untuk bukan admin | D-24, `tests/security/admin.test.ts` |
+| Penyalahgunaan admin | peran di database, konfirmasi password, token 30 menit SameSite=Strict, log audit, 404 untuk bukan admin | `tests/security/admin.test.ts` |
 | Rahasia bocor | pemindai `scripts/scan-secrets.mjs` di berkas, riwayat git, dan bundle | `npm run test:security` |
 
-Risiko sisa yang tercatat di audit: klien yang dimodifikasi masih bisa mengarang log rincian yang konsisten (D-35), migrasi `0004` belum dijalankan ke produksi, metrik browser belum diukur di lingkungan audit (AUD-07), batas per-IP bawaan Supabase Auth (AUD-13), RLS belum diuji pada Supabase sungguhan (AUD-14, diuji di PGlite), admin tanpa 2FA, dan akun tanpa pemulihan password.
+Risiko sisa yang diketahui: klien yang dimodifikasi masih bisa mengarang log rincian yang konsisten, migrasi `0002` s.d. `0004` dijalankan manual oleh pemilik proyek (dilaporkan sudah dijalankan pada 14 Des 2026 WITA), metrik browser hanya diukur di CI, batas per-IP bawaan Supabase Auth, RLS belum diuji pada Supabase sungguhan (diuji di PGlite), admin tanpa 2FA, dan akun tanpa pemulihan password.
 
-## 9. Keputusan desain
-
-Ringkasan dari `docs/audit/DECISIONS.md` (D-01 s.d. D-48):
-
-| ID | Keputusan | Alasan singkat |
-|---|---|---|
-| D-03 | fitur Framer Motion dimuat asinkron (`LazyMotion`) | memangkas JS awal |
-| D-04 | pemuatan aset bertahap | menu tampil lebih cepat |
-| D-06, D-21 | atlas sprite, WebP lossless, cache-first | lebih sedikit permintaan dan byte |
-| D-10 | Lab Racik sebagai stasiun di Kasir dan Packing, bukan peran baru | tidak mengubah lima peran |
-| D-13 | takaran dalam satuan "bagian", bukan dosis | edukasi, bukan nasihat medis |
-| D-14 | akun username + password dengan email sintetis | tanpa mengumpulkan email |
-| D-15 | CSP ber-nonce dan halaman dinamis | mencegah skrip sisipan |
-| D-16 | batas laju di Postgres, gagal-tertutup | tetap aman saat serverless berganti instans |
-| D-17 | kunci token shift diturunkan dari kunci yang sudah ada | tanpa variabel env baru |
-| D-18 | skor global khusus akun | menekan skor palsu |
-| D-19 | penyedia memori hanya untuk tes | logika rute bisa diuji tanpa Supabase |
-| D-20 | progres akun hanya bertambah | mencegah progres terhapus karena sinkron |
-| D-22, D-23 | gaya jendela piksel pastel dan tata letak rapat | konsisten dan muat di ponsel |
-| D-24 | mode admin dengan peran di database dan konfirmasi password | hak admin tidak bisa dipalsukan dari klien |
-| D-25 | kamera mengikuti pemain, garis bantu cahaya, pencahayaan per ruangan | peta terlalu kecil di ponsel dan rak atas tertutup HUD |
-| D-26 | HUD ponsel satu baris | HUD dua baris menutupi area main |
-| D-27 | peta gabungan lima ruangan dengan pintu; akses stasiun menurut tupoksi | permintaan pemilik: boleh digabung, beri notifikasi bila bukan tupoksi |
-| D-28, D-37, D-40, D-47 | aset bertahap, diorama menu dipanggang, Framer Motion dipisah di `MotionHost`, render pembuka dikurangi | menurunkan TBT, TTI, dan transfer awal |
-| D-29, D-30, D-43 | cahaya dinamis, animasi Lab, bayangan barang di atas perabot | barang tampak melayang dan ruangan terasa datar |
-| D-31 | kamera dan gerak halus dengan `snapPiksel` | gambar bergetar saat bergerak |
-| D-32 | hapus akun sendiri | pemain bisa menghapus datanya |
-| D-33 | admin: ganti username, reset password, ekspor CSV | kebutuhan moderasi |
-| D-34, D-38, D-39, D-48 | staf NPC bekerja menurut tupoksi, datang atau menelepon, membawa keluhan pasien | NPC tidak diam; permintaan pemilik |
-| D-35 | validasi skor di server dari rincian | mengikat skor ke waktu bermain dan rumus resmi |
-| D-36 | racikan grosir di Packing | tingkat kesulitan khusus Packing tanpa sediaan baru |
-| D-41 | pasien hanya di ruang tunggu Kasir; Towa membuka loket 2 saat ramai | pasien tidak muncul di ruangan yang tidak perlu |
-| D-42 | Ezra membawa dan menaruh paket | permintaan pemilik |
-| D-44 | aset dicoba ulang dan gambar cadangan | aset kadang tidak muncul di sebagian browser |
-| D-45 | tirai transisi selesai tutorial | perpindahan ke lobby terasa patah |
-| D-46 | bantuan Mudah saat sisa waktu setengah | pemain Mudah dibantu menemukan tujuan |
-
-## 10. Desain antarmuka pengguna
+## 9. Desain antarmuka pengguna
 
 Wireframe (low-fi) dan mockup (gaya piksel pastel) untuk 8 layar ada di Figma; lihat [07-wireframe-mockup.md](07-wireframe-mockup.md). Desain Figma dibuat sebelum peta gabungan, jadi layar bermain di Figma masih satu ruangan. Token warna mockup sama dengan variabel `--px-*` di `app/globals.css`.

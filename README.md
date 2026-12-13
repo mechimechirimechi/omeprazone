@@ -11,15 +11,15 @@ Game web simulasi pelayanan instalasi farmasi rumah sakit 2D *top-down pixel-art
 
 ## Dokumentasi Rekayasa Perangkat Lunak
 
-Dokumen lengkap ada di folder [`docs/rpl/`](docs/rpl/). Semua isi diambil dari kode, tes, dan migrasi pada commit `975b649` (14 Desember 2026 WITA, setelah perbaikan audit D-27 s.d. D-48). Diagram ditulis dalam Mermaid sehingga tampil langsung di GitHub.
+Dokumen lengkap ada di folder [`docs/rpl/`](docs/rpl/). Semua isi diambil dari kode, tes, dan migrasi pada commit `e8c03e0` (14 Desember 2026 WITA). Diagram ditulis dalam Mermaid sehingga tampil langsung di GitHub.
 
 > **Catatan:** tampilan (UI) masih bisa berubah. Bagian tentang layar, wireframe, dan mockup mengikuti kode saat dokumen ditulis.
 
 | No | Dokumen | Ringkasan |
 |---|---|---|
-| 1 | [Model pengembangan](docs/rpl/01-model-pengembangan.md) | Iterative & Incremental: 5 fase awal, fase audit A–G dan dua iterasi lanjutan (peta gabungan dan NPC, audit lanjutan), alasan memilih model ini dan bukan Waterfall, Scrum, atau Prototyping |
+| 1 | [Model pengembangan](docs/rpl/01-model-pengembangan.md) | Iterative & Incremental: 5 fase awal, fase perbaikan A–G dan dua iterasi lanjutan (peta gabungan dan NPC, perbaikan lanjutan), alasan memilih model ini dan bukan Waterfall, Scrum, atau Prototyping |
 | 2 | [SRS](docs/rpl/02-SRS.md) (ISO/IEC/IEEE 29148) | 4 jenis pengguna (tamu, pemain, admin, pemilik), 56 kebutuhan fungsional (FR-01 s.d. FR-55, ditambah FR-28a), 20 kebutuhan non-fungsional yang dipetakan ke ISO/IEC 25010, matriks keterlacakan ke tes |
-| 3 | [SDD](docs/rpl/03-SDD.md) (IEEE 1016) | arsitektur berlapis, API engine, modul domain, desain data dan RLS, cookie, tabel API dan kode status, desain keamanan, keputusan desain D-01 s.d. D-48 |
+| 3 | [SDD](docs/rpl/03-SDD.md) (IEEE 1016) | arsitektur berlapis, API engine, modul domain, desain data dan RLS, cookie, tabel API dan kode status, desain keamanan, desain antarmuka |
 | 4 | [Diagram](docs/rpl/04-diagram.md) | 23 diagram: ERD, Use Case, Activity, Sequence, State Machine, Flowchart (termasuk akses stasiun unit lain dan cara staf NPC menghubungi karakter), Class, Component, Deployment, User Flow, DFD level 0 dan 1 |
 | 5 | [STD](docs/rpl/05-STD.md) (ISO/IEC/IEEE 29119) | rencana uji, 60 kasus black box, white box (cakupan kode dan uji jalur dasar), unit, integrasi, E2E, keamanan, kinerja, bot, laporan insiden, evaluasi ISO/IEC 25010 |
 | 6 | [Panduan Pengguna](docs/rpl/06-panduan-pengguna.md) | cara membuka game, menu, kontrol keyboard dan sentuh, peta gabungan, rekan kerja NPC, bantuan Mudah, Lab Racik dan racikan grosir, akun dan hapus akun, mode admin, masalah umum |
@@ -27,9 +27,9 @@ Dokumen lengkap ada di folder [`docs/rpl/`](docs/rpl/). Semua isi diambil dari k
 
 **Wireframe dan mockup (Figma):** [OmepraZone - Wireframe & Mockup](https://www.figma.com/design/YW8wMzk0rNxUUY33CWeWwq)
 
-### Ringkasan hasil pengujian (commit `d635f9d`, 14 Desember 2026 WITA)
+### Ringkasan hasil pengujian (commit `6bb3e72`, 14 Desember 2026 WITA)
 
-`d635f9d` adalah kode `975b649` yang digabung ke cabang dokumentasi; kode aplikasinya sama. Dijalankan di GitHub Actions run [49164470874](https://github.com/mechimechirimechi/omeprazone/actions/runs/49164470874) (Ubuntu, Node.js 24, Chromium) dan diulang secara lokal (Node.js 22, tanpa browser). Rincian di [STD](docs/rpl/05-STD.md).
+`6bb3e72` adalah kode `e8c03e0` yang digabung ke cabang dokumentasi; kode aplikasinya sama. Dijalankan di GitHub Actions run [49164470874](https://github.com/mechimechirimechi/omeprazone/actions/runs/49164470874) (Ubuntu, Node.js 24, Chromium) dan diulang secara lokal (Node.js 22, tanpa browser). Run CI itu dijalankan sebelum riwayat repo ditulis ulang, jadi halamannya masih menampilkan hash lama dengan kode yang sama. Rincian di [STD](docs/rpl/05-STD.md).
 
 | Pengujian | Hasil |
 |---|---|
@@ -38,7 +38,7 @@ Dokumen lengkap ada di folder [`docs/rpl/`](docs/rpl/). Semua isi diambil dari k
 | Cakupan kode (pernyataan / cabang) | 70,86 % / 58,74 % |
 | Keamanan (API, admin, RLS, header, statis, browser, pemindai rahasia) | 100 + 2 tes lulus, 0 rahasia bocor, 0 kerentanan dependensi |
 | E2E di 6 ukuran layar | 56 lulus, 16 dilewati karena tidak berlaku, 0 gagal |
-| Tata letak dan aksesibilitas | 35 lulus, 1 dilewati, 0 gagal. Catatan: di run CI berikutnya pada kode yang sama (`main` `493d291` dan `24335f5`), cek kontras modal event gagal sekali di satu ukuran layar (INC-08) |
+| Tata letak dan aksesibilitas | 35 lulus, 1 dilewati, 0 gagal. Catatan: di run CI berikutnya pada kode yang sama (`main` `4ae6dd7` dan `92250dd`), cek kontras modal event gagal sekali di satu ukuran layar (INC-08) |
 | Kinerja | 10 dari 11 target terpenuhi (Lighthouse ponsel 100, TBT 52 ms, unduhan awal 916 KB, JS awal 162,6 KB). Belum terpenuhi: waktu sampai interaktif di simulasi 4G 3510 ms (target 2500 ms); run CI sebelumnya pada kode yang sama mendapat 3037 ms |
 
 ---
@@ -67,7 +67,7 @@ Proyek ini dikembangkan menggunakan pendekatan **Iterative & Incremental Phased 
 4. **Fase 4 — Persistensi & Keamanan Papan Peringkat**: Integrasi PostgreSQL Supabase dengan validasi batas kewajaran skor di server, token sesi bertanda tangan **HMAC-SHA256**, dan pembatas laju berbasis database.
 5. **Fase 5 — Polish, Audio, Kontrol Ganda, & Rilis Produksi**: Dukungan penuh keyboard PC + sentuh mobile, sintesis Web Audio, optimasi kompresi PNG, dan deploy Vercel + custom domain.
 
-Setelah rilis, pengembangan dilanjutkan dengan audit bertahap (Fase A–G): kontrol ponsel, Lab Racik, akun username dan password, mode admin, kamera dan garis bantu, serta perbaikan tata letak. Penjelasan lengkap dan alasannya ada di [Model pengembangan](docs/rpl/01-model-pengembangan.md).
+Setelah rilis, pengembangan dilanjutkan dengan perbaikan bertahap (Fase A–G): kontrol ponsel, Lab Racik, akun username dan password, mode admin, kamera dan garis bantu, serta perbaikan tata letak. Penjelasan lengkap dan alasannya ada di [Model pengembangan](docs/rpl/01-model-pengembangan.md).
 
 ---
 

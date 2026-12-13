@@ -6,10 +6,11 @@ Semua angka di dokumen ini berasal dari tes yang benar-benar dijalankan. Tidak a
 
 | Butir | Isi |
 |---|---|
-| Kode yang diuji | commit `975b649`, cabang `audit/mobile-lab-auth`, setelah perbaikan audit D-27 s.d. D-48. Kode ini digabung ke cabang dokumentasi sebagai `d635f9d` tanpa mengubah kode aplikasi |
-| Uji di CI (utama) | GitHub Actions run [49164470874](https://github.com/mechimechirimechi/omeprazone/actions/runs/49164470874) pada `d635f9d`, 13 Des 2026 pukul 21:12–21:19 UTC (14 Des 05:12–05:19 WITA), Ubuntu, Node.js v24.22.3, Chromium Playwright. Kesimpulan run: **lulus** |
-| Uji di CI (pembanding) | run [49154403846](https://github.com/mechimechirimechi/omeprazone/actions/runs/49154403846) pada `975b649`, 13 Des 2026 pukul 19:37–19:43 UTC, kesimpulan **lulus** |
-| Uji lokal | 13 Des 2026 pukul 21:10–21:11 UTC pada `d635f9d`, kontainer Linux, Node.js v22.23.5, tanpa browser (bagian browser hanya dijalankan di CI) |
+| Kode yang diuji | commit `e8c03e0`, setelah perbaikan 13 dan 14 Desember 2026. Kode ini digabung ke cabang dokumentasi sebagai `6bb3e72` tanpa mengubah kode aplikasi |
+| Uji di CI (utama) | GitHub Actions run [49164470874](https://github.com/mechimechirimechi/omeprazone/actions/runs/49164470874) pada `6bb3e72`, 13 Des 2026 pukul 21:12–21:19 UTC (14 Des 05:12–05:19 WITA), Ubuntu, Node.js v24.22.3, Chromium Playwright. Kesimpulan run: **lulus** |
+| Uji di CI (pembanding) | run [49154403846](https://github.com/mechimechirimechi/omeprazone/actions/runs/49154403846) pada `e8c03e0`, 13 Des 2026 pukul 19:37–19:43 UTC, kesimpulan **lulus** |
+| Uji lokal | 13 Des 2026 pukul 21:10–21:11 UTC pada `6bb3e72`, kontainer Linux, Node.js v22.23.5, tanpa browser (bagian browser hanya dijalankan di CI) |
+| Catatan riwayat | Riwayat repo ditulis ulang pada 14 Des 2026 WITA. Hash commit di dokumen ini memakai riwayat baru. Run CI yang dirujuk dijalankan sebelum itu pada hash lama dengan kode aplikasi yang sama, jadi halaman run masih menampilkan hash lama |
 | Kebutuhan acuan | [02-SRS.md](02-SRS.md) |
 
 ---
@@ -29,7 +30,7 @@ Semua angka di dokumen ini berasal dari tes yang benar-benar dijalankan. Tidak a
 | Kinerja | `npm run test:perf` | 10 dari 11 metrik memenuhi target; **waktu sampai interaktif belum** (3510 ms, target ≤ 2500 ms; lihat §6.5) |
 | Kerentanan dependensi | `npm audit` | 0 kerentanan (CI dan lokal) |
 
-Kesimpulan: semua tes fungsional, keamanan, E2E, dan tata letak lulus. Dari 5 metrik kinerja yang gagal di `2894a11`, empat kini memenuhi target. Satu metrik, waktu sampai interaktif pada simulasi ponsel 4G, masih di atas target dan dicatat sebagai insiden terbuka (§7).
+Kesimpulan: semua tes fungsional, keamanan, E2E, dan tata letak lulus. Dari 5 metrik kinerja yang gagal di `b5d4982`, empat kini memenuhi target. Satu metrik, waktu sampai interaktif pada simulasi ponsel 4G, masih di atas target dan dicatat sebagai insiden terbuka (§7).
 
 ---
 
@@ -78,7 +79,7 @@ Tidak diuji otomatis: Supabase produksi yang sebenarnya (RLS diuji di PGlite, ya
 
 ## 3. Pengujian black box
 
-Kolom **Hasil aktual** dan **Status** berasal dari run CI 49164470874 dan run lokal 13 Desember 2026 (UTC) pada `d635f9d`. Semua tes di bawah lulus di kedua run (E2E dan tes browser hanya di CI). Kasus BB-01 sampai BB-42 sudah ada sejak versi `2894a11` dan diuji ulang; BB-43 sampai BB-60 baru.
+Kolom **Hasil aktual** dan **Status** berasal dari run CI 49164470874 dan run lokal 13 Desember 2026 (UTC) pada `6bb3e72`. Semua tes di bawah lulus di kedua run (E2E dan tes browser hanya di CI). Kasus BB-01 sampai BB-42 sudah ada sejak versi `b5d4982` dan diuji ulang; BB-43 sampai BB-60 baru.
 
 ### 3.1 Akun (ECP dan BVA)
 | ID | Fitur | Teknik | Masukan | Hasil yang diharapkan | Hasil aktual | Status | Tes |
@@ -185,14 +186,14 @@ Setiap layar diperiksa otomatis: teks minimal 12 px, tidak ada teks terpotong, t
 ### 4.1 Cakupan kode
 Diukur oleh Vitest dengan penyedia v8 pada berkas yang dipilih di `vitest.config.ts` (modul logika inti dan seluruh `lib/auth`).
 
-| Ukuran | CI (`d635f9d`) | Lokal (`d635f9d`) |
+| Ukuran | CI (`6bb3e72`) | Lokal (`6bb3e72`) |
 |---|---|---|
 | Pernyataan | 70,86 % (963/1359) | 70,78 % (962/1359) |
 | Cabang | 58,74 % (551/938) | 58,63 % (550/938) |
 | Fungsi | 61,56 % (165/268) | 61,56 % (165/268) |
 | Baris | 74,26 % (831/1119) | 74,17 % (830/1119) |
 
-Selisih kecil antara CI dan lokal berasal dari jalur acak uji berbasis properti (fast-check membuat masukan acak di tiap run). Jumlah pernyataan yang diukur naik dari 1251 (di `2894a11`) ke 1359 karena berkas yang sudah diukur bertambah kode, terutama `lib/auth` (hapus akun, admin lanjutan) dan `racik.ts` (grosir).
+Selisih kecil antara CI dan lokal berasal dari jalur acak uji berbasis properti (fast-check membuat masukan acak di tiap run). Jumlah pernyataan yang diukur naik dari 1251 (di `b5d4982`) ke 1359 karena berkas yang sudah diukur bertambah kode, terutama `lib/auth` (hapus akun, admin lanjutan) dan `racik.ts` (grosir).
 
 Cakupan per berkas (run lokal):
 
@@ -221,7 +222,7 @@ Cakupan per berkas (run lokal):
 Modul baru (`peta-dunia.ts`, `kesadaran-npc.ts`, `cahaya.ts`, `shadows.ts`, `lib/skor/*`, `lib/admin/*`) belum dimasukkan ke daftar cakupan di `vitest.config.ts`, jadi tidak ada angka cakupan untuknya. Modul itu tetap diuji lewat tes unit dan keamanan di §3. Ini dicatat sebagai celah (§7, INC-07).
 
 Catatan cakupan rendah:
-- `penyedia-supabase.ts` hanya berjalan dengan Supabase sungguhan, yang tidak tersedia di tes (keputusan D-19). Kebijakan SQL-nya tetap diuji lewat `rls.test.ts` di PGlite, dan logika rute diuji lewat penyedia memori.
+- `penyedia-supabase.ts` hanya berjalan dengan Supabase sungguhan, yang tidak tersedia di tes. Kebijakan SQL-nya tetap diuji lewat `rls.test.ts` di PGlite, dan logika rute diuji lewat penyedia memori.
 - `klien.ts` berjalan di browser dan diuji tidak langsung lewat E2E dan tes browser.
 - `input.ts` dan `input-terpadu.ts` banyak bergantung pada kejadian DOM; jalurnya diuji lewat E2E keyboard dan joystick.
 
@@ -289,7 +290,7 @@ Jalur ini dilalui oleh uji berbasis properti "skor dalam batas, integer, tanpa N
 | Pemindai rahasia | 292 berkas, riwayat git, 31 berkas bundle | 0 temuan | lulus |
 | Dependensi | `npm audit` | 0 kerentanan | lulus |
 
-Risiko sisa yang tidak bisa diuji otomatis di sini: RLS dan fungsi `omz_cabut_sesi` (migrasi `0004`) belum diuji pada Supabase sungguhan, klien yang dimodifikasi masih bisa mengarang rincian skor yang konsisten (D-35), batas per-IP bawaan Supabase Auth, admin tanpa 2FA, dan akun tanpa pemulihan password (lihat [03-SDD.md §8](03-SDD.md#8-desain-keamanan)).
+Risiko sisa yang tidak bisa diuji otomatis di sini: RLS dan fungsi `omz_cabut_sesi` (migrasi `0004`) belum diuji pada Supabase sungguhan, klien yang dimodifikasi masih bisa mengarang rincian skor yang konsisten, batas per-IP bawaan Supabase Auth, admin tanpa 2FA, dan akun tanpa pemulihan password (lihat [03-SDD.md §8](03-SDD.md#8-desain-keamanan)).
 
 ## 6. Pengujian lainnya
 
@@ -315,7 +316,7 @@ Risiko sisa yang tidak bisa diuji otomatis di sini: RLS dan fungsi `omz_cabut_se
 ### 6.5 Kinerja
 Diukur oleh `scripts/perf.mjs` di runner CI dengan simulasi Lighthouse mobile (jaringan 4G simulasi) dan perlambatan CPU 4× lewat Chromium. Ini bukan pengukuran di ponsel fisik.
 
-| Metrik | `2894a11` (CI 49052849022) | `975b649` (CI 49154403846) | `d635f9d` (CI 49164470874) | Target | Status terbaru |
+| Metrik | `b5d4982` (CI 49052849022) | `e8c03e0` (CI 49154403846) | `6bb3e72` (CI 49164470874) | Target | Status terbaru |
 |---|---|---|---|---|---|
 | JS awal sampai menu (gzip) | 195,4 KB | 162,6 KB | 162,6 KB | ≤ 200 KB | memenuhi |
 | Lighthouse Performance (mobile, menu) | 78 | 100 | 100 | ≥ 90 | memenuhi |
@@ -330,26 +331,26 @@ Diukur oleh `scripts/perf.mjs` di runner CI dengan simulasi Lighthouse mobile (j
 | Pertumbuhan heap setelah shift penuh dipercepat | 0,6 MB | 1,1 MB | 1,1 MB | ≤ 15 MB | memenuhi |
 | Jumlah metrik memenuhi target | 6 dari 11 | 10 dari 11 | 10 dari 11 | | |
 
-Kode aplikasi di `975b649` dan `d635f9d` sama, jadi perbedaan TBT, TTI, FPS CPU 4×, dan long task antara kedua kolom adalah variasi antar-run di runner CI. Catatan audit D-40 menyebut 3 run lokal dengan browser mendapat TTI 2051–2055 ms (memenuhi target); run itu tidak bisa diulang di lingkungan dokumentasi ini karena tidak ada browser, jadi yang dilaporkan di sini hanya angka CI.
+Kode aplikasi di `e8c03e0` dan `6bb3e72` sama, jadi perbedaan TBT, TTI, FPS CPU 4×, dan long task antara kedua kolom adalah variasi antar-run di runner CI. Catatan pengembang menyebut 3 run lokal dengan browser mendapat TTI 2051–2055 ms (memenuhi target); run itu tidak bisa diulang di lingkungan dokumentasi ini karena tidak ada browser, jadi yang dilaporkan di sini hanya angka CI.
 
-Pengukuran lokal (tanpa browser) pada `d635f9d`: JS awal 162,6 KB gzip, CSS 10 KB gzip, font 0 KB, seluruh chunk JS 409,4 KB gzip.
+Pengukuran lokal (tanpa browser) pada `6bb3e72`: JS awal 162,6 KB gzip, CSS 10 KB gzip, font 0 KB, seluruh chunk JS 409,4 KB gzip.
 
 ---
 
 ## 7. Laporan insiden (*Test Incident Report*)
 
-| ID | Ditemukan | Uraian | Tingkat | Status di `d635f9d` |
+| ID | Ditemukan | Uraian | Tingkat | Status di `6bb3e72` |
 |---|---|---|---|---|
-| INC-01 | CI `ba6de7d`, 12 Des 2026 | `test:layout` 11 gagal: teks 11 px di langkah Lab Racik (6 perangkat), nama unit terpotong di Pilih Unit (3 ponsel), dialog Akun perlu gulir (2 ponsel) | Sedang | **Selesai** (commit `2b220bb`) |
-| INC-02 | CI `fb25ec8`, 13 Des 2026 | `test:layout` 7 gagal: subjudul Perpustakaan terpotong (6 perangkat); kontras 3,09:1 pada bilah vitalitas kritis yang berkedip di rekap (tablet) | Sedang | **Selesai** (commit `35defb0`, `2894a11`) |
-| INC-03 | Audit AUD-24 | satu nilai `localStorage` rusak mereset semua pengaturan | Rendah | **Selesai** (commit `f5b968b`, tes `store-penyimpanan.test.ts`) |
-| INC-04 | CI `2894a11`, 13 Des 2026 | 5 metrik kinerja di luar target: Lighthouse 78, TBT 1041 ms, transfer awal 1207 KB, TTI 7337 ms, long task 302 ms | Sedang | **Sebagian selesai**: Lighthouse, TBT, transfer awal, dan long task memenuhi target sejak D-28, D-37, D-40, D-47. Lihat INC-06 untuk TTI |
+| INC-01 | CI `51922f7`, 12 Des 2026 | `test:layout` 11 gagal: teks 11 px di langkah Lab Racik (6 perangkat), nama unit terpotong di Pilih Unit (3 ponsel), dialog Akun perlu gulir (2 ponsel) | Sedang | **Selesai** (commit `2c8c67c`) |
+| INC-02 | CI `529df71`, 13 Des 2026 | `test:layout` 7 gagal: subjudul Perpustakaan terpotong (6 perangkat); kontras 3,09:1 pada bilah vitalitas kritis yang berkedip di rekap (tablet) | Sedang | **Selesai** (commit `0fec624`, `b5d4982`) |
+| INC-03 | pemeriksaan kode | satu nilai `localStorage` rusak mereset semua pengaturan | Rendah | **Selesai** (commit `88621ef`, tes `store-penyimpanan.test.ts`) |
+| INC-04 | CI `b5d4982`, 13 Des 2026 | 5 metrik kinerja di luar target: Lighthouse 78, TBT 1041 ms, transfer awal 1207 KB, TTI 7337 ms, long task 302 ms | Sedang | **Sebagian selesai**: Lighthouse, TBT, transfer awal, dan long task memenuhi target setelah perbaikan kinerja 13 dan 14 Des 2026. Lihat INC-06 untuk TTI |
 | INC-05 | analisis white box | jalur bintang skor tidak diuji dengan nilai pasti; cakupan cabang `scoring.ts` 72,72 % | Rendah | **Terbuka** (saran: tambah tes tabel keputusan untuk 6 jalur) |
-| INC-06 | CI `975b649` dan `d635f9d`, 13 Des 2026 | waktu sampai interaktif (4G simulasi) 3037 ms dan 3510 ms, target ≤ 2500 ms. Audit D-40 melaporkan 2051–2055 ms di run lokal dengan browser | Rendah | **Terbuka** |
+| INC-06 | CI `e8c03e0` dan `6bb3e72`, 13 Des 2026 | waktu sampai interaktif (4G simulasi) 3037 ms dan 3510 ms, target ≤ 2500 ms. Catatan pengembang menyebut 2051–2055 ms di run lokal dengan browser | Rendah | **Terbuka** |
 | INC-07 | analisis white box | modul baru (`peta-dunia`, `kesadaran-npc`, `cahaya`, `shadows`, `lib/skor`, `lib/admin`) tidak masuk daftar cakupan `vitest.config.ts` | Rendah | **Terbuka** (saran: tambahkan ke daftar cakupan) |
-| INC-08 | CI `493d291` (main, run 49165606671) dan `24335f5` (run 49165591242, dua percobaan), 14 Des 2026 WITA | `test:layout` kasus "HUD, modal pertanyaan, event, telepon, rekap" gagal di cek kontras tombol modal event: rasio 1,25 sampai 2,66 (target 4,5:1), di `mobile-640` lalu `iphone-844`. Warna yang terbaca berbeda tiap run, sehingga kemungkinan terukur saat animasi modal belum selesai. Kode aplikasi sama dengan `975b649` dan `d635f9d` yang lulus | Sedang | **Terbuka** (tidak stabil; perlu diperiksa di kode, bukan di dokumen) |
+| INC-08 | CI `4ae6dd7` (main, run 49165606671) dan `92250dd` (run 49165591242, dua percobaan), 14 Des 2026 WITA | `test:layout` kasus "HUD, modal pertanyaan, event, telepon, rekap" gagal di cek kontras tombol modal event: rasio 1,25 sampai 2,66 (target 4,5:1), di `mobile-640` lalu `iphone-844`. Warna yang terbaca berbeda tiap run, sehingga kemungkinan terukur saat animasi modal belum selesai. Kode aplikasi sama dengan `e8c03e0` dan `6bb3e72` yang lulus | Sedang | **Terbuka** (tidak stabil; perlu diperiksa di kode, bukan di dokumen) |
 
-Riwayat run CI di cabang ini: `ba6de7d` gagal di uji tata letak (11 kasus), `fb25ec8` gagal di uji tata letak (7 kasus), `2894a11` lulus. Setelah itu run `0c4249c`, `31d6426`, `6c90187`, `c3914ff`, `975b649`, dan `d635f9d` semuanya **lulus** (`test:perf` menulis laporan dan tidak menggagalkan run). Run berikutnya pada kode yang sama, yaitu `main` `493d291` dan commit dokumen `24335f5`, **gagal** di satu kasus tata letak (INC-08).
+Riwayat run CI di cabang ini: `51922f7` gagal di uji tata letak (11 kasus), `529df71` gagal di uji tata letak (7 kasus), `b5d4982` lulus. Setelah itu run `f166d9f`, `f0229b7`, `7ac4cfa`, `e8c03e0`, dan `6bb3e72` semuanya **lulus** (`test:perf` menulis laporan dan tidak menggagalkan run). Run berikutnya pada kode yang sama, yaitu `main` `4ae6dd7` dan commit dokumen `92250dd`, **gagal** di satu kasus tata letak (INC-08).
 
 ---
 
@@ -360,7 +361,7 @@ Riwayat run CI di cabang ini: `ba6de7d` gagal di uji tata letak (11 kasus), `fb2
 | Kesesuaian fungsional | kelengkapan, ketepatan | 227 tes Vitest, 56 kasus E2E, 60 kasus black box di §3 | Baik: semua lulus |
 | Efisiensi kinerja | perilaku waktu, pemakaian sumber daya | §6.5: Lighthouse 100, FPS 60 / 43, heap +1,1 MB, JS awal 162,6 KB, transfer awal 916 KB | Baik, kecuali waktu sampai interaktif di simulasi 4G (3510 ms, target 2500 ms) |
 | Kompatibilitas | koeksistensi, interoperabilitas | 6 profil perangkat Playwright; API JSON standar | Baik |
-| Kemampuan interaksi (dulu *usability*) | operabilitas, perlindungan dari kesalahan, keterlibatan, inklusivitas | `test:layout` 35/35 di `d635f9d` (teks ≥ 12 px, tanpa terpotong, kontras ≥ 4,5:1, axe), tutorial bisa diselesaikan | Baik, tetapi cek kontras modal event tidak stabil di run berikutnya (INC-08) |
+| Kemampuan interaksi (dulu *usability*) | operabilitas, perlindungan dari kesalahan, keterlibatan, inklusivitas | `test:layout` 35/35 di `6bb3e72` (teks ≥ 12 px, tanpa terpotong, kontras ≥ 4,5:1, axe), tutorial bisa diselesaikan | Baik, tetapi cek kontras modal event tidak stabil di run berikutnya (INC-08) |
 | Keandalan | kematangan, toleransi kesalahan | bot 10/10, game tetap jalan tanpa Supabase, layanan gagal-tertutup 503, `localStorage` rusak tidak mereset semua, aset gagal dicoba ulang dengan gambar cadangan | Baik |
 | Keamanan | kerahasiaan, integritas, akuntabilitas, autentisitas, ketahanan | 100 + 2 tes keamanan, 0 rahasia, 0 kerentanan, log audit admin, validasi rincian skor, ekspor CSV aman | Baik, dengan risiko sisa di §5 |
 | Kemudahan pemeliharaan | modularitas, kemampuan diuji, kemampuan dianalisis | TypeScript strict, lint lulus, angka terpusat di `balance.ts`, penyedia memori untuk tes, modul peta dan NPC murni tanpa DOM | Baik; cakupan cabang total 58,74 % masih bisa dinaikkan |
@@ -377,7 +378,7 @@ npx playwright install --with-deps chromium   # sekali, untuk E2E/layout/kinerja
 npm run test:all    # lint, typecheck, build, unit, keamanan, e2e, layout, kinerja, lalu laporan
 ```
 
-Perintah per bagian ada di tabel §1. Laporan HTML dan JSON ditulis ke folder `reports/` (tidak di-commit), dan ringkasan terakhir ke `docs/audit/TEST_REPORT.md`.
+Perintah per bagian ada di tabel §1. Laporan HTML dan JSON ditulis ke folder `reports/` (tidak di-commit), dan ringkasan teks ke `reports/TEST_REPORT.md` oleh `scripts/test-report.mjs`.
 
 ## Rujukan
 - ISO/IEC/IEEE 29119-3:2021, *Software and systems engineering — Software testing — Part 3: Test documentation*.

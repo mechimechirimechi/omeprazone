@@ -5,9 +5,9 @@ Dokumen ini menjelaskan model pengembangan yang dipakai OmepraZone dan bukti yan
 | Butir | Isi |
 |---|---|
 | Produk | OmepraZone, game web simulasi pelayanan farmasi rumah sakit |
-| Versi kode acuan | commit `975b649` di cabang `audit/mobile-lab-auth` (14 Desember 2026 WITA) |
+| Versi kode acuan | commit `e8c03e0` (14 Desember 2026 WITA) |
 | Disusun | 13 Desember 2026, diperbarui 14 Desember 2026 |
-| Sumber bukti | `README.md` bagian 2, riwayat git, `docs/audit/AUDIT_LOG.md`, `docs/audit/DECISIONS.md`, `docs/audit/BACKLOG.md`, `.github/workflows/ci.yml` |
+| Sumber bukti | `README.md` bagian 2, riwayat git, `.github/workflows/ci.yml` |
 
 ## 1. Model yang dipakai
 
@@ -29,20 +29,20 @@ README bagian 2 mencatat lima fase sebelum rilis. Riwayat git repo ini dimulai d
 | 4 | Persistensi dan keamanan papan peringkat | Supabase Postgres, batas kewajaran skor di server, token HMAC-SHA256, pembatas laju di database |
 | 5 | Polish dan rilis | kontrol keyboard dan sentuh, audio Web Audio, kompresi PNG, deploy Vercel |
 
-### 2.2 Fase audit (setelah rilis, cabang `audit/mobile-lab-auth`)
+### 2.2 Fase perbaikan (setelah rilis)
 
-Setelah rilis, pengembangan dilanjutkan dengan fase audit A sampai G. Tiap fase punya tujuan, keputusan tercatat (`D-01` sampai `D-48` di `docs/audit/DECISIONS.md`), dan hasil tes di `docs/audit/AUDIT_LOG.md`.
+Setelah rilis, pengembangan dilanjutkan dengan fase perbaikan A sampai G. Tiap fase punya tujuan, perubahan kode yang diuji, dan hasil tes di CI.
 
 | Fase | Commit utama (12–13 Des 2026) | Inkremen |
 |---|---|---|
-| A–C | `5719b8d`, `f4b0e23`, `6aad81e`, `e14b3be` | infrastruktur tes (Vitest, fast-check, Playwright, pemindai rahasia, CI), kontrol sentuh joystick, skala z-index, ukuran teks minimal |
-| D | `2de312e` | aset dan animasi dimuat bertahap, service worker, skrip `test:perf` |
-| E | `cdf4fd0`, `de090c9`, `a22a7b8`, `a1c6e1c` | Lab Racik, 8 resep edukasi, buku resep saku dan perpustakaan, tes unit/integrasi/e2e |
-| F | `4ea13b4`, `201ec7d`, `2337324`, `2fb3835`, `b2fe232` | akun username + password, papan peringkat global khusus akun, CSP ber-nonce, tes keamanan |
-| G dan lanjutan | `0da161b`, `9e8ac91`, `36a5e24`, `3f4a103`, `c984906`, `ba6de7d` | bot headless, sprite WebP, gaya jendela piksel pastel, tata letak rapat, kontras warna, mode admin |
-| Lanjutan (12–13 Des 2026) | `46a0ede`, `2b220bb`, `fb25ec8`, `f5b968b`, `35defb0`, `2894a11` | perbaikan admin, HUD ponsel satu baris, kamera mengikuti pemain, garis bantu cahaya, pencahayaan per ruangan, pengaturan lokal dibaca per kunci, perbaikan tata letak sampai uji tata letak lulus |
-| Peta gabungan dan NPC (13 Des 2026) | `478c7a1`, `5f448f4`, `9c6b5fb`, `1f5461f`, `c73fc5b`, `083a506`, `f28effd`, `bf476b0`, `59936ab`, `5a1a124`, `b6ae22f`, `afc1df8` | peta gabungan dengan notifikasi tupoksi (D-27), cahaya dinamis dan animasi Lab (D-29, D-30), gerak halus (D-31), hapus akun (D-32), admin lanjutan (D-33), NPC bekerja sesuai tupoksi (D-34, D-38, D-39), validasi skor dari rincian (D-35), racikan grosir (D-36), perbaikan kinerja menu (D-28, D-37, D-40) |
-| Audit lanjutan (14 Des 2026 WITA) | `7c640a0`, `52a2aab`, `94a1d1f`, `ce3c33f`, `0c4249c`, `31d6426`, `6c90187`, `975b649` | pasien hanya di ruang tunggu dan loket 2 (D-41), Ezra membawa paket (D-42), bayangan barang dan aset coba ulang (D-43, D-44), tirai transisi tutorial (D-45), bantuan Mudah setengah waktu (D-46), render menu dikurangi (D-47), keluhan pasien dibawa staf (D-48) |
+| A–C | `af7749c`, `669376d`, `924c2f2`, `00694d4` | infrastruktur tes (Vitest, fast-check, Playwright, pemindai rahasia, CI), kontrol sentuh joystick, skala z-index, ukuran teks minimal |
+| D | `9092555` | aset dan animasi dimuat bertahap, service worker, skrip `test:perf` |
+| E | `6a5243e`, `ddfcf72`, `4394149`, `d62550d` | Lab Racik, 8 resep edukasi, buku resep saku dan perpustakaan, tes unit/integrasi/e2e |
+| F | `2b9e681`, `7d126a6`, `9a9e89d`, `4424f95`, `c94518d` | akun username + password, papan peringkat global khusus akun, CSP ber-nonce, tes keamanan |
+| G dan lanjutan | `8258aaa`, `d5a4142`, `5c02e69`, `e23cd97`, `6663e06`, `51922f7` | bot headless, sprite WebP, gaya jendela piksel pastel, tata letak rapat, kontras warna, mode admin |
+| Lanjutan (12–13 Des 2026) | `a5eccdb`, `2c8c67c`, `529df71`, `88621ef`, `0fec624`, `b5d4982` | perbaikan admin, HUD ponsel satu baris, kamera mengikuti pemain, garis bantu cahaya, pencahayaan per ruangan, pengaturan lokal dibaca per kunci, perbaikan tata letak sampai uji tata letak lulus |
+| Peta gabungan dan NPC (13 Des 2026) | `68c024a`, `c8612ca`, `b324a70`, `bb362ba`, `3e58cb2`, `4366de0`, `0b8004d`, `6326fe7`, `957f752`, `32b7d58`, `443cee9`, `52b0d89` | peta gabungan dengan notifikasi tupoksi, cahaya dinamis dan animasi Lab, gerak halus, hapus akun, admin lanjutan, NPC bekerja sesuai tupoksi, validasi skor dari rincian, racikan grosir, perbaikan kinerja menu |
+| Perbaikan lanjutan (14 Des 2026 WITA) | `b61adf9`, `2664ce9`, `148da17`, `c0c9640`, `f166d9f`, `f0229b7`, `7ac4cfa`, `e8c03e0` | pasien hanya di ruang tunggu dan loket 2, Ezra membawa paket, bayangan barang dan aset coba ulang, tirai transisi tutorial, bantuan Mudah setengah waktu, render menu dikurangi, keluhan pasien dibawa staf |
 
 Setiap inkremen disertai tes otomatis di commit yang sama atau sesudahnya (`test(...)`), dan CI GitHub Actions (`.github/workflows/ci.yml`) menjalankan `npm run test:all` pada setiap push ke `main` dan `audit/**` serta setiap pull request.
 
@@ -51,7 +51,7 @@ Setiap inkremen disertai tes otomatis di commit yang sama atau sesudahnya (`test
 1. **Fitur bisa dipecah jadi unit mandiri.** Lima unit farmasi berbagi engine, stat, dan skor yang sama, sehingga bisa ditambah satu per satu (fase 3) tanpa membongkar inti.
 2. **Umpan balik cepat dari versi yang bisa dimainkan.** Setelah fase 2, game sudah bisa dimainkan di unit Kasir; fase berikutnya menambah isi, bukan menunggu semuanya selesai seperti model Waterfall.
 3. **Risiko ditangani bertahap.** Hal yang berisiko (keamanan skor, akun, kinerja mobile) dikerjakan di fase sendiri dengan tes khusus (fase 4, F, D).
-4. **Keputusan terdokumentasi per iterasi.** `DECISIONS.md` dan `BACKLOG.md` menunjukkan sisa pekerjaan dibawa ke iterasi berikutnya, ciri khas pengembangan iteratif.
+4. **Keputusan terdokumentasi per iterasi.** Keputusan dan sisa pekerjaan tiap fase dibawa ke iterasi berikutnya, ciri khas pengembangan iteratif.
 
 ## 4. Mengapa bukan model lain
 
@@ -65,11 +65,11 @@ Setiap inkremen disertai tes otomatis di commit yang sama atau sesudahnya (`test
 
 ```mermaid
 flowchart LR
-  A["Tentukan tujuan fase<br/>(BACKLOG / temuan audit)"] --> B["Catat keputusan<br/>(DECISIONS D-xx)"]
+  A["Tentukan tujuan fase<br/>(daftar pekerjaan / temuan)"] --> B["Catat keputusan"]
   B --> C["Implementasi<br/>(feat / fix / perf)"]
   C --> D["Tes otomatis<br/>(test: unit, e2e, security)"]
   D --> E["CI GitHub Actions<br/>npm run test:all"]
-  E --> F["Catat hasil<br/>(AUDIT_LOG)"]
+  E --> F["Catat hasil<br/>(laporan tes)"]
   F --> A
 ```
 

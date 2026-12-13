@@ -1,6 +1,6 @@
 # 04. Diagram UML, ERD, DFD, Flowchart, dan User Flow
 
-Semua diagram ditulis dalam Mermaid supaya tampil langsung di GitHub dan ikut berubah bersama kode. Sumber setiap diagram adalah kode pada commit `975b649` (14 Desember 2026 WITA); nama berkas disebut di bawah tiap diagram.
+Semua diagram ditulis dalam Mermaid supaya tampil langsung di GitHub dan ikut berubah bersama kode. Sumber setiap diagram adalah kode pada commit `e8c03e0` (14 Desember 2026 WITA); nama berkas disebut di bawah tiap diagram.
 
 Mermaid tidak punya jenis diagram khusus untuk Use Case dan DFD, jadi keduanya digambar dengan `flowchart` memakai notasi yang setara (lihat keterangan di bagian masing-masing).
 
@@ -373,7 +373,7 @@ sequenceDiagram
 ```
 
 ### 4.5 Admin mereset password pemain
-Sumber: `lib/admin/rute.ts`, `lib/auth/penyedia-supabase.ts`, `supabase/migrations/0004_admin_lanjutan.sql`, D-33.
+Sumber: `lib/admin/rute.ts`, `lib/auth/penyedia-supabase.ts`, `supabase/migrations/0004_admin_lanjutan.sql`.
 
 ```mermaid
 sequenceDiagram
@@ -539,7 +539,7 @@ flowchart TD
 ```
 
 ### 6.4 Cara staf NPC menghubungi karakter
-Sumber: `caraNpcMenghubungi` di `lib/game/kesadaran-npc.ts`, D-34, D-39.
+Sumber: `caraNpcMenghubungi` di `lib/game/kesadaran-npc.ts`.
 
 ```mermaid
 flowchart TD

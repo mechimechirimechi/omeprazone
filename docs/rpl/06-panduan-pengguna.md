@@ -1,6 +1,6 @@
 # 06. Panduan Pengguna (User Manual)
 
-> **Catatan:** tampilan bisa berubah di versi berikutnya. Panduan ini mengikuti kode pada commit `975b649` (14 Desember 2026 WITA). Nama tombol ditulis persis seperti di layar.
+> **Catatan:** tampilan bisa berubah di versi berikutnya. Panduan ini mengikuti kode pada commit `e8c03e0` (14 Desember 2026 WITA). Nama tombol ditulis persis seperti di layar.
 
 OmepraZone adalah game simulasi apoteker rumah sakit. Kamu bertugas satu shift (08:00–17:00 waktu game) di salah satu dari lima unit farmasi, melayani pasien dengan tepat, dan menjaga tenaga, moral, serta ketenangan ruangan.
 
