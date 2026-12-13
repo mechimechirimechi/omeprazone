@@ -175,3 +175,11 @@ Permintaan pemilik 2026-12-13: NPC tidak diam, bekerja melayani pasien sesuai tu
 - Target takaran tiap bahan dikali kelipatan; toleransi mutlak (±0,5 bagian) tidak ikut dikali sehingga batch besar lebih sulit. Batas penggeser ikut target berlipat. Waktu ideal bertambah 35% per kelipatan, kesabaran pesanan +20 detik per kelipatan, dan bonus uang +20 per kelipatan bila hasil minimal 2★. Semua angka di `LAB_BALANCE.grosir`.
 - Kelipatan berasal dari pesanan di engine dan disaring (`kaliAman`, bilangan bulat 1–3); nilai `kali` dari UI diabaikan. Mode e2e yang memaksa racikan selalu memakai batch biasa supaya tes deterministik.
 - UI: label "Grosir ×N" di kepala Lab Racik, petunjuk kuning saat menakar, chip pesanan "RACIKAN GROSIR ×N", dan teks tugas yang menyebut kelipatan. Buku resep saku tetap menampilkan takaran dasar.
+
+## D-37 — Kerja per frame diorama menu dikurangi demi TBT dan TTI
+
+- Lighthouse (CPU 4× disimulasikan) mencatat frame diorama menu sebagai long task 52–56 ms berulang, sehingga tidak pernah ada jendela tenang 5 detik dan waktu interaktif mundur.
+- Diorama kini dua kanvas bertumpuk: alas statis (lantai, dinding, bayangan perabot) digambar sekali per ukuran layar, kanvas animasi di atasnya hanya dibersihkan lalu diisi perabot dan tokoh. Salinan penuh lantai tiap frame hilang. Tampilan tidak berubah.
+- Layer bayangan hanya membersihkan dan menggabungkan kotak yang terisi bayangan (dulu seluruh 960×540 tiap frame). Berlaku juga untuk engine; hasil gambar sama.
+- Lencana status staf dipanggang sekali per teks/warna/dpr; tidak lagi mengatur font dan mengukur teks tiap frame. Cache dikosongkan saat font web selesai dimuat.
+- Persentase pemuatan diperbarui per langkah 10%, mengurangi render ulang layar pembuka saat halaman baru dimuat.

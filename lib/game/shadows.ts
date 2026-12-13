@@ -62,7 +62,15 @@ export function renderShadows(
 
   lctx.setTransform(1, 0, 0, 1, 0, 0);
   lctx.imageSmoothingEnabled = false;
-  lctx.clearRect(0, 0, layer.width, layer.height);
+  // Hanya area yang berubah yang dibersihkan & digabung (bukan seluruh layer tiap frame):
+  // hasil gambar sama persis, kerja piksel jauh lebih sedikit.
+  const kini = kotakBayangan(shadows, layer.width, layer.height);
+  const lalu = kotakTerakhir.get(layer);
+  const bersih = gabungKotak(lalu ?? null, kini);
+  if (bersih) lctx.clearRect(bersih.x, bersih.y, bersih.w, bersih.h);
+  if (kini) kotakTerakhir.set(layer, kini);
+  else kotakTerakhir.delete(layer);
+  if (!kini) return;
   lctx.fillStyle = "#000000";
 
   for (const s of shadows) {
@@ -80,14 +88,73 @@ export function renderShadows(
   ctx.clip();
   ctx.globalAlpha = alpha;
   ctx.imageSmoothingEnabled = false;
+  // Layer berukuran logis: piksel layer dipetakan 1:1 ke koordinat logis kanvas tujuan
+  const skalaX = CANVAS_BALANCE.logicalWidth / layer.width;
+  const skalaY = CANVAS_BALANCE.logicalHeight / layer.height;
   ctx.drawImage(
     layer,
-    0,
-    0,
-    CANVAS_BALANCE.logicalWidth,
-    CANVAS_BALANCE.logicalHeight,
+    kini.x,
+    kini.y,
+    kini.w,
+    kini.h,
+    kini.x * skalaX,
+    kini.y * skalaY,
+    kini.w * skalaX,
+    kini.h * skalaY,
   );
   ctx.restore();
+}
+
+interface KotakPiksel {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** Kotak terakhir yang terisi bayangan per layer, untuk dibersihkan pada panggilan berikutnya. */
+const kotakTerakhir = new WeakMap<HTMLCanvasElement, KotakPiksel>();
+
+/** Kotak pembatas semua elips (dengan sedikit margin), dijepit ke ukuran layer. */
+export function kotakBayangan(
+  shadows: readonly ShadowSpec[],
+  lebar: number,
+  tinggi: number,
+): KotakPiksel | null {
+  if (shadows.length === 0) return null;
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const s of shadows) {
+    const rx = Math.max(2, Math.round(s.rx)) + 2;
+    const ry = Math.max(1, Math.round(s.ry)) + 2;
+    const cx = Math.round(s.x);
+    const cy = Math.round(s.y);
+    x0 = Math.min(x0, cx - rx);
+    y0 = Math.min(y0, cy - ry);
+    x1 = Math.max(x1, cx + rx);
+    y1 = Math.max(y1, cy + ry);
+  }
+  const x = Math.max(0, Math.floor(x0));
+  const y = Math.max(0, Math.floor(y0));
+  const kanan = Math.min(lebar, Math.ceil(x1));
+  const bawah = Math.min(tinggi, Math.ceil(y1));
+  if (kanan <= x || bawah <= y) return null;
+  return { x, y, w: kanan - x, h: bawah - y };
+}
+
+function gabungKotak(a: KotakPiksel | null, b: KotakPiksel | null): KotakPiksel | null {
+  if (!a) return b;
+  if (!b) return a;
+  const x = Math.min(a.x, b.x);
+  const y = Math.min(a.y, b.y);
+  return {
+    x,
+    y,
+    w: Math.max(a.x + a.w, b.x + b.w) - x,
+    h: Math.max(a.y + a.h, b.y + b.h) - y,
+  };
 }
 
 /**

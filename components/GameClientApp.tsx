@@ -49,7 +49,12 @@ export function GameClientApp() {
     if (startedPreloadRef.current) return;
     startedPreloadRef.current = true;
 
+    // Persentase diperbarui per langkah 10% saja: tiap pembaruan store memicu render ulang
+    // layar pembuka, dan puluhan render kecil saat halaman baru dimuat menunda waktu interaktif.
+    let persenTerakhir = -1;
     void preloadAllAssets((percent) => {
+      if (percent < 100 && percent - persenTerakhir < 10) return;
+      persenTerakhir = percent;
       setLoadProgress(percent, false);
     }).then((registry) => {
       setAssetRegistry(registry);
