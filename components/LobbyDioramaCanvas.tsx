@@ -259,6 +259,8 @@ export function LobbyDioramaCanvas({
   className = "",
 }: LobbyDioramaCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  /** Kanvas alas statis (lantai, dinding, bayangan perabot) di bawah kanvas animasi. */
+  const alasRef = useRef<HTMLCanvasElement | null>(null);
   const modeRef = useRef<DioramaFocusMode>(mode);
 
   useEffect(() => {
@@ -292,9 +294,11 @@ export function LobbyDioramaCanvas({
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    const alas = alasRef.current;
+    if (!canvas || !alas) return;
     const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+    const alasCtx = alas.getContext("2d");
+    if (!ctx || !alasCtx) return;
 
     // Pre-warm gambar utama diorama secara asinkron
     for (const url of Object.values(ASSET_URL_BY_ID)) {
@@ -357,6 +361,10 @@ export function LobbyDioramaCanvas({
       if (canvas.width !== targetW || canvas.height !== targetH) {
         canvas.width = targetW;
         canvas.height = targetH;
+      }
+      if (alas.width !== targetW || alas.height !== targetH) {
+        alas.width = targetW;
+        alas.height = targetH;
       }
     };
     syncResolution();
@@ -490,9 +498,42 @@ export function LobbyDioramaCanvas({
       }
     };
 
-    const cacheLantai: { kanvas: HTMLCanvasElement | null; kunci: string } = {
-      kanvas: null,
-      kunci: "",
+    /** Kunci ukuran saat alas statis terakhir digambar ("" = belum). */
+    let kunciAlas = "";
+    /**
+     * Lencana status staf dipanggang sekali per teks/warna/dpr: mengatur font dan mengukur
+     * teks di kanvas tiap frame mahal. Cache dikosongkan saat font web selesai dimuat.
+     */
+    const cacheLencana = new Map<string, { kanvas: HTMLCanvasElement; lebar: number }>();
+    const kosongkanLencana = () => cacheLencana.clear();
+    document.fonts?.addEventListener?.("loadingdone", kosongkanLencana);
+    const lencana = (teks: string, warna: string) => {
+      const kunci = `${teks}|${warna}|${dpr}`;
+      const ada = cacheLencana.get(kunci);
+      if (ada) return ada;
+      const ukur = document.createElement("canvas").getContext("2d");
+      if (!ukur) return null;
+      ukur.font = fontKanvas(12);
+      const lebar = Math.ceil(ukur.measureText(teks).width + 10);
+      const k = document.createElement("canvas");
+      k.width = Math.ceil(lebar * dpr);
+      k.height = Math.ceil(13 * dpr);
+      const c = k.getContext("2d");
+      if (!c) return null;
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      c.fillStyle = "#121526";
+      c.fillRect(0, 0, lebar, 13);
+      c.strokeStyle = warna;
+      c.lineWidth = 1.5;
+      c.strokeRect(1, 1, lebar - 2, 11);
+      c.font = fontKanvas(12);
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.fillStyle = "#F2F4F7";
+      c.fillText(teks, lebar / 2, 6.5);
+      const hasil = { kanvas: k, lebar };
+      cacheLencana.set(kunci, hasil);
+      return hasil;
     };
     const specBayangan = (ax: number, ay: number, rx: number, ry: number): ShadowSpec => ({
       x: Math.round(ax + SHADOW_BALANCE.lightOffsetX),
@@ -623,6 +664,23 @@ export function LobbyDioramaCanvas({
       const padCols = Math.ceil(viewOffsetX / tileSize) + 2;
       const padRows = Math.ceil((viewOffsetY + gridOffsetY) / tileSize) + 2;
 
+      // Lantai, dinding, dan bayangan perabot statis digambar sekali ke kanvas alas di bawah
+      // (per ukuran kanvas). Kanvas animasi di atasnya transparan: tiap frame cukup dibersihkan
+      // lalu diisi perabot dan tokoh, tanpa menyalin ulang seluruh lantai (backlog kecepatan).
+      const kunciCache = `${canvas.width}x${canvas.height}x${dpr}x${viewOffsetX}x${viewOffsetY}`;
+      const lantaiSiap =
+        getCachedImage(ASSET_URL_BY_ID["tiles-pharmacy-extras"]!) !== null &&
+        getCachedImage(ASSET_URL_BY_ID["tiles-hospital"]!) !== null;
+      if (kunciAlas !== kunciCache && lantaiSiap) {
+        alasCtx.setTransform(dpr, 0, 0, dpr, dpr * viewOffsetX, dpr * viewOffsetY);
+        alasCtx.imageSmoothingEnabled = false;
+        gambarLantaiDanBayanganStatis(alasCtx, padCols, padRows);
+        gambarDinding(alasCtx, padCols);
+        kunciAlas = kunciCache;
+      }
+
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.setTransform(
         dpr,
         0,
@@ -632,33 +690,8 @@ export function LobbyDioramaCanvas({
         dpr * viewOffsetY,
       );
       ctx.imageSmoothingEnabled = false;
-
-      // Lantai + bayangan perabot statis "dipanggang" sekali ke kanvas cache (per ukuran kanvas);
-      // tiap frame cukup satu drawImage + bayangan pejalan (backlog kecepatan, D-28).
-      const kunciCache = `${canvas.width}x${canvas.height}x${dpr}x${viewOffsetX}x${viewOffsetY}`;
-      const lantaiSiap =
-        getCachedImage(ASSET_URL_BY_ID["tiles-pharmacy-extras"]!) !== null &&
-        getCachedImage(ASSET_URL_BY_ID["tiles-hospital"]!) !== null;
-      if (cacheLantai.kunci !== kunciCache && lantaiSiap) {
-        const k = cacheLantai.kanvas ?? document.createElement("canvas");
-        k.width = canvas.width;
-        k.height = canvas.height;
-        const kc = k.getContext("2d");
-        if (kc) {
-          kc.setTransform(dpr, 0, 0, dpr, dpr * viewOffsetX, dpr * viewOffsetY);
-          kc.imageSmoothingEnabled = false;
-          gambarLantaiDanBayanganStatis(kc, padCols, padRows);
-          gambarDinding(kc, padCols);
-          cacheLantai.kanvas = k;
-          cacheLantai.kunci = kunciCache;
-        }
-      }
-      if (cacheLantai.kanvas && cacheLantai.kunci === kunciCache) {
-        ctx.save();
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.drawImage(cacheLantai.kanvas, 0, 0);
-        ctx.restore();
-      } else {
+      if (kunciAlas !== kunciCache) {
+        // Alas belum siap (ubin belum terunduh / ukuran baru): gambar langsung seperti dulu
         gambarLantaiDanBayanganStatis(ctx, padCols, padRows);
         gambarDinding(ctx, padCols);
       }
@@ -880,22 +913,12 @@ export function LobbyDioramaCanvas({
             // Badge status kecil saat staf berhenti melayani stasiun (hanya di Splash / Menu)
             const wp = w.waypoints[w.wpIndex];
             if (!w.moving && wp?.badge && modeRef.current !== "setup") {
-              const cx = Math.round(px + tileSize / 2);
-              const by = dy - 10;
-              ctx.save();
-              ctx.font = fontKanvas(12);
-              ctx.textAlign = "center";
-              ctx.textBaseline = "middle";
-              const tw = Math.ceil(ctx.measureText(wp.badge).width + 10);
-              const bx = Math.round(cx - tw / 2);
-              ctx.fillStyle = "#121526";
-              ctx.fillRect(bx, by, tw, 13);
-              ctx.strokeStyle = wp.badgeHex ?? "#5BB393";
-              ctx.lineWidth = 1.5;
-              ctx.strokeRect(bx + 1, by + 1, tw - 2, 11);
-              ctx.fillStyle = "#F2F4F7";
-              ctx.fillText(wp.badge, cx, by + 6.5);
-              ctx.restore();
+              const l = lencana(wp.badge, wp.badgeHex ?? "#5BB393");
+              if (l) {
+                const cx = Math.round(px + tileSize / 2);
+                const bx = Math.round(cx - l.lebar / 2);
+                ctx.drawImage(l.kanvas, bx, dy - 10, l.lebar, 13);
+              }
             }
           },
         });
@@ -953,14 +976,22 @@ export function LobbyDioramaCanvas({
     return () => {
       window.cancelAnimationFrame(rafId);
       window.removeEventListener("resize", syncResolution);
+      document.fonts?.removeEventListener?.("loadingdone", kosongkanLencana);
     };
   }, []);
 
   return (
-    <canvas
-      ref={canvasRef}
-      aria-hidden="true"
-      className={`pixel-art pointer-events-none absolute inset-0 block h-full w-full ${className}`}
-    />
+    <>
+      <canvas
+        ref={alasRef}
+        aria-hidden="true"
+        className={`pixel-art pointer-events-none absolute inset-0 block h-full w-full ${className}`}
+      />
+      <canvas
+        ref={canvasRef}
+        aria-hidden="true"
+        className={`pixel-art pointer-events-none absolute inset-0 block h-full w-full ${className}`}
+      />
+    </>
   );
 }
