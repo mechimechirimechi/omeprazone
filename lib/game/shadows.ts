@@ -19,6 +19,9 @@ export interface FloorClipBounds {
   height: number;
 }
 
+const lctxCache = new WeakMap<HTMLCanvasElement, CanvasRenderingContext2D>();
+const stampElipsCache = new Map<string, HTMLCanvasElement>();
+
 /**
  * Menggambar elips piksel bertepi tegas (tanpa blur anti-aliasing dan tanpa ctx.shadowBlur)
  * dalam warna hitam solid ke kanvas layer bayangan offscreen.
@@ -34,6 +37,32 @@ function fillPixelCrispEllipse(
   const cy = Math.round(cyFloat);
   const rx = Math.max(2, Math.round(rxFloat));
   const ry = Math.max(1, Math.round(ryFloat));
+
+  if (typeof document !== "undefined") {
+    const kunci = `${rx}x${ry}`;
+    let stamp = stampElipsCache.get(kunci);
+    if (!stamp) {
+      stamp = document.createElement("canvas");
+      stamp.width = rx * 2;
+      stamp.height = ry * 2 + 1;
+      const sctx = stamp.getContext("2d");
+      if (sctx) {
+        sctx.fillStyle = "#000000";
+        const ryDenom = ry + 0.35;
+        for (let dy = -ry; dy <= ry; dy += 1) {
+          const norm = (dy * dy) / (ryDenom * ryDenom);
+          if (norm >= 1) continue;
+          const halfSpan = Math.max(1, Math.round(rx * Math.sqrt(1 - norm)));
+          sctx.fillRect(rx - halfSpan, ry + dy, halfSpan * 2, 1);
+        }
+        stampElipsCache.set(kunci, stamp);
+      }
+    }
+    if (stampElipsCache.has(kunci)) {
+      lctx.drawImage(stamp, cx - rx, cy - ry);
+      return;
+    }
+  }
 
   const ryDenom = ry + 0.35;
   for (let dy = -ry; dy <= ry; dy += 1) {
@@ -57,8 +86,13 @@ export function renderShadows(
   floorClip: FloorClipBounds,
   alpha: number = SHADOW_BALANCE.globalAlpha,
 ): void {
-  const lctx = layer.getContext("2d");
-  if (!lctx) return;
+  let lctx = lctxCache.get(layer);
+  if (!lctx) {
+    const got = layer.getContext("2d");
+    if (!got) return;
+    lctx = got;
+    lctxCache.set(layer, lctx);
+  }
 
   lctx.setTransform(1, 0, 0, 1, 0, 0);
   lctx.imageSmoothingEnabled = false;

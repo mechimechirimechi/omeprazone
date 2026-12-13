@@ -1,7 +1,25 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useReducedMotion } from "framer-motion";
+import { useEffect, useState, useSyncExternalStore } from "react";
+
+const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
+
+function subscribeReducedMotion(onChange: () => void) {
+  const mq =
+    typeof window !== "undefined" ? window.matchMedia?.(REDUCED_MOTION_QUERY) : null;
+  if (!mq) return () => {};
+  mq.addEventListener?.("change", onChange);
+  return () => mq.removeEventListener?.("change", onChange);
+}
+
+function getReducedMotionSnapshot() {
+  if (typeof window === "undefined") return false;
+  return Boolean(window.matchMedia?.(REDUCED_MOTION_QUERY)?.matches);
+}
+
+function getReducedMotionServerSnapshot() {
+  return false;
+}
 
 /**
  * Seluruh 13 karakter bernama (6 staf RS + 7 pasien) menggunakan sprite bicara asli milik pemilik
@@ -26,8 +44,13 @@ export function TalkingBust({
   talking,
   className = "",
 }: TalkingBustProps) {
-  const reduceMotion = useReducedMotion() ?? false;
+  const reduceMotion = useSyncExternalStore(
+    subscribeReducedMotion,
+    getReducedMotionSnapshot,
+    getReducedMotionServerSnapshot
+  );
   const [step, setStep] = useState(0);
+
   const animate = talking && !reduceMotion;
 
   useEffect(() => {

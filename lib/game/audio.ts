@@ -41,10 +41,26 @@ function getAudioContext(): AudioContext | null {
   return sharedAudioCtx;
 }
 
+/** Jangan membuat AudioContext sebelum gestur pengguna (inisialisasi OS memblokir main thread ratusan ms). */
+function existingAudioContext(): AudioContext | null {
+  return typeof window === "undefined" ? null : sharedAudioCtx;
+}
+
 export function unlockWebAudio(): void {
   const ctx = getAudioContext();
-  if (ctx && ctx.state === "suspended") {
-    void ctx.resume().catch(() => {});
+  if (!ctx) return;
+  const startPendingBgm = () => {
+    if (!bgmShouldRun) return;
+    if (bgmTimerId === null) {
+      bgmNextNoteTime = ctx.currentTime + 0.06;
+      bgmTimerId = window.setInterval(runBgmScheduler, 120);
+    }
+    runBgmScheduler();
+  };
+  if (ctx.state === "suspended") {
+    void ctx.resume().then(startPendingBgm).catch(() => {});
+  } else {
+    startPendingBgm();
   }
 }
 
@@ -235,7 +251,7 @@ export function syncPhoneRing(active: boolean, sfxVolumePercent: number): void {
     if (ringActive || ringNodes.length > 0) stopPhoneRing();
     return;
   }
-  const ctx = getAudioContext();
+  const ctx = existingAudioContext();
   if (!ctx) return;
   if (ctx.state !== "running") {
     // Diblokir browser sampai interaksi pertama; coba resume tanpa menjadwalkan nada
@@ -332,7 +348,7 @@ function scheduleBgmStep(ctx: AudioContext, stepIdx: number, when: number): void
 
 function runBgmScheduler(): void {
   if (!bgmShouldRun || bgmTargetVol <= 0.01) return;
-  const ctx = getAudioContext();
+  const ctx = existingAudioContext();
   if (!ctx || ctx.state !== "running") return;
 
   const lookaheadSec = 0.35;
@@ -363,11 +379,11 @@ export function syncBackgroundMusic(options: {
     return;
   }
 
+  const ctx = existingAudioContext();
+  if (!ctx) return;
+
   if (bgmTimerId === null) {
-    const ctx = getAudioContext();
-    if (ctx) {
-      bgmNextNoteTime = ctx.currentTime + 0.06;
-    }
+    bgmNextNoteTime = ctx.currentTime + 0.06;
     bgmTimerId = window.setInterval(runBgmScheduler, 120);
   }
 }

@@ -457,6 +457,7 @@ export function GameIconBadge({
   className?: string;
 }) {
   const [frame, setFrame] = useState(0);
+  const [stripSiap, setStripSiap] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -465,16 +466,34 @@ export function GameIconBadge({
     }
 
     let timer = 0;
+    let dibatalkan = false;
     let current = 0;
     const tick = () => {
+      if (dibatalkan) return;
       current = (current + 1) % 8;
       setFrame(current);
       timer = window.setTimeout(tick, current === 0 ? 3800 : 95);
     };
-    timer = window.setTimeout(tick, 1800);
-    return () => window.clearTimeout(timer);
+    // Pakai icon-64.png (sudah di-cache sebagai favicon) pada frame 0 agar halaman pembuka
+    // tidak berebut mengunduh strip 60 KB pada prioritas High sebelum JS siap.
+    const tPreload = window.setTimeout(() => {
+      if (dibatalkan) return;
+      const img = new window.Image();
+      img.onload = () => {
+        if (dibatalkan) return;
+        setStripSiap(true);
+        timer = window.setTimeout(tick, 600);
+      };
+      img.src = "/assets/ui/game-icon-strip.png?v=2";
+    }, 2400);
+    return () => {
+      dibatalkan = true;
+      window.clearTimeout(tPreload);
+      window.clearTimeout(timer);
+    };
   }, []);
 
+  const pakaiStrip = stripSiap && frame > 0;
   return (
     <span
       aria-hidden="true"
@@ -482,10 +501,12 @@ export function GameIconBadge({
       style={{
         width: `${size}px`,
         height: `${size}px`,
-        backgroundImage: 'url("/assets/ui/game-icon-strip.png?v=2")',
+        backgroundImage: pakaiStrip
+          ? 'url("/assets/ui/game-icon-strip.png?v=2")'
+          : 'url("/assets/ui/icon-64.png?v=2")',
         backgroundRepeat: "no-repeat",
-        backgroundSize: `${size * 8}px ${size}px`,
-        backgroundPosition: `-${frame * size}px 0px`,
+        backgroundSize: pakaiStrip ? `${size * 8}px ${size}px` : `${size}px ${size}px`,
+        backgroundPosition: pakaiStrip ? `-${frame * size}px 0px` : "0px 0px",
       }}
     />
   );
