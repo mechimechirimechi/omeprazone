@@ -31,15 +31,27 @@ export const UNIT_TUGAS_STAF: Readonly<Record<StaffCharacterId, RoleId>> = {
 };
 
 /**
- * Di ruangan tanpa loket pasien (Gudang & Ruang Packing), keluhan pasien
- * disampaikan oleh staf unit tetangga terdekat yang berjalan masuk lewat pintu.
+ * Pasien hanya ada di ruang tunggu Kasir (D-41), jadi di ruangan lain keluhan pasien disampaikan
+ * oleh staf: Gudang & Ruang Packing oleh staf unit tetangga yang berjalan masuk lewat pintu (D-39),
+ * Rawat Inap & Unit VAS oleh staf ruangan itu sendiri yang berjalan mendatangi karakter (D-48).
  */
 export const PERANTARA_KELUHAN_PASIEN: Readonly<Partial<Record<RoleId, StaffCharacterId>>> = {
   gudang: "towa",
   packing: "ezra",
+  rawat_inap: "sooda",
+  vas: "ezra",
 };
 
-export function perantaraKeluhanPasien(role: RoleId): StaffCharacterId | null {
+/**
+ * Staf yang menyampaikan keluhan pasien, atau null bila pasien boleh bicara langsung
+ * (hanya saat karakter berada di ruang Kasir, tempat pasien menunggu).
+ * Bila karakter Kasir sedang menjelajah ruangan lain, Doc Towa yang menyusul (D-48).
+ */
+export function perantaraKeluhanPasien(
+  role: RoleId,
+  pemainDiRuangTugas = true,
+): StaffCharacterId | null {
+  if (role === "kasir") return pemainDiRuangTugas ? null : "towa";
   return PERANTARA_KELUHAN_PASIEN[role] ?? null;
 }
 
@@ -223,6 +235,8 @@ export class PengaturStaf {
   private readonly walkable: boolean[][];
   private kedatanganTerakhir: StafHidup | null = null;
   private aktivitasTitipan: AktivitasStaf | null = null;
+  /** Pesan yang sedang diantar adalah keluhan pasien (D-48). */
+  private pesanKeluhanPasien = false;
   private readonly tahanan = new Map<StafHidup, TitikKerjaStaf>();
   /** Paket yang terlihat menumpuk di permukaan kerja, per "col,row". */
   readonly tumpukanPaket = new Map<string, TumpukanPaket>();
@@ -282,9 +296,10 @@ export class PengaturStaf {
    * yang senggang, rekan itu didatangi dulu lalu berangkat menyampaikan pesannya.
    * Mengembalikan false bila staf itu tidak ada di ruangan ini.
    */
-  mintaDatang(ev: RandomGameEvent, tokoh: StaffCharacterId): boolean {
+  mintaDatang(ev: RandomGameEvent, tokoh: StaffCharacterId, keluhanPasien = false): boolean {
     const peminta = this.staf.find((s) => s.tokoh === tokoh && s.tugas === null);
     if (!peminta) return false;
+    this.pesanKeluhanPasien = keluhanPasien;
     this.aktivitasTitipan = peminta.sibuk ? peminta.aktivitas : null;
     const rekan = peminta.sibuk
       ? this.staf.find((s) => s !== peminta && s.tugas === null && !s.sibuk)
@@ -418,7 +433,9 @@ export class PengaturStaf {
         s.gelembung = "bicara";
         s.tugas = { jenis: "bicara_pemain" };
         const aktivitasAtasNama = t.atasNama === s.tokoh ? null : this.aktivitasTitipan;
-        return { ev: t.ev, pembawa: s.tokoh, atasNama: t.atasNama, aktivitasAtasNama };
+        const keluhanPasien = this.pesanKeluhanPasien;
+        this.pesanKeluhanPasien = false;
+        return { ev: t.ev, pembawa: s.tokoh, atasNama: t.atasNama, aktivitasAtasNama, keluhanPasien };
       }
       return null;
     }

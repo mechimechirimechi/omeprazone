@@ -19,3 +19,27 @@ describe("bantuan mode Mudah saat sisa waktu setengah (D-46)", () => {
     expect(bantuanSetengahWaktu("mudah", endMinutes - 5, true)).toBe(false);
   });
 });
+
+describe("engine: bantuan setengah waktu (D-46)", () => {
+  it("toast muncul sekali dan jalur tujuan dipaksa tampil walau petunjuk visual mati", async () => {
+    const { buatEngineHeadless } = await import("../support/headless");
+    const h = await buatEngineHeadless({ role: "kasir", difficulty: "mudah", shiftLength: "penuh" });
+    const dalam = h.engine as unknown as {
+      clockMinutes: number;
+      getVisualHintsEnabled: () => boolean;
+      tujuanPemandu: () => unknown;
+      bantuanSetengahWaktuAktif: () => boolean;
+    };
+    dalam.getVisualHintsEnabled = () => false;
+    h.advance(1);
+    expect(dalam.bantuanSetengahWaktuAktif()).toBe(false);
+
+    dalam.clockMinutes = setengah;
+    h.advance(0.1);
+    expect(dalam.bantuanSetengahWaktuAktif()).toBe(true);
+    expect(h.hud()?.toastText ?? "").toContain("Waktu tinggal setengah");
+    // Ada target (pasien di loket) → tujuan jalur cahaya tersedia walau petunjuk visual mati
+    h.advance(8);
+    expect(dalam.tujuanPemandu()).not.toBeNull();
+  });
+});

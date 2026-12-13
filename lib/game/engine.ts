@@ -2113,9 +2113,10 @@ export class PharmacyGameEngine {
    */
   private sampaikanEvent(ev: RandomGameEvent): void {
     const pembicaraAsli = PEMBICARA_EVENT[ev.id] ?? "towa";
+    // Pasien hanya ada di ruang tunggu Kasir (D-41): di tempat lain keluhannya dibawa staf (D-48).
     const perantara =
-      pembicaraAsli === "pasien" && this.petaDunia
-        ? perantaraKeluhanPasien(this.role)
+      pembicaraAsli === "pasien"
+        ? perantaraKeluhanPasien(this.role, this.ruangPemain === this.role)
         : null;
     const keluhanPasien = perantara !== null;
     const pembicara = perantara ?? pembicaraAsli;
@@ -2140,7 +2141,7 @@ export class PharmacyGameEngine {
     if (
       cara === "datang" &&
       pembicara !== "pasien" &&
-      this.pengaturStaf?.mintaDatang(ev, pembicara)
+      this.pengaturStaf?.mintaDatang(ev, pembicara, keluhanPasien)
     ) {
       return;
     }

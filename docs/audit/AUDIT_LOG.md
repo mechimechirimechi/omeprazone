@@ -115,3 +115,9 @@ Dikerjakan:
 Dikerjakan:
 - Satu render saat aset siap (bukan tiga), diorama di-memo, potret bicara memakai animasi CSS.
 - Unit 225/225, keamanan 100/100, build lulus. TTI diukur ulang di CI.
+
+## 2026-12-14 — Audit ulang: keluhan pasien di luar ruang tunggu (D-48)
+
+Dikerjakan:
+- Ditemukan pasien acak masih muncul sebagai pembicara cutscene di Unit VAS dan Rawat Inap. Sekarang keluhan dibawa Ezra (VAS) dan Suster Sooda (Rawat Inap) yang berjalan mendekat; Doc Towa menyusul bila karakter Kasir sedang di ruangan lain.
+- Tes engine headless baru untuk D-46 (toast dan jalur saat petunjuk visual mati). Unit 227/227 lulus.
