@@ -139,11 +139,13 @@ export const VAS_ROOM_LAYOUT: RoleRoomLayout = {
     { id: "ezra", assetId: "npc-ezra", col: 2, row: 7, facingRow: 3 },
   ],
   rutinitasStaf: {
-    // Kurir Ezra: ambil paket obat di rak, antar ke drive-thru, sortir di meja MAIL RX
+    // Kurir Ezra (D-42): ambil paket obat siap kirim di rak, taruh di meja MAIL RX untuk disortir,
+    // ambil paket dari meja MAIL RX lalu serahkan ke mobil di drive-thru
     ezra: [
-      { col: 7, row: 3, hadap: 3, aktivitas: "stok", sibuk: false },
-      { col: 16, row: 6, hadap: 1, aktivitas: "antar", sibuk: true },
-      { col: 5, row: 7, hadap: 3, aktivitas: "antar", sibuk: false },
+      { col: 7, row: 3, hadap: 3, aktivitas: "stok", sibuk: false, paket: "ambil" },
+      { col: 5, row: 7, hadap: 3, aktivitas: "antar", sibuk: false, paket: "taruh", simpanPaket: true },
+      { col: 4, row: 7, hadap: 3, aktivitas: "stok", sibuk: false, paket: "ambil" },
+      { col: 14, row: 6, hadap: 0, aktivitas: "antar", sibuk: true, paket: "taruh" },
     ],
   },
 };

@@ -216,3 +216,11 @@ Permintaan pemilik 2026-12-13: NPC tidak diam, bekerja melayani pasien sesuai tu
 - Saat antrean Kasir mencapai `KASIR_BALANCE.bantuanLoket.ambangAntrean` (Mudah 3, Sedang/Sulit 4), Doc Towa membuka loket DISPENSING 2: `PengaturStaf.tahanDi` menahannya di belakang loket 2, lalu setelah ia berdiri di sana `KasirRoleController` memanggil pasien kedua di antrean (pasien terdepan tetap untuk pemain) ke depan loket 2. Towa melayani selama `lamaLayanDetik` lalu pasien keluar. Loket ditutup lagi setelah antrean reda.
 - Pasien yang dilayani Towa tidak menambah atau mengurangi stat dan skor pemain, sehingga validasi skor server (D-35) tidak berubah. Manfaatnya: antrean berkurang dan pasien tidak pergi kecewa.
 - Bila Towa dipanggil menyampaikan pesan ke karakter, waktu layan loket 2 berhenti sampai ia kembali.
+
+## D-42 — Kurir Ezra membawa dan menaruh paket
+
+- `TitikKerjaStaf` punya penanda opsional `paket: "ambil" | "taruh"` dan `simpanPaket`. Saat staf tiba di titik `ambil`, paket diangkat dari permukaan di depannya (atau di sebelahnya pada meja panjang yang sama); di titik `taruh`, paket diletakkan. Staf yang membawa paket hanya memilih titik `taruh` dan tidak kembali ke meja asal sebelum paketnya diletakkan.
+- Rutinitas Ezra di Unit VAS: ambil paket obat di rak → taruh di meja MAIL RX (paket menumpuk, maksimal `NPC_SADAR_BALANCE.paketMaksPerMeja`) → ambil paket dari meja MAIL RX → serahkan lewat jendela drive-thru ke mobil.
+- Di Gudang, Ezra datang dari kendaraan di luar pintu sambil membawa kotak kiriman, lalu menaruhnya di ujung meja RECEIVING DOCK. Paket hilang dari dock saat karakter menerima kiriman.
+- Gambar: aset `item-parcel-box` yang sudah ada (frame 0). Paket di tangan digambar di depan badan, atau di balik badan saat menghadap atas. Saat diambil/ditaruh, paket melengkung antara meja dan tangan selama `lamaGerakPaketDetik` (0,45 dtk). Tumpukan di meja punya bayangan kontak dan diurutkan tepat setelah meja di bawahnya (urutan-Y).
+- Tidak ada angka skor atau stat yang berubah (D-35 tetap). Paket di ruangan tetangga hanya terlihat di tangan Ezra; tumpukan di mejanya tidak digambar karena ruangan itu dipanggang ke cache.

@@ -10,7 +10,14 @@ import type { RoleId, StaffCharacterId } from "./balance";
 import type { RandomGameEvent } from "./events";
 import { NPC_SADAR_BALANCE } from "./balance";
 import { findPathAStar, type GridPoint } from "./pathfinding";
-import type { AktivitasStaf, RoleRoomLayout, StaffOrVehiclePlacement, TitikKerjaStaf } from "./roles/types";
+import type {
+  AktivitasStaf,
+  GerakPaket,
+  RoleRoomLayout,
+  StaffOrVehiclePlacement,
+  TitikKerjaStaf,
+  TumpukanPaket,
+} from "./roles/types";
 
 export type CaraMenghubungi = "datang" | "datang_jauh" | "telepon" | "langsung";
 
@@ -98,6 +105,13 @@ type TugasStaf =
   | { jenis: "bicara_pemain" }
   | { jenis: "pulang" };
 
+/** Tile permukaan tepat di depan titik kerja (ke arah hadap staf). */
+export function permukaanDepan(t: Pick<TitikKerjaStaf, "col" | "row" | "hadap">): GridPoint {
+  const dc = t.hadap === 1 ? -1 : t.hadap === 2 ? 1 : 0;
+  const dr = t.hadap === 0 ? 1 : t.hadap === 3 ? -1 : 0;
+  return { col: t.col + dc, row: t.row + dr };
+}
+
 /** Satu staf bernama yang hidup di ruangan aktif: posisi dan arah ada di `sv` (salinan yang boleh diubah). */
 export class StafHidup {
   readonly sv: StaffOrVehiclePlacement;
@@ -114,6 +128,10 @@ export class StafHidup {
   jalur: GridPoint[] = [];
   sisaDiam: number;
   tugas: TugasStaf | null = null;
+  /** Kurir sedang membawa paket di tangan. */
+  bawaPaket = false;
+  /** Animasi paket berpindah antara permukaan (`meja`) dan tangan; t 0→1. */
+  paketGerak: GerakPaket | null = null;
   /** Sedang dipinjam berjalan lintas ruangan lewat pintu di peta gabungan (`datang_jauh`). */
   dipinjamLuar = false;
 
@@ -206,6 +224,8 @@ export class PengaturStaf {
   private kedatanganTerakhir: StafHidup | null = null;
   private aktivitasTitipan: AktivitasStaf | null = null;
   private readonly tahanan = new Map<StafHidup, TitikKerjaStaf>();
+  /** Paket yang terlihat menumpuk di permukaan kerja, per "col,row". */
+  readonly tumpukanPaket = new Map<string, TumpukanPaket>();
 
   constructor(
     layout: RoleRoomLayout,
@@ -227,6 +247,12 @@ export class PengaturStaf {
       this.staf.push(s);
       this.penempatan.push(s.sv);
       this.peta.set(s.sv, s);
+      for (const p of titik) {
+        if (p.paket === "taruh" && p.simpanPaket) {
+          const m = permukaanDepan(p);
+          this.tumpukanPaket.set(`${m.col},${m.row}`, { col: m.col, row: m.row, jumlah: 1 });
+        }
+      }
     }
   }
 
@@ -356,6 +382,7 @@ export class PengaturStaf {
     pemainDiRuang: boolean,
     bolehBicara: boolean,
   ): KedatanganStaf | null {
+    this.majukanPaket(s, dt);
     const t = s.tugas;
     if (t?.jenis === "temui_pemain") {
       t.sisaBatas -= dt;
@@ -498,6 +525,42 @@ export class PengaturStaf {
     s.aktivitas = titik.aktivitas;
     s.sibuk = titik.sibuk;
     s.sisaDiam = acakDalam(NPC_SADAR_BALANCE.lamaAktivitasDetik[titik.aktivitas], this.acak);
+    if (titik.paket === "ambil" && !s.bawaPaket) {
+      const depan = permukaanDepan(titik);
+      // Ambil dari tumpukan di depan staf, atau di sebelahnya pada meja panjang yang sama
+      const tumpuk = [0, -1, 1]
+        .map((d) => this.tumpukanPaket.get(`${depan.col + d},${depan.row}`))
+        .find((x): x is TumpukanPaket => !!x && x.jumlah > 0);
+      const meja = tumpuk ? { col: tumpuk.col, row: tumpuk.row } : depan;
+      if (tumpuk) {
+        tumpuk.jumlah -= 1;
+        if (tumpuk.jumlah <= 0) this.tumpukanPaket.delete(`${tumpuk.col},${tumpuk.row}`);
+      }
+      s.bawaPaket = true;
+      s.paketGerak = { t: 0, ambil: true, meja, simpan: false };
+    } else if (titik.paket === "taruh" && s.bawaPaket) {
+      s.bawaPaket = false;
+      s.paketGerak = { t: 0, ambil: false, meja: permukaanDepan(titik), simpan: titik.simpanPaket === true };
+    }
+  }
+
+  private majukanPaket(s: StafHidup, dt: number): void {
+    const g = s.paketGerak;
+    if (!g) return;
+    g.t += dt / NPC_SADAR_BALANCE.lamaGerakPaketDetik;
+    if (g.t < 1) return;
+    s.paketGerak = null;
+    if (!g.ambil && g.simpan) {
+      const kunci = `${g.meja.col},${g.meja.row}`;
+      const tumpuk = this.tumpukanPaket.get(kunci);
+      if (tumpuk) tumpuk.jumlah = Math.min(NPC_SADAR_BALANCE.paketMaksPerMeja, tumpuk.jumlah + 1);
+      else this.tumpukanPaket.set(kunci, { col: g.meja.col, row: g.meja.row, jumlah: 1 });
+    }
+  }
+
+  /** Titik yang cocok dengan isi tangan: membawa paket → hanya titik `taruh`, kosong → bukan titik `taruh`. */
+  private cocokTangan(s: StafHidup, p: TitikKerjaStaf): boolean {
+    return s.bawaPaket ? p.paket === "taruh" : p.paket !== "taruh";
   }
 
   private pilihTitikBerikut(s: StafHidup): void {
@@ -507,12 +570,13 @@ export class PengaturStaf {
     }
     const diMeja = s.titikKini === s.meja;
     let tujuan: TitikKerjaStaf;
-    if (!diMeja && this.acak() < NPC_SADAR_BALANCE.peluangKembaliKeMeja) {
+    if (!diMeja && !s.bawaPaket && this.acak() < NPC_SADAR_BALANCE.peluangKembaliKeMeja) {
       tujuan = s.meja;
     } else {
       const bebas = s.titik.filter(
         (p) =>
           p !== s.titikKini &&
+          this.cocokTangan(s, p) &&
           !this.staf.some((o) => o !== s && !o.dipinjamLuar && o.titikKini.col === p.col && o.titikKini.row === p.row),
       );
       if (bebas.length === 0) {

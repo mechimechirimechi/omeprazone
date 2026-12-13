@@ -83,3 +83,10 @@ Dikerjakan:
 - Pasien latar dihapus dari Gudang, Ruang Packing, Rawat Inap, dan Unit VAS; pasien hanya di ruang tunggu Kasir.
 - Doc Towa membuka loket DISPENSING 2 saat antrean ramai dan melayani satu pasien sekali jalan.
 - Tes baru `tests/unit/loket-bantuan.test.ts`. Unit 219/219 lulus.
+
+## 2026-12-14 — Kurir Ezra membawa paket (D-42)
+
+Dikerjakan:
+- Titik kerja staf bisa menandai `ambil`/`taruh` paket; `PengaturStaf` menyimpan tumpukan paket per meja dan animasi pindah meja ↔ tangan.
+- Rutinitas Ezra di Unit VAS (rak → MAIL RX → drive-thru) dan kedatangan Ezra di Gudang membawa kiriman ke RECEIVING DOCK.
+- Tes baru `tests/unit/paket-kurir.test.ts`. Unit 221/221 lulus; lint dan typecheck bersih.

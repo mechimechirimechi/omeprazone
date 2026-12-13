@@ -12,7 +12,7 @@ import type { RandomGameEvent } from "./events";
 import type { RingkasanRacik } from "./racik";
 import type { BentukSediaan } from "./recipes";
 import type { GridPoint } from "./pathfinding";
-import type { StationLabelKey, TitikKerjaStaf, WaitingSeat } from "./roles/types";
+import type { PaketDibawa, StationLabelKey, TitikKerjaStaf, TumpukanPaket, WaitingSeat } from "./roles/types";
 import type { ScoreBreakdown } from "./scoring";
 import type { NamaEventTutorial } from "./tutorial";
 import type { EarlyGameOverReason, ShiftStats } from "./stats";
@@ -50,6 +50,8 @@ export interface QueuedVisualNpc {
   phase?: PatientPhase;
   seatRow?: number;
   seatedPose?: SeatedActionKind;
+  /** Paket di tangan (kurir), termasuk animasi mengambil/menaruhnya (D-42). */
+  paket?: PaketDibawa;
 }
 
 export interface ShelfOptionView {
@@ -290,4 +292,6 @@ export interface RoleSessionController {
   getBantuanLoket?(): { tokoh: StaffCharacterId; titik: TitikKerjaStaf } | null;
   /** Opsional (Kasir): engine memberi tahu apakah rekan sudah berdiri di loket bantuan. */
   setPembantuLoketSiap?(siap: boolean): void;
+  /** Paket yang terlihat di permukaan ruangan ini (mis. kiriman kurir di RECEIVING DOCK). */
+  getTumpukanPaket?(): readonly TumpukanPaket[];
 }
