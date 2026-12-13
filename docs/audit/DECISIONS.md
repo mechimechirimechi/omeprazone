@@ -183,6 +183,9 @@ Permintaan pemilik 2026-12-13: NPC tidak diam, bekerja melayani pasien sesuai tu
 - Layer bayangan hanya membersihkan dan menggabungkan kotak yang terisi bayangan (dulu seluruh 960×540 tiap frame). Berlaku juga untuk engine; hasil gambar sama.
 - Lencana status staf dipanggang sekali per teks/warna/dpr; tidak lagi mengatur font dan mengukur teks tiap frame. Cache dikosongkan saat font web selesai dimuat.
 - Persentase pemuatan diperbarui per langkah 10%, mengurangi render ulang layar pembuka saat halaman baru dimuat.
+- Resolusi kanvas diorama mengikuti piksel layar yang tampil: di ponsel potret diorama 960 px logis diperkecil sekitar 0,4×, sehingga kanvas lama (960 × dpr) menggambar lebih dari 5× piksel yang tidak pernah terlihat. Kini skala piksel = dpr × min(1, skala CSS); di layar besar tetap seperti dulu.
+- Diorama, layar pembuka, dan menu dibungkus batas `Suspense` agar hidrasi awal terpecah menjadi beberapa tugas.
+- Catatan pengukuran: angka TBT di runner CI berubah-ubah cukup jauh antarjalan pada kode yang sama (mis. 202 ms dan 394 ms), jadi tiap perubahan dinilai dari beberapa jalan.
 
 ## D-38 — Staf ruangan tetangga ikut bekerja di peta gabungan
 
