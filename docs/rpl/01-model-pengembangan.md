@@ -5,8 +5,8 @@ Dokumen ini menjelaskan model pengembangan yang dipakai OmepraZone dan bukti yan
 | Butir | Isi |
 |---|---|
 | Produk | OmepraZone, game web simulasi pelayanan farmasi rumah sakit |
-| Versi kode acuan | commit `2894a11` di cabang `audit/mobile-lab-auth` (13 Desember 2026) |
-| Disusun | 13 Desember 2026 |
+| Versi kode acuan | commit `975b649` di cabang `audit/mobile-lab-auth` (14 Desember 2026 WITA) |
+| Disusun | 13 Desember 2026, diperbarui 14 Desember 2026 |
 | Sumber bukti | `README.md` bagian 2, riwayat git, `docs/audit/AUDIT_LOG.md`, `docs/audit/DECISIONS.md`, `docs/audit/BACKLOG.md`, `.github/workflows/ci.yml` |
 
 ## 1. Model yang dipakai
@@ -31,7 +31,7 @@ README bagian 2 mencatat lima fase sebelum rilis. Riwayat git repo ini dimulai d
 
 ### 2.2 Fase audit (setelah rilis, cabang `audit/mobile-lab-auth`)
 
-Setelah rilis, pengembangan dilanjutkan dengan fase audit A sampai G. Tiap fase punya tujuan, keputusan tercatat (`D-01` sampai `D-26` di `docs/audit/DECISIONS.md`), dan hasil tes di `docs/audit/AUDIT_LOG.md`.
+Setelah rilis, pengembangan dilanjutkan dengan fase audit A sampai G. Tiap fase punya tujuan, keputusan tercatat (`D-01` sampai `D-48` di `docs/audit/DECISIONS.md`), dan hasil tes di `docs/audit/AUDIT_LOG.md`.
 
 | Fase | Commit utama (12–13 Des 2026) | Inkremen |
 |---|---|---|
@@ -41,6 +41,8 @@ Setelah rilis, pengembangan dilanjutkan dengan fase audit A sampai G. Tiap fase 
 | F | `4ea13b4`, `201ec7d`, `2337324`, `2fb3835`, `b2fe232` | akun username + password, papan peringkat global khusus akun, CSP ber-nonce, tes keamanan |
 | G dan lanjutan | `0da161b`, `9e8ac91`, `36a5e24`, `3f4a103`, `c984906`, `ba6de7d` | bot headless, sprite WebP, gaya jendela piksel pastel, tata letak rapat, kontras warna, mode admin |
 | Lanjutan (12–13 Des 2026) | `46a0ede`, `2b220bb`, `fb25ec8`, `f5b968b`, `35defb0`, `2894a11` | perbaikan admin, HUD ponsel satu baris, kamera mengikuti pemain, garis bantu cahaya, pencahayaan per ruangan, pengaturan lokal dibaca per kunci, perbaikan tata letak sampai uji tata letak lulus |
+| Peta gabungan dan NPC (13 Des 2026) | `478c7a1`, `5f448f4`, `9c6b5fb`, `1f5461f`, `c73fc5b`, `083a506`, `f28effd`, `bf476b0`, `59936ab`, `5a1a124`, `b6ae22f`, `afc1df8` | peta gabungan dengan notifikasi tupoksi (D-27), cahaya dinamis dan animasi Lab (D-29, D-30), gerak halus (D-31), hapus akun (D-32), admin lanjutan (D-33), NPC bekerja sesuai tupoksi (D-34, D-38, D-39), validasi skor dari rincian (D-35), racikan grosir (D-36), perbaikan kinerja menu (D-28, D-37, D-40) |
+| Audit lanjutan (14 Des 2026 WITA) | `7c640a0`, `52a2aab`, `94a1d1f`, `ce3c33f`, `0c4249c`, `31d6426`, `6c90187`, `975b649` | pasien hanya di ruang tunggu dan loket 2 (D-41), Ezra membawa paket (D-42), bayangan barang dan aset coba ulang (D-43, D-44), tirai transisi tutorial (D-45), bantuan Mudah setengah waktu (D-46), render menu dikurangi (D-47), keluhan pasien dibawa staf (D-48) |
 
 Setiap inkremen disertai tes otomatis di commit yang sama atau sesudahnya (`test(...)`), dan CI GitHub Actions (`.github/workflows/ci.yml`) menjalankan `npm run test:all` pada setiap push ke `main` dan `audit/**` serta setiap pull request.
 

@@ -1,6 +1,6 @@
 # 07. Wireframe dan Mockup
 
-> **Catatan:** tampilan bisa berubah. Desain di Figma disusun dari kode commit `ba6de7d` (13 Desember 2026). Setelah itu commit `2b220bb` merapatkan HUD ponsel di layar di bawah 1024 px menjadi satu baris berikon (keputusan D-26), sehingga layar 08 di Figma masih menampilkan versi dua baris. Acuan tampilan terbaru tetap kode dan uji tata letak (`tests/layout/layout.spec.ts`).
+> **Catatan:** tampilan bisa berubah. Desain di Figma disusun dari kode commit `ba6de7d` (13 Desember 2026). Setelah itu commit `2b220bb` merapatkan HUD ponsel di layar di bawah 1024 px menjadi satu baris berikon (keputusan D-26), sehingga layar 08 di Figma masih menampilkan versi dua baris. Desain Figma juga dibuat sebelum peta gabungan (D-27), staf NPC yang bekerja (D-34, D-41, D-42), tirai transisi tutorial (D-45), hapus akun (D-32), dan tombol admin baru (Ganti nama, Reset password, Unduh CSV; D-33), jadi semua itu belum ada di Figma. Acuan tampilan terbaru tetap kode dan uji tata letak (`tests/layout/layout.spec.ts`).
 
 **File Figma:** [OmepraZone - Wireframe & Mockup](https://www.figma.com/design/YW8wMzk0rNxUUY33CWeWwq)
 

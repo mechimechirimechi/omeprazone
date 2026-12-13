@@ -11,35 +11,35 @@ Game web simulasi pelayanan instalasi farmasi rumah sakit 2D *top-down pixel-art
 
 ## Dokumentasi Rekayasa Perangkat Lunak
 
-Dokumen lengkap ada di folder [`docs/rpl/`](docs/rpl/). Semua isi diambil dari kode, tes, dan migrasi pada commit `2894a11` (13 Desember 2026). Diagram ditulis dalam Mermaid sehingga tampil langsung di GitHub.
+Dokumen lengkap ada di folder [`docs/rpl/`](docs/rpl/). Semua isi diambil dari kode, tes, dan migrasi pada commit `975b649` (14 Desember 2026 WITA, setelah perbaikan audit D-27 s.d. D-48). Diagram ditulis dalam Mermaid sehingga tampil langsung di GitHub.
 
 > **Catatan:** tampilan (UI) masih bisa berubah. Bagian tentang layar, wireframe, dan mockup mengikuti kode saat dokumen ditulis.
 
 | No | Dokumen | Ringkasan |
 |---|---|---|
-| 1 | [Model pengembangan](docs/rpl/01-model-pengembangan.md) | Iterative & Incremental: 5 fase awal, 7 fase audit (A–G), alasan memilih model ini dan bukan Waterfall, Scrum, atau Prototyping |
-| 2 | [SRS](docs/rpl/02-SRS.md) (ISO/IEC/IEEE 29148) | 4 jenis pengguna (tamu, pemain, admin, pemilik), 44 kebutuhan fungsional (FR-01 s.d. FR-44), 18 kebutuhan non-fungsional yang dipetakan ke ISO/IEC 25010, matriks keterlacakan ke tes |
-| 3 | [SDD](docs/rpl/03-SDD.md) (IEEE 1016) | arsitektur berlapis, API engine, modul domain, desain data dan RLS, cookie, tabel API dan kode status, desain keamanan, 26 keputusan desain (D-01 s.d. D-26) |
-| 4 | [Diagram](docs/rpl/04-diagram.md) | 21 diagram: ERD, Use Case, Activity, Sequence, State Machine, Flowchart, Class, Component, Deployment, User Flow, DFD level 0 dan 1 |
-| 5 | [STD](docs/rpl/05-STD.md) (ISO/IEC/IEEE 29119) | rencana uji, 42 kasus black box, white box (cakupan kode dan uji jalur dasar), unit, integrasi, E2E, keamanan, kinerja, bot, laporan insiden, evaluasi ISO/IEC 25010 |
-| 6 | [Panduan Pengguna](docs/rpl/06-panduan-pengguna.md) | cara membuka game, menu, kontrol keyboard dan sentuh, Lab Racik, akun, mode admin, masalah umum |
-| 7 | [Wireframe dan Mockup](docs/rpl/07-wireframe-mockup.md) | 8 layar dalam versi low-fi dan piksel berwarna di Figma |
+| 1 | [Model pengembangan](docs/rpl/01-model-pengembangan.md) | Iterative & Incremental: 5 fase awal, fase audit A–G dan dua iterasi lanjutan (peta gabungan dan NPC, audit lanjutan), alasan memilih model ini dan bukan Waterfall, Scrum, atau Prototyping |
+| 2 | [SRS](docs/rpl/02-SRS.md) (ISO/IEC/IEEE 29148) | 4 jenis pengguna (tamu, pemain, admin, pemilik), 56 kebutuhan fungsional (FR-01 s.d. FR-55, ditambah FR-28a), 20 kebutuhan non-fungsional yang dipetakan ke ISO/IEC 25010, matriks keterlacakan ke tes |
+| 3 | [SDD](docs/rpl/03-SDD.md) (IEEE 1016) | arsitektur berlapis, API engine, modul domain, desain data dan RLS, cookie, tabel API dan kode status, desain keamanan, keputusan desain D-01 s.d. D-48 |
+| 4 | [Diagram](docs/rpl/04-diagram.md) | 23 diagram: ERD, Use Case, Activity, Sequence, State Machine, Flowchart (termasuk akses stasiun unit lain dan cara staf NPC menghubungi karakter), Class, Component, Deployment, User Flow, DFD level 0 dan 1 |
+| 5 | [STD](docs/rpl/05-STD.md) (ISO/IEC/IEEE 29119) | rencana uji, 60 kasus black box, white box (cakupan kode dan uji jalur dasar), unit, integrasi, E2E, keamanan, kinerja, bot, laporan insiden, evaluasi ISO/IEC 25010 |
+| 6 | [Panduan Pengguna](docs/rpl/06-panduan-pengguna.md) | cara membuka game, menu, kontrol keyboard dan sentuh, peta gabungan, rekan kerja NPC, bantuan Mudah, Lab Racik dan racikan grosir, akun dan hapus akun, mode admin, masalah umum |
+| 7 | [Wireframe dan Mockup](docs/rpl/07-wireframe-mockup.md) | 8 layar dalam versi low-fi dan piksel berwarna di Figma (dibuat sebelum peta gabungan; fitur baru belum digambar) |
 
 **Wireframe dan mockup (Figma):** [OmepraZone - Wireframe & Mockup](https://www.figma.com/design/YW8wMzk0rNxUUY33CWeWwq)
 
-### Ringkasan hasil pengujian (commit `2894a11`, 13 Desember 2026)
+### Ringkasan hasil pengujian (commit `d635f9d`, 14 Desember 2026 WITA)
 
-Dijalankan di GitHub Actions (Ubuntu, Node.js 24, Chromium) dan diulang secara lokal (Node.js 22). Rincian di [STD](docs/rpl/05-STD.md).
+`d635f9d` adalah kode `975b649` yang digabung ke cabang dokumentasi; kode aplikasinya sama. Dijalankan di GitHub Actions run [49164470874](https://github.com/mechimechirimechi/omeprazone/actions/runs/49164470874) (Ubuntu, Node.js 24, Chromium) dan diulang secara lokal (Node.js 22, tanpa browser). Rincian di [STD](docs/rpl/05-STD.md).
 
 | Pengujian | Hasil |
 |---|---|
 | Lint, typecheck, build | lulus |
-| Tes Vitest (unit, integrasi, keamanan) | 159 dari 159 lulus |
-| Cakupan kode (pernyataan / cabang) | 70,98 % / 57,94 % |
-| Keamanan (API, admin, RLS, header, statis, browser, pemindai rahasia) | 89 + 2 tes lulus, 0 rahasia bocor, 0 kerentanan dependensi |
-| E2E di 6 ukuran layar | 54 lulus, 12 dilewati karena tidak berlaku, 0 gagal |
+| Tes Vitest (unit, integrasi, keamanan) | 227 dari 227 lulus (127 unit, 100 keamanan) |
+| Cakupan kode (pernyataan / cabang) | 70,86 % / 58,74 % |
+| Keamanan (API, admin, RLS, header, statis, browser, pemindai rahasia) | 100 + 2 tes lulus, 0 rahasia bocor, 0 kerentanan dependensi |
+| E2E di 6 ukuran layar | 56 lulus, 16 dilewati karena tidak berlaku, 0 gagal |
 | Tata letak dan aksesibilitas | 35 lulus, 1 dilewati, 0 gagal |
-| Kinerja | 6 dari 11 target terpenuhi. Belum terpenuhi: skor Lighthouse ponsel 78 (target 90), TBT 1041 ms (target 200), unduhan awal 1207 KB (target 1024), waktu sampai interaktif 7337 ms (target 2500), jeda rata-rata 302 ms saat CPU diperlambat 4× (target 100) |
+| Kinerja | 10 dari 11 target terpenuhi (Lighthouse ponsel 100, TBT 52 ms, unduhan awal 916 KB, JS awal 162,6 KB). Belum terpenuhi: waktu sampai interaktif di simulasi 4G 3510 ms (target 2500 ms); run CI sebelumnya pada kode yang sama mendapat 3037 ms |
 
 ---
 
