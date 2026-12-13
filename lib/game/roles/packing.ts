@@ -179,28 +179,8 @@ export const PACKING_ROOM_LAYOUT: RoleRoomLayout = {
       benchPart: "rightHalf",
     },
   ],
-  patients: [
-    {
-      id: "pk-rime",
-      patientId: "rime",
-      spawn: { col: 14, row: 9 },
-      waypoints: [
-        { col: 14, row: 9 },
-        { col: 16, row: 9 },
-      ],
-      defaultFacing: "up",
-    },
-    {
-      id: "pk-sekai",
-      patientId: "sekai",
-      spawn: { col: 11, row: 5 },
-      waypoints: [
-        { col: 11, row: 5 },
-        { col: 13, row: 7 },
-      ],
-      defaultFacing: "down",
-    },
-  ],
+  // Pasien hanya menunggu di ruang tunggu Kasir; ruangan ini tidak punya pasien latar
+  patients: [],
   staffAndVehicles: [],
 };
 

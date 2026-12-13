@@ -76,3 +76,10 @@ Dikerjakan:
 - Memindahkan kamus gameplay 59 KB keluar dari JS awal lewat `lib/i18n/id-pembuka.ts` (direferensikan ulang oleh `lib/i18n/id.ts` sehingga kamus tetap satu sumber), `dynamic(MainMenu)`, dan impor dinamis `lib/game/assets` di `GameClientApp.tsx` (`JS awal`: `197,4 KB` → `161,8 KB` gzip).
 - Mengoptimalkan `components/LobbyDioramaCanvas.tsx` dan `lib/game/shadows.ts` (`img.decode()` + `createImageBitmap` dengan pemotongan baris 0 untuk `*-sit.webp`, `ResizeObserver` tanpa forced reflow saat mount, panggangan alas 3 tahap dengan `CanvasPattern`, cache stempel elips bayangan, pembatasan 1 lencana baru per frame) serta menunda unduhan strip ikon 60 KB di `GameIconBadge` (`icon-64.png` di frame 0).
 - Hasil verifikasi setelah suntingan kode terakhir: `npm run build` lulus; `npm run test:perf` 3 kali berturut-turut lolos 11/11 metrik (LH Performance `100`, LCP `772–778 ms`, TBT `5–16 ms`, TTI `2051–2055 ms`, CLS `0,016`, Transfer awal `915–975 KB`, FPS `143` / `133–135`, heap `+0,7–0,8 MB`); `typecheck` & `lint` lulus; `test:unit` `20/20` file (`217/217` tes) lulus; `test:e2e` `56` lulus (`16` dilewati sesuai proyek viewport); `test:layout` `34` lulus (`1` dilewati, `1` tes `[desktop-1080] HUD, modal pertanyaan` sempat gagal karena menangkap transisi animasi cutscene lalu lulus saat diulang); `scripts/scan-secrets.mjs` `0` temuan.
+
+## 2026-12-14 — Pasien di ruang tunggu dan loket bantuan (D-41)
+
+Dikerjakan:
+- Pasien latar dihapus dari Gudang, Ruang Packing, Rawat Inap, dan Unit VAS; pasien hanya di ruang tunggu Kasir.
+- Doc Towa membuka loket DISPENSING 2 saat antrean ramai dan melayani satu pasien sekali jalan.
+- Tes baru `tests/unit/loket-bantuan.test.ts`. Unit 219/219 lulus.
