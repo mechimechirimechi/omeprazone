@@ -25,9 +25,9 @@ export const metadata: Metadata = {
   icons: {
     icon: [
       { url: "/favicon.ico?v=2", sizes: "64x64", type: "image/x-icon" },
+      // Ikon besar (192/512) cukup di manifest & apple-touch: browser tidak perlu
+      // mengunduh 430 KB ikon saat halaman pertama dibuka (D-28).
       { url: "/assets/ui/icon-64.png?v=2", sizes: "64x64", type: "image/png" },
-      { url: "/assets/ui/icon-192.png?v=2", sizes: "192x192", type: "image/png" },
-      { url: "/assets/ui/icon-512.png?v=2", sizes: "512x512", type: "image/png" },
     ],
     shortcut: "/favicon.ico?v=2",
     apple: "/assets/ui/icon-192.png?v=2",

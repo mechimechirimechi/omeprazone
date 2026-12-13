@@ -2,7 +2,7 @@
 
 import { fontKanvas } from "@/lib/game/font-kanvas";
 import { useEffect, useRef } from "react";
-import { CANVAS_BALANCE, SHADOW_BALANCE } from "@/lib/game/balance";
+import { CANVAS_BALANCE, DIORAMA_BALANCE, SHADOW_BALANCE } from "@/lib/game/balance";
 import { renderShadows, type ShadowSpec } from "@/lib/game/shadows";
 import {
   type AtlasSpriteKey,
@@ -368,12 +368,13 @@ export function LobbyDioramaCanvas({
       dy: number,
       dw: number,
       dh: number,
+      target: CanvasRenderingContext2D = ctx,
     ) => {
       const reg = OWNER_SPRITE_ATLAS[key];
       const url = ASSET_URL_BY_ID[reg.assetId];
       const img = url ? getCachedImage(url) : null;
       if (!img) return;
-      ctx.drawImage(
+      target.drawImage(
         img,
         reg.sx,
         reg.sy,
@@ -489,9 +490,81 @@ export function LobbyDioramaCanvas({
       }
     };
 
-    const renderScene = () => {
-      syncResolution();
+    const cacheLantai: { kanvas: HTMLCanvasElement | null; kunci: string } = {
+      kanvas: null,
+      kunci: "",
+    };
+    const specBayangan = (ax: number, ay: number, rx: number, ry: number): ShadowSpec => ({
+      x: Math.round(ax + SHADOW_BALANCE.lightOffsetX),
+      y: Math.round(ay + SHADOW_BALANCE.lightOffsetY),
+      rx,
+      ry,
+      anchorX: Math.round(ax),
+      anchorY: Math.round(ay),
+    });
+    const klipLantai = () => {
       const { tileSize, gridCols, gridRows, gridOffsetY } = CANVAS_BALANCE;
+      return {
+        x: tileSize,
+        y: gridOffsetY + 2 * tileSize,
+        width: (gridCols - 2) * tileSize,
+        height: (gridRows - 3) * tileSize,
+      };
+    };
+    /** Latar, ubin lantai, dan bayangan perabot/kursi (semuanya statis). */
+    const gambarLantaiDanBayanganStatis = (
+      c: CanvasRenderingContext2D,
+      padCols: number,
+      padRows: number,
+    ) => {
+      const { tileSize, gridCols, gridRows, gridOffsetY } = CANVAS_BALANCE;
+      // Latar dasar krem lantai hangat (tanpa ruang biru gelap)
+      c.fillStyle = "#D5C9B1";
+      c.fillRect(-viewOffsetX, -viewOffsetY, viewLogicalW, viewLogicalH);
+
+      // 1. Lantai interior instalasi farmasi penuh sampai tepi layar (tanpa bingkai kotak biru)
+      for (let r = 2; r <= gridRows - 1 + padRows; r += 1) {
+        for (let col = -padCols; col <= gridCols - 1 + padCols; col += 1) {
+          const floorKey: AtlasSpriteKey =
+            col <= 3 && r <= 4
+              ? "floorParquetWood"
+              : r >= 6
+                ? "floorCreamTile"
+                : "floorAquaTile";
+          drawAtlas(floorKey, col * tileSize, gridOffsetY + r * tileSize, tileSize, tileSize, c);
+        }
+      }
+
+      // 2. Bayangan kontak piksel tegas perabot utama & kursi tunggu
+      const statis: ShadowSpec[] = [];
+      for (const col of [1, 2, 3, 6, 7, 8, 9, 10, 11, 12, 15, 16, 17]) {
+        statis.push(specBayangan((col + 0.5) * tileSize, gridOffsetY + 3 * tileSize - 4, 15, 5));
+      }
+      for (const col of [4, 5, 6, 8, 9, 10, 11, 13, 14, 15, 16]) {
+        statis.push(specBayangan((col + 0.5) * tileSize, gridOffsetY + 6 * tileSize - 4, 16, 5));
+      }
+      for (const col of [3, 5, 6, 10, 11, 12]) {
+        statis.push(
+          specBayangan(
+            (col + 0.5) * tileSize,
+            gridOffsetY + 7 * tileSize + 40,
+            col === 3 || col === 12 ? 13 : 22,
+            6,
+          ),
+        );
+      }
+      renderShadows(c, shadowLayer, statis, klipLantai(), SHADOW_BALANCE.globalAlpha);
+    };
+
+    let frameSejakUkur = 0;
+    const renderScene = () => {
+      // Ukur ulang sesekali saja (resize ditangani event): baca layout tiap frame memicu kerja ekstra
+      frameSejakUkur += 1;
+      if (frameSejakUkur >= 30) {
+        frameSejakUkur = 0;
+        syncResolution();
+      }
+      const { tileSize, gridCols, gridOffsetY } = CANVAS_BALANCE;
       const padCols = Math.ceil(viewOffsetX / tileSize) + 2;
       const padRows = Math.ceil((viewOffsetY + gridOffsetY) / tileSize) + 2;
 
@@ -505,73 +578,46 @@ export function LobbyDioramaCanvas({
       );
       ctx.imageSmoothingEnabled = false;
 
-      // Latar dasar krem lantai hangat (tanpa ruang biru gelap)
-      ctx.fillStyle = "#D5C9B1";
-      ctx.fillRect(-viewOffsetX, -viewOffsetY, viewLogicalW, viewLogicalH);
-
-      // 1. Lantai interior instalasi farmasi penuh sampai tepi layar (tanpa bingkai kotak biru)
-      for (let r = 2; r <= gridRows - 1 + padRows; r += 1) {
-        for (let c = -padCols; c <= gridCols - 1 + padCols; c += 1) {
-          const x = c * tileSize;
-          const y = gridOffsetY + r * tileSize;
-          const floorKey: AtlasSpriteKey =
-            c <= 3 && r <= 4
-              ? "floorParquetWood"
-              : r >= 6
-                ? "floorCreamTile"
-                : "floorAquaTile";
-          drawAtlas(floorKey, x, y, tileSize, tileSize);
+      // Lantai + bayangan perabot statis "dipanggang" sekali ke kanvas cache (per ukuran kanvas);
+      // tiap frame cukup satu drawImage + bayangan pejalan (backlog kecepatan, D-28).
+      const kunciCache = `${canvas.width}x${canvas.height}x${dpr}x${viewOffsetX}x${viewOffsetY}`;
+      const lantaiSiap =
+        getCachedImage(ASSET_URL_BY_ID["tiles-pharmacy-extras"]!) !== null;
+      if (cacheLantai.kunci !== kunciCache && lantaiSiap) {
+        const k = cacheLantai.kanvas ?? document.createElement("canvas");
+        k.width = canvas.width;
+        k.height = canvas.height;
+        const kc = k.getContext("2d");
+        if (kc) {
+          kc.setTransform(dpr, 0, 0, dpr, dpr * viewOffsetX, dpr * viewOffsetY);
+          kc.imageSmoothingEnabled = false;
+          gambarLantaiDanBayanganStatis(kc, padCols, padRows);
+          cacheLantai.kanvas = k;
+          cacheLantai.kunci = kunciCache;
         }
       }
+      if (cacheLantai.kanvas && cacheLantai.kunci === kunciCache) {
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.drawImage(cacheLantai.kanvas, 0, 0);
+        ctx.restore();
+      } else {
+        gambarLantaiDanBayanganStatis(ctx, padCols, padRows);
+      }
 
-      // 2. Lintasan tunggal bayangan kontak piksel tegas
+      // Bayangan pejalan (bergerak) digambar tiap frame
       const shadows: ShadowSpec[] = [];
-      const pushSh = (ax: number, ay: number, rx: number, ry: number) => {
-        shadows.push({
-          x: Math.round(ax + SHADOW_BALANCE.lightOffsetX),
-          y: Math.round(ay + SHADOW_BALANCE.lightOffsetY),
-          rx,
-          ry,
-          anchorX: Math.round(ax),
-          anchorY: Math.round(ay),
-        });
-      };
-
-      // Bayangan perabot utama & kursi tunggu
-      for (const c of [1, 2, 3, 6, 7, 8, 9, 10, 11, 12, 15, 16, 17]) {
-        pushSh((c + 0.5) * tileSize, gridOffsetY + 3 * tileSize - 4, 15, 5);
-      }
-      for (const c of [4, 5, 6, 8, 9, 10, 11, 13, 14, 15, 16]) {
-        pushSh((c + 0.5) * tileSize, gridOffsetY + 6 * tileSize - 4, 16, 5);
-      }
-      for (const c of [3, 5, 6, 10, 11, 12]) {
-        pushSh(
-          (c + 0.5) * tileSize,
-          gridOffsetY + 7 * tileSize + 40,
-          c === 3 || c === 12 ? 13 : 22,
-          6,
-        );
-      }
       for (const w of walkers) {
-        pushSh(
-          w.x * tileSize + tileSize / 2,
-          gridOffsetY + w.y * tileSize + tileSize - 5,
-          13,
-          5,
+        shadows.push(
+          specBayangan(
+            w.x * tileSize + tileSize / 2,
+            gridOffsetY + w.y * tileSize + tileSize - 5,
+            13,
+            5,
+          ),
         );
       }
-      renderShadows(
-        ctx,
-        shadowLayer,
-        shadows,
-        {
-          x: tileSize,
-          y: gridOffsetY + 2 * tileSize,
-          width: (gridCols - 2) * tileSize,
-          height: (gridRows - 3) * tileSize,
-        },
-        SHADOW_BALANCE.globalAlpha,
-      );
+      renderShadows(ctx, shadowLayer, shadows, klipLantai(), SHADOW_BALANCE.globalAlpha);
 
       // 3. Dinding Utara RS membentang mulus sampai tepi atas layar tanpa mengulang lis hijau & tanpa pintu melayang di bawah
       const drawWallUpperExtension = (key: AtlasSpriteKey, dx: number) => {
@@ -789,7 +835,8 @@ export function LobbyDioramaCanvas({
         items.push({
           sortY: (w.y + 0.89) * tileSize,
           draw: () => {
-            const sheetUrl = w.moving
+            // Di layar pembuka sheet jalan belum diunduh: pakai sheet diam saja
+            const sheetUrl = w.moving && modeRef.current !== "splash"
               ? `/assets/characters/${w.charId}-walk-${w.facing}.webp`
               : `/assets/characters/${w.charId}-idle.webp`;
             const img =
@@ -875,14 +922,21 @@ export function LobbyDioramaCanvas({
       }
     };
 
+    // Diorama latar cukup 30 fps: separuh kerja CPU dibanding 60 fps, gerak tetap halus.
+    const jedaFrameMs = 1000 / DIORAMA_BALANCE.fpsMaks;
+    let akumulasiMs = 0;
     const tick = (ts: number) => {
       if (lastTs === null) lastTs = ts;
-      const dt = Math.min(0.05, Math.max(0, (ts - lastTs) / 1000));
+      const selisihMs = Math.max(0, ts - lastTs);
       lastTs = ts;
-      worldTime += dt;
-
-      stepWalkers(dt);
-      renderScene();
+      akumulasiMs += selisihMs;
+      if (akumulasiMs + 1 >= jedaFrameMs) {
+        const dt = Math.min(0.05, akumulasiMs / 1000);
+        akumulasiMs = 0;
+        worldTime += dt;
+        stepWalkers(dt);
+        renderScene();
+      }
       rafId = window.requestAnimationFrame(tick);
     };
 

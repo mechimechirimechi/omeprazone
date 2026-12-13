@@ -100,3 +100,20 @@ Keputusan pemilik 2026-12-13: ruangan-ruangan digabung menjadi satu peta besar y
 - Ruangan lain digambar dari cache statis per ruangan (lantai, dinding, perabot, cahaya, papan nama unit), dibuat saat pertama terlihat, paling banyak satu per frame, skala cache ≤ 2 (`CAMERA_BALANCE.skalaCacheTetanggaMaks`). Kamera dan garis bantu cahaya bekerja di seluruh denah.
 - Aturan akses (`periksaAksesStasiun`): boleh bila unit ini punya stasiun sejenis (tupoksi) DAN (pantri, perpustakaan, Lab Racik, atau stasiun itu sedang menjadi target tugas). Aksi diteruskan ke stasiun sejenis milik unit sendiri. Selain itu notifikasi dengan nama unit pemilik.
 - Tutorial tetap satu ruangan supaya langkah tutorial tidak membingungkan.
+
+## D-28 — Backlog kecepatan: halaman pertama hanya mengunduh yang tampak
+
+Pemilik meminta semua backlog dikerjakan (2026-12-13), termasuk target kecepatan yang belum tercapai (Lighthouse mobile 79, transfer awal 1.207 KB, TBT 951 ms, waktu interaktif 6,7 detik).
+
+- Aset tahap 1 tinggal tileset, item, dan ikon UI kecil (±18 KB). Sprite tokoh, potret, dan strip ikon (tahap 2) baru diunduh saat pemain meninggalkan layar pembuka (`mulaiAsetGame`), dan "Mulai Shift" tetap menunggu tahap 2 (`percepatAsetTertunda`).
+- Diorama layar pembuka memakai sheet diam; 36 sheet jalan (±1,5 MB) baru diunduh setelah masuk menu.
+- Service Worker (yang mem-precache ikon 512 px) dan animasi ikon tab baru dimulai setelah layar pembuka / interaksi pertama. `<link rel="icon">` cukup ikon 64 px; ikon 192/512 tetap di manifest dan apple-touch.
+- Diorama: lantai dan bayangan perabot statis dipanggang ke kanvas cache per ukuran layar; tiap frame tinggal satu `drawImage` plus bayangan pejalan. Ukur ulang kanvas tiap 30 frame (bukan tiap frame), animasi dibatasi 30 fps (`DIORAMA_BALANCE.fpsMaks`).
+- `scripts/perf.mjs` mencetak unduhan terbesar, waktu CPU per skrip, dan long task dari Lighthouse ke log CI, supaya penyebab angka merah bisa dibaca tanpa mengunduh artefak.
+- Engine: daftar gambar urut-Y memakai kolam objek tetap (tanpa objek/closure baru per frame). 26 PNG 9-slice lama (108 KB) yang tidak lagi dirujuk dihapus dari repo dan manifest.
+
+## D-29 — Cahaya dinamis: sumber cahaya stasiun dan siklus pagi ke sore
+
+- Siklus hari mengikuti jam shift: satu lapisan `multiply` per frame (pagi sedikit sejuk, siang netral, menjelang tutup hangat dan lebih redup). Warnanya dihitung ulang hanya saat menit-game berganti.
+- Pendar kecil dari sumber cahaya stasiun: layar (komputer, loket, skrining, meja perawat, drive-thru, meja pos) berkedip halus; lampu meja (Lab Racik, perpustakaan, meja packing, pantri) dan kulkas berpendar tetap. Lampu menguat saat sore. Sprite pendar radial dibuat sekali per jenis, digambar dengan mode `lighter`.
+- Logika murni di `lib/game/cahaya.ts` (diuji unit), angka di `DYNAMIC_LIGHT_BALANCE`. Tutorial tidak memakai cahaya dinamis. Ruangan unit lain di peta gabungan tetap memakai cahaya statis yang dipanggang (D-27).

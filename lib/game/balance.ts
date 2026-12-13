@@ -127,6 +127,37 @@ export const LIGHTING_BALANCE = {
   langkahTepi: 6,
 } as const;
 
+/**
+ * Cahaya dinamis (backlog): siklus pagi → sore mengikuti jam shift (satu lapisan multiply
+ * per frame) dan pendar kecil dari sumber cahaya stasiun (layar komputer, lampu meja, kulkas).
+ */
+export const DYNAMIC_LIGHT_BALANCE = {
+  /** Titik kunci siklus: menit-game, warna multiply (r, g, b), dan kepekatan 0..1. */
+  siklus: [
+    { menit: 8 * 60, rgb: [228, 238, 255], alpha: 0.08 },
+    { menit: 10 * 60 + 30, rgb: [255, 255, 255], alpha: 0 },
+    { menit: 13 * 60, rgb: [255, 246, 226], alpha: 0.05 },
+    { menit: 15 * 60 + 30, rgb: [255, 214, 168], alpha: 0.14 },
+    { menit: 17 * 60, rgb: [232, 160, 128], alpha: 0.24 },
+  ],
+  /** Jenis sumber cahaya per label stasiun; label lain tidak bercahaya. */
+  sumber: {
+    layar: { label: ["computer", "counter1", "counter2", "screening", "nurseDesk", "driveThru", "postDesk"], rgb: [130, 196, 255], radius: 38, alpha: 0.2, kedip: 0.05 },
+    lampu: { label: ["labRacik", "perpustakaan", "packTable", "pantry"], rgb: [255, 206, 140], radius: 54, alpha: 0.16, kedip: 0 },
+    dingin: { label: ["fridge"], rgb: [196, 232, 255], radius: 42, alpha: 0.12, kedip: 0 },
+  },
+  /** Tambahan kekuatan pendar saat sore (dikali faktor sore 0..1). */
+  penguatSore: 0.8,
+  /** Kecepatan kedip layar (radian per detik). */
+  kecepatanKedip: 2.4,
+} as const;
+
+/** Diorama latar menu/pembuka (bukan gameplay). */
+export const DIORAMA_BALANCE = {
+  /** Batas frame per detik animasi latar (menghemat CPU HP lambat). */
+  fpsMaks: 30,
+} as const;
+
 export const SHIFT_CLOCK_BALANCE = {
   startMinutes: 8 * 60, // 08:00
   endMinutes: 17 * 60, // 17:00
