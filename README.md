@@ -38,7 +38,7 @@ Dokumen lengkap ada di folder [`docs/rpl/`](docs/rpl/). Semua isi diambil dari k
 | Cakupan kode (pernyataan / cabang) | 70,86 % / 58,74 % |
 | Keamanan (API, admin, RLS, header, statis, browser, pemindai rahasia) | 100 + 2 tes lulus, 0 rahasia bocor, 0 kerentanan dependensi |
 | E2E di 6 ukuran layar | 56 lulus, 16 dilewati karena tidak berlaku, 0 gagal |
-| Tata letak dan aksesibilitas | 35 lulus, 1 dilewati, 0 gagal |
+| Tata letak dan aksesibilitas | 35 lulus, 1 dilewati, 0 gagal. Catatan: di run CI berikutnya pada kode yang sama (`main` `493d291` dan `24335f5`), cek kontras modal event gagal sekali di satu ukuran layar (INC-08) |
 | Kinerja | 10 dari 11 target terpenuhi (Lighthouse ponsel 100, TBT 52 ms, unduhan awal 916 KB, JS awal 162,6 KB). Belum terpenuhi: waktu sampai interaktif di simulasi 4G 3510 ms (target 2500 ms); run CI sebelumnya pada kode yang sama mendapat 3037 ms |
 
 ---

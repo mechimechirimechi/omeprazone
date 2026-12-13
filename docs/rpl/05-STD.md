@@ -347,8 +347,9 @@ Pengukuran lokal (tanpa browser) pada `d635f9d`: JS awal 162,6 KB gzip, CSS 10 K
 | INC-05 | analisis white box | jalur bintang skor tidak diuji dengan nilai pasti; cakupan cabang `scoring.ts` 72,72 % | Rendah | **Terbuka** (saran: tambah tes tabel keputusan untuk 6 jalur) |
 | INC-06 | CI `975b649` dan `d635f9d`, 13 Des 2026 | waktu sampai interaktif (4G simulasi) 3037 ms dan 3510 ms, target ≤ 2500 ms. Audit D-40 melaporkan 2051–2055 ms di run lokal dengan browser | Rendah | **Terbuka** |
 | INC-07 | analisis white box | modul baru (`peta-dunia`, `kesadaran-npc`, `cahaya`, `shadows`, `lib/skor`, `lib/admin`) tidak masuk daftar cakupan `vitest.config.ts` | Rendah | **Terbuka** (saran: tambahkan ke daftar cakupan) |
+| INC-08 | CI `493d291` (main, run 49165606671) dan `24335f5` (run 49165591242, dua percobaan), 14 Des 2026 WITA | `test:layout` kasus "HUD, modal pertanyaan, event, telepon, rekap" gagal di cek kontras tombol modal event: rasio 1,25 sampai 2,66 (target 4,5:1), di `mobile-640` lalu `iphone-844`. Warna yang terbaca berbeda tiap run, sehingga kemungkinan terukur saat animasi modal belum selesai. Kode aplikasi sama dengan `975b649` dan `d635f9d` yang lulus | Sedang | **Terbuka** (tidak stabil; perlu diperiksa di kode, bukan di dokumen) |
 
-Riwayat run CI di cabang ini: `ba6de7d` gagal di uji tata letak (11 kasus), `fb25ec8` gagal di uji tata letak (7 kasus), `2894a11` lulus. Setelah itu run `0c4249c`, `31d6426`, `6c90187`, `c3914ff`, `975b649`, dan `d635f9d` semuanya **lulus** (`test:perf` menulis laporan dan tidak menggagalkan run).
+Riwayat run CI di cabang ini: `ba6de7d` gagal di uji tata letak (11 kasus), `fb25ec8` gagal di uji tata letak (7 kasus), `2894a11` lulus. Setelah itu run `0c4249c`, `31d6426`, `6c90187`, `c3914ff`, `975b649`, dan `d635f9d` semuanya **lulus** (`test:perf` menulis laporan dan tidak menggagalkan run). Run berikutnya pada kode yang sama, yaitu `main` `493d291` dan commit dokumen `24335f5`, **gagal** di satu kasus tata letak (INC-08).
 
 ---
 
@@ -359,7 +360,7 @@ Riwayat run CI di cabang ini: `ba6de7d` gagal di uji tata letak (11 kasus), `fb2
 | Kesesuaian fungsional | kelengkapan, ketepatan | 227 tes Vitest, 56 kasus E2E, 60 kasus black box di §3 | Baik: semua lulus |
 | Efisiensi kinerja | perilaku waktu, pemakaian sumber daya | §6.5: Lighthouse 100, FPS 60 / 43, heap +1,1 MB, JS awal 162,6 KB, transfer awal 916 KB | Baik, kecuali waktu sampai interaktif di simulasi 4G (3510 ms, target 2500 ms) |
 | Kompatibilitas | koeksistensi, interoperabilitas | 6 profil perangkat Playwright; API JSON standar | Baik |
-| Kemampuan interaksi (dulu *usability*) | operabilitas, perlindungan dari kesalahan, keterlibatan, inklusivitas | `test:layout` 35/35 (teks ≥ 12 px, tanpa terpotong, kontras ≥ 4,5:1, axe), tutorial bisa diselesaikan | Baik |
+| Kemampuan interaksi (dulu *usability*) | operabilitas, perlindungan dari kesalahan, keterlibatan, inklusivitas | `test:layout` 35/35 di `d635f9d` (teks ≥ 12 px, tanpa terpotong, kontras ≥ 4,5:1, axe), tutorial bisa diselesaikan | Baik, tetapi cek kontras modal event tidak stabil di run berikutnya (INC-08) |
 | Keandalan | kematangan, toleransi kesalahan | bot 10/10, game tetap jalan tanpa Supabase, layanan gagal-tertutup 503, `localStorage` rusak tidak mereset semua, aset gagal dicoba ulang dengan gambar cadangan | Baik |
 | Keamanan | kerahasiaan, integritas, akuntabilitas, autentisitas, ketahanan | 100 + 2 tes keamanan, 0 rahasia, 0 kerentanan, log audit admin, validasi rincian skor, ekspor CSV aman | Baik, dengan risiko sisa di §5 |
 | Kemudahan pemeliharaan | modularitas, kemampuan diuji, kemampuan dianalisis | TypeScript strict, lint lulus, angka terpusat di `balance.ts`, penyedia memori untuk tes, modul peta dan NPC murni tanpa DOM | Baik; cakupan cabang total 58,74 % masih bisa dinaikkan |
