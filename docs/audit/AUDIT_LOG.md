@@ -90,3 +90,10 @@ Dikerjakan:
 - Titik kerja staf bisa menandai `ambil`/`taruh` paket; `PengaturStaf` menyimpan tumpukan paket per meja dan animasi pindah meja ↔ tangan.
 - Rutinitas Ezra di Unit VAS (rak → MAIL RX → drive-thru) dan kedatangan Ezra di Gudang membawa kiriman ke RECEIVING DOCK.
 - Tes baru `tests/unit/paket-kurir.test.ts`. Unit 221/221 lulus; lint dan typecheck bersih.
+
+## 2026-12-14 — Bayangan barang di atas perabot dan aset lintas browser (D-43, D-44)
+
+Dikerjakan:
+- Bayangan kontak untuk setiap barang di atas meja/konter di semua ruangan dan lobby; bayangan lantai yang hilang di lobby ditambahkan.
+- Diorama lobby memakai gambar biasa bila bitmap gagal atau terlambat; aset game dicoba ulang 2 kali dan dimuat lagi saat kembali online.
+- Tes baru `tests/unit/aset-coba-ulang.test.ts`. Unit 222/222 dan keamanan 100/100 lulus.

@@ -367,6 +367,11 @@ export const SHADOW_BALANCE = {
     car: { rx: 36, ry: 8 },
     propUnit: { rx: 14, ry: 5 },
   },
+  /**
+   * Bayangan kontak barang yang berdiri di atas permukaan perabot (monitor, telepon, peti, kotak obat).
+   * Lapisan bayangan lantai tertutup oleh perabot, jadi barang di atasnya digambari bayangan sendiri.
+   */
+  permukaan: { alpha: 0.24, ry: 3, rasioLebar: 0.4, rxMin: 5 },
 } as const;
 
 export const SEAT_ANIM_BALANCE = {

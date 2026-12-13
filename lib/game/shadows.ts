@@ -74,6 +74,31 @@ function fillPixelCrispEllipse(
 }
 
 /**
+ * Bayangan kontak untuk barang yang berdiri di atas permukaan perabot (bukan lantai).
+ * Lapisan bayangan lantai digambar sebelum perabot sehingga tertutup meja; barang di atas meja
+ * memakai bayangan ini, digambar tepat sebelum barangnya, dengan arah cahaya yang sama.
+ */
+export function gambarBayanganDiPermukaan(
+  ctx: CanvasRenderingContext2D,
+  pusatX: number,
+  alasY: number,
+  lebarBarang: number,
+): void {
+  const { lightOffsetX, lightOffsetY, permukaan } = SHADOW_BALANCE;
+  ctx.save();
+  ctx.globalAlpha = permukaan.alpha;
+  ctx.fillStyle = "#000000";
+  fillPixelCrispEllipse(
+    ctx,
+    pusatX + lightOffsetX,
+    alasY + lightOffsetY,
+    Math.max(permukaan.rxMin, lebarBarang * permukaan.rasioLebar),
+    permukaan.ry,
+  );
+  ctx.restore();
+}
+
+/**
  * Lintasan bayangan tunggal:
  * 1. Merender seluruh elips kontak kaki/perabot dengan warna hitam solid (#000) ke kanvas offscreen.
  * 2. Menggabungkan (composite) satu kali ke kanvas utama dengan globalAlpha ~0.28 dan clip ke lantai ruangan,

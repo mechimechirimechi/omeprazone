@@ -138,6 +138,7 @@ import {
 import { calculateShiftScoreBreakdown } from "./scoring";
 import {
   type FloorClipBounds,
+  gambarBayanganDiPermukaan,
   renderShadowAndSeatDebug,
   renderShadows,
   type ShadowSpec,
@@ -3207,6 +3208,33 @@ export class PharmacyGameEngine {
     );
   }
 
+  /** Barang atlas yang berdiri di atas meja/perabot: bayangan kontak di permukaan lalu barangnya. */
+  private drawAtlasDiAtas(
+    ctx: CanvasRenderingContext2D,
+    key: AtlasSpriteKey,
+    dx: number,
+    dy: number,
+    dw: number,
+    dh: number,
+  ): void {
+    gambarBayanganDiPermukaan(ctx, dx + dw / 2, dy + dh - 2, dw);
+    this.drawAtlas(ctx, key, dx, dy, dw, dh);
+  }
+
+  /** Item 32 px (frame berpadding) yang berdiri di atas meja: bayangan kontak lalu item. */
+  private drawItemDiAtas(
+    ctx: CanvasRenderingContext2D,
+    assetId: string,
+    frame: number,
+    dx: number,
+    dy: number,
+    ukuran: number,
+    placeholder: string,
+  ): void {
+    gambarBayanganDiPermukaan(ctx, dx + ukuran / 2, dy + ukuran * PAKET_VISUAL.alasDalamFrame, ukuran * 0.8);
+    drawSpriteFrameOrPlaceholder(ctx, this.assets, assetId, frame, 0, dx, dy, ukuran, ukuran, placeholder);
+  }
+
   private isPhaseOnSeat(phase?: PatientPhase): boolean {
     return phase === "sitting" || phase === "seated" || phase === "standing";
   }
@@ -4426,12 +4454,7 @@ export class PharmacyGameEngine {
     const { ukuranPx } = PAKET_VISUAL;
     const cx = tp.col * tileSize + tileSize / 2;
     const alas = gridOffsetY + tp.row * tileSize + tileSize * PAKET_VISUAL.alasDiMeja;
-    ctx.save();
-    ctx.fillStyle = "rgba(18, 21, 38, 0.3)";
-    ctx.beginPath();
-    ctx.ellipse(cx, alas - 1, ukuranPx * 0.45, 3, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+    gambarBayanganDiPermukaan(ctx, cx, alas - 1, ukuranPx);
     for (let i = 0; i < tp.jumlah; i++) {
       const geser = i % 2 === 0 ? 0 : 3;
       this.gambarKotakPaket(ctx, cx + geser, alas - i * PAKET_VISUAL.tinggiTumpukPx);
@@ -4918,9 +4941,9 @@ export class PharmacyGameEngine {
       const counterKey: AtlasSpriteKey =
         st.id === "counter2" ? "counterWood" : "counterWhiteBlue";
       this.drawAtlas(ctx, counterKey, x, y + 4, w, h - 2);
-      this.drawAtlas(ctx, "monitorDesktop", x + 16, y - 10, 32, 26);
+      this.drawAtlasDiAtas(ctx, "monitorDesktop", x + 16, y - 10, 32, 26);
       if (w >= 140) {
-        this.drawAtlas(ctx, "phoneHospital", x + w - 44, y - 6, 26, 26);
+        this.drawAtlasDiAtas(ctx, "phoneHospital", x + w - 44, y - 6, 26, 26);
       }
       return;
     }
@@ -4950,10 +4973,10 @@ export class PharmacyGameEngine {
 
     if (st.kind === "pantry") {
       this.drawAtlas(ctx, "tablePantryWood", x, y, w, h);
-      this.drawAtlas(ctx, "pantryCoffee", x + 14, y - 10, 32, 32);
-      this.drawAtlas(ctx, "pantrySnack", x + 56, y - 10, 32, 32);
+      this.drawAtlasDiAtas(ctx, "pantryCoffee", x + 14, y - 10, 32, 32);
+      this.drawAtlasDiAtas(ctx, "pantrySnack", x + 56, y - 10, 32, 32);
       if (w >= 130) {
-        this.drawAtlas(ctx, "crateWood", x + w - 38, y + 6, 34, 34);
+        this.drawAtlasDiAtas(ctx, "crateWood", x + w - 38, y + 6, 34, 34);
       }
       return;
     }
@@ -4964,7 +4987,7 @@ export class PharmacyGameEngine {
       this.drawAtlas(ctx, deskKey, x, y + 4, w, h - 4);
       if (st.kind === "phone") {
         // Getar kecil ±1–2 px saat berdering (dibulatkan ke piksel logis)
-        this.drawAtlas(
+        this.drawAtlasDiAtas(
           ctx,
           "phoneHospital",
           Math.round(x + w / 2 - 14 + this.phoneShakeDx()),
@@ -4973,16 +4996,13 @@ export class PharmacyGameEngine {
           28,
         );
       } else {
-        this.drawAtlas(ctx, "monitorDesktop", x + 12, y - 10, 34, 26);
-        drawSpriteFrameOrPlaceholder(
+        this.drawAtlasDiAtas(ctx, "monitorDesktop", x + 12, y - 10, 34, 26);
+        this.drawItemDiAtas(
           ctx,
-          this.assets,
           "item-rx-slip",
-          0,
           0,
           x + w - 42,
           y + 2,
-          28,
           28,
           formatTeks(dict.stations.missingAssetPlaceholder, { id: "rx" }),
         );
@@ -5007,17 +5027,14 @@ export class PharmacyGameEngine {
 
     if (st.kind === "sink") {
       this.drawAtlas(ctx, "deskBlueClinical", x, y + 8, w, h - 8);
-      this.drawAtlas(ctx, "sinkHospital", x + 10, y - 8, 36, 36);
+      this.drawAtlasDiAtas(ctx, "sinkHospital", x + 10, y - 8, 36, 36);
       for (let i = 0; i < 3; i += 1) {
-        drawSpriteFrameOrPlaceholder(
+        this.drawItemDiAtas(
           ctx,
-          this.assets,
           "item-ppe-kit",
           i,
-          0,
           x + 56 + i * 38,
           y + 2,
-          30,
           30,
           formatTeks(dict.stations.missingAssetPlaceholder, { id: "ppe" }),
         );
@@ -5029,7 +5046,7 @@ export class PharmacyGameEngine {
       this.drawAtlas(ctx, "tablePantryWood", x, y + 6, w, h - 6);
       const count = Math.max(1, Math.floor(w / 46));
       for (let i = 0; i < count; i += 1) {
-        this.drawAtlas(ctx, "crateWood", x + 6 + i * 44, y - 8, 36, 36);
+        this.drawAtlasDiAtas(ctx, "crateWood", x + 6 + i * 44, y - 8, 36, 36);
       }
       return;
     }
@@ -5038,15 +5055,12 @@ export class PharmacyGameEngine {
       // Lab Racik: rak bahan di belakang, meja klinis dengan wadah racikan di depan (sprite atlas pemilik)
       this.drawAtlas(ctx, "rackPharmacySingle", x + 2, y - 26, 42, 52);
       this.drawAtlas(ctx, "deskBlueClinical", x, y + 6, w, h - 6);
-      drawSpriteFrameOrPlaceholder(
+      this.drawItemDiAtas(
         ctx,
-        this.assets,
         "item-drug-boxes",
-        0,
         0,
         x + w - 40,
         y - 4,
-        30,
         30,
         formatTeks(dict.stations.missingAssetPlaceholder, { id: "lab" }),
       );
