@@ -1,9 +1,8 @@
 "use client";
 
-import { LazyMotion } from "framer-motion";
 import dynamic from "next/dynamic";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { type AssetRegistry, mulaiAsetGame, preloadAllAssets } from "@/lib/game/assets";
+import type { AssetRegistry } from "@/lib/game/assets";
 import { syncBackgroundMusic, unlockWebAudio } from "@/lib/game/audio";
 import {
   hasBrowserShortcutModifier,
@@ -13,13 +12,12 @@ import { useGameStore } from "@/lib/store/game-store";
 import { AnimatedBrowserIcon } from "./AnimatedBrowserIcon";
 import { LoadingScreen } from "./LoadingScreen";
 import { LobbyDioramaCanvas } from "./LobbyDioramaCanvas";
-import { MainMenu } from "./MainMenu";
 import { OrientationGuard } from "./OrientationGuard";
 
-// Fitur animasi dimuat asinkron agar tidak membebani JS awal menu
-const muatFiturAnimasi = () => import("@/lib/motion-features").then((x) => x.default);
-
-// Dimuat malas: hanya layar loading & menu yang masuk JS awal
+// Dimuat malas: hanya layar pembuka & kanvas latar yang masuk JS awal untuk hidrasi cepat;
+// MainMenu, ShiftSetup, MenuModals, GameStage, dan framer-motion menyusul sesudah pembuka tampil.
+const MainMenu = dynamic(() => import("./MainMenu").then((x) => x.MainMenu), { ssr: false });
+const MotionHost = dynamic(() => import("./MotionHost").then((x) => x.MotionHost), { ssr: false });
 const GameStage = dynamic(() => import("./GameStage").then((x) => x.GameStage), { ssr: false });
 const MenuModals = dynamic(() => import("./MenuModals").then((x) => x.MenuModals), { ssr: false });
 const ShiftSetup = dynamic(() => import("./ShiftSetup").then((x) => x.ShiftSetup), { ssr: false });
@@ -37,29 +35,56 @@ export function GameClientApp() {
   const [assetRegistry, setAssetRegistry] = useState<AssetRegistry>(
     () => new Map(),
   );
+  const [siapKanvas, setSiapKanvas] = useState(false);
   const [tabHidden, setTabHidden] = useState(false);
   const startedPreloadRef = useRef(false);
 
   useEffect(() => {
-    hydrateFromStorage();
-    void useGameStore.getState().muatAkun();
+    const tHydrate = window.setTimeout(() => {
+      hydrateFromStorage();
+    }, 0);
+    const tKanvas = window.requestAnimationFrame(() => {
+      setSiapKanvas(true);
+    });
+    const tAkun = window.setTimeout(() => {
+      void useGameStore.getState().muatAkun();
+      void import("./MainMenu");
+    }, 1200);
+    return () => {
+      window.clearTimeout(tHydrate);
+      window.cancelAnimationFrame(tKanvas);
+      window.clearTimeout(tAkun);
+    };
   }, [hydrateFromStorage]);
 
   useEffect(() => {
     if (startedPreloadRef.current) return;
     startedPreloadRef.current = true;
 
-    // Persentase diperbarui per langkah 10% saja: tiap pembaruan store memicu render ulang
-    // layar pembuka, dan puluhan render kecil saat halaman baru dimuat menunda waktu interaktif.
+    // Tunda start preload 220 ms agar hidrasi awal React dan pemanggangan kanvas 3-tahap
+    // selesai lebih dulu tanpa re-render progres menumpuk di jendela interaktif.
     let persenTerakhir = -1;
-    void preloadAllAssets((percent) => {
-      if (percent < 100 && percent - persenTerakhir < 10) return;
-      persenTerakhir = percent;
-      setLoadProgress(percent, false);
-    }).then((registry) => {
-      setAssetRegistry(registry);
-      setLoadProgress(100, true);
-    });
+    let dibatalkan = false;
+    const tPreload = window.setTimeout(() => {
+      if (dibatalkan) return;
+      void import("@/lib/game/assets").then(({ preloadAllAssets }) => {
+        if (dibatalkan) return;
+        void preloadAllAssets((percent) => {
+          if (dibatalkan) return;
+          if (percent < 100 && percent - persenTerakhir < 10) return;
+          persenTerakhir = percent;
+          setLoadProgress(percent, false);
+        }).then((registry) => {
+          if (dibatalkan) return;
+          setAssetRegistry(registry);
+          setLoadProgress(100, true);
+        });
+      });
+    }, 220);
+    return () => {
+      dibatalkan = true;
+      window.clearTimeout(tPreload);
+    };
   }, [setLoadProgress]);
 
   // Sprite karakter & potret baru diunduh setelah pemain meninggalkan layar pembuka,
@@ -68,7 +93,7 @@ export function GameClientApp() {
   const sudahLewatPembuka = screen !== "loading";
   useEffect(() => {
     if (!sudahLewatPembuka) return;
-    mulaiAsetGame();
+    void import("@/lib/game/assets").then(({ mulaiAsetGame }) => mulaiAsetGame());
     if (
       process.env.NODE_ENV === "production" &&
       typeof window !== "undefined" &&
@@ -141,16 +166,19 @@ export function GameClientApp() {
 
   const dioramaMode =
     screen === "loading" ? "splash" : screen === "menu" ? "menu" : "setup";
+  const perluMotion =
+    screen === "setup" ||
+    screen === "playing" ||
+    (screen !== "loading" && activeModal !== "none");
 
   return (
-    <LazyMotion features={muatFiturAnimasi} strict>
     <div className="relative h-dvh w-screen overflow-hidden bg-[#D5C9B1]">
-      <AnimatedBrowserIcon />
+      {siapKanvas && <AnimatedBrowserIcon />}
       <OrientationGuard />
 
       {/* Panorama Kanvas Instalasi Farmasi Hidup — menyatu mulus dari Splash -> Lobi -> Setup.
-          Batas Suspense memecah hidrasi awal menjadi beberapa tugas kecil (bukan satu tugas panjang). */}
-      {screen !== "playing" && (
+          Dipasang setelah frame hidrasi awal agar tugas utama React tetap ringan (<12 ms). */}
+      {siapKanvas && screen !== "playing" && (
         <Suspense fallback={null}>
           <LobbyDioramaCanvas mode={dioramaMode} />
         </Suspense>
@@ -166,10 +194,13 @@ export function GameClientApp() {
           <MainMenu />
         </Suspense>
       )}
-      {screen === "setup" && <ShiftSetup />}
-      {screen === "playing" && <GameStage assetRegistry={assetRegistry} />}
-      {screen !== "loading" && activeModal !== "none" && <MenuModals />}
+      {perluMotion ? (
+        <MotionHost>
+          {screen === "setup" && <ShiftSetup />}
+          {screen === "playing" && <GameStage assetRegistry={assetRegistry} />}
+          {activeModal !== "none" && <MenuModals />}
+        </MotionHost>
+      ) : null}
     </div>
-    </LazyMotion>
   );
 }

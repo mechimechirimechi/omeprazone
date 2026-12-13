@@ -1,3 +1,10 @@
+import {
+  pembukaLoading,
+  pembukaMenuControl,
+  pembukaOrientation,
+  pembukaRoleDefaultTasks,
+} from "./id-pembuka";
+
 export const idDictionary = {
   common: {
     educationalDisclaimer:
@@ -12,27 +19,17 @@ export const idDictionary = {
     minutesShort: "mnt",
     secondsShort: "dtk",
   },
-  orientation: {
-    title: "Putar ponsel ke mode landscape",
-    description:
-      "Area farmasi dan panel HUD dirancang melebar agar rak obat serta antrean pasien nyaman disentuh.",
-    continueAnyway: "Tetap lanjutkan",
-  },
+  orientation: pembukaOrientation,
   loading: {
-    loadingAssets: "Memuat aset... {percent}%",
-    preparingShift: "Menyiapkan shift...",
-    readyButton: "SAYA SUDAH SIAP!",
-    pressEnterHint: "Tekan ENTER / SPASI atau klik tombol untuk masuk",
-    nextTipButton: "Tip Berikutnya",
-    castStripLabel: "Tim Klinis & Pasien Hari Ini",
-    stageReadyTag: "INSTALASI SIAP · 08:00",
-    tipsLabel: "Tips Farmasi Klinis",
-    tips: [
-      "Waspadai obat LASA (Look-Alike Sound-Alike) seperti Amlodipine 5mg vs Amiloride 5mg atau Losec vs Lasix sebelum dispensing.",
-      "Terapkan prinsip FEFO (First Expired, First Out) pada drug storage: keluarkan batch terdekat yang masih valid, jangan pernah serahkan expired drug.",
-      "Sediaan Cold Chain seperti Insulin Glargine wajib disimpan pada suhu 2–8°C dan tidak boleh dikirim melalui paket reguler.",
-      "Saat counseling pasien pengguna Budesonide MDI (corticosteroid inhaler), ingatkan kumur air bersih setelah inhalasi untuk mencegah oral candidiasis.",
-    ],
+    loadingAssets: pembukaLoading.loadingAssets,
+    preparingShift: pembukaLoading.preparingShift,
+    readyButton: pembukaLoading.readyButton,
+    pressEnterHint: pembukaLoading.pressEnterHint,
+    nextTipButton: pembukaLoading.nextTipButton,
+    castStripLabel: pembukaLoading.castStripLabel,
+    stageReadyTag: pembukaLoading.stageReadyTag,
+    tipsLabel: pembukaLoading.tipsLabel,
+    tips: [...pembukaLoading.tips],
   },
   menu: {
     startPlay: "MULAI MAIN",
@@ -47,8 +44,8 @@ export const idDictionary = {
     totalBestLabel: "Total Skor",
     unitsClearedLabel: "Unit Tuntas",
     badgesProgressLabel: "Lencana",
-    fullscreenAria: "Layar Penuh",
-    muteAria: "Suara (M)",
+    fullscreenAria: pembukaMenuControl.fullscreenAria,
+    muteAria: pembukaMenuControl.muteAria,
     activePharmacistHeader: "Apoteker Penanggung Jawab",
     hospitalRosterHeader: "Tim Medis & Staf Farmasi",
     departmentsBoardHeader: "Papan 5 Unit Instalasi Farmasi",
@@ -125,31 +122,31 @@ export const idDictionary = {
       name: "Kasir",
       badge: "Outpatient Dispensing",
       desc: "Layani antrean pasien, baca Prescription (Rx), ambil sediaan tepat di rak (awas LASA trap), serahkan obat, dan jawab Patient Counseling.",
-      defaultTask: "Menunggu pasien Outpatient berikutnya tiba di loket...",
+      defaultTask: pembukaRoleDefaultTasks.kasir,
     },
     gudang: {
       name: "Gudang",
       badge: "Medical Store & FEFO",
       desc: "Terima kiriman kardus di Receiving Dock, pilih batch sesuai FEFO di Drug Shelf, dan antarkan troli ke Unit Dispatch.",
-      defaultTask: "Menunggu kiriman stok atau permintaan indent unit...",
+      defaultTask: pembukaRoleDefaultTasks.gudang,
     },
     rawat_inap: {
       name: "Rawat Inap",
       badge: "Inpatient & Unit Dose",
       desc: "Terima order perawat/dokter termasuk STAT Order, ambil obat Unit Dose di rak, dan susun ke Ward Trolley.",
-      defaultTask: "Memantau permintaan Inpatient Ward dari perawat & dokter...",
+      defaultTask: pembukaRoleDefaultTasks.rawat_inap,
     },
     vas: {
       name: "Unit VAS",
       badge: "Drive-Thru & Mail Rx",
       desc: "Siapkan obat, verifikasi nama pasien di jendela Drive-Thru, dan cegah pengiriman Cold Chain lewat pos reguler.",
-      defaultTask: "Memantau antrean mobil Drive-Thru dan meja Mail Rx...",
+      defaultTask: pembukaRoleDefaultTasks.vas,
     },
     packing: {
       name: "Ruang Packing",
       badge: "Pre-Packing & PPE",
       desc: "Kenakan PPE bersih di Handwash Station, ambil stok obat, hitung jumlah tablet secara tepat di Packing Table, dan kirim ke Ready Tray.",
-      defaultTask: "Siapkan PPE lalu kemas sediaan obat sesuai kuota resep...",
+      defaultTask: pembukaRoleDefaultTasks.packing,
     },
   },
   difficulties: {

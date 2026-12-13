@@ -30,7 +30,8 @@ import {
 } from "@/lib/game/resep-progress";
 import type { EarlyGameOverReason } from "@/lib/game/stats";
 import type { TutorialHudView } from "@/lib/game/tutorial";
-import { getDictionary, type Locale } from "@/lib/i18n";
+import type { Locale } from "@/lib/i18n";
+import { pembukaRoleDefaultTasks } from "@/lib/i18n/id-pembuka";
 
 export type AppScreen = "loading" | "menu" | "setup" | "playing";
 export type LobbySpotlightId =
@@ -201,7 +202,7 @@ function createDefaultHud(role: RoleId = "kasir"): HudSnapshot {
     served: 0,
     mistakes: 0,
     queuedCount: 0,
-    currentTaskText: getDictionary().roles[role].defaultTask,
+    currentTaskText: pembukaRoleDefaultTasks[role],
     activeOrderChip: null,
     carriedItemLabel: null,
     activeModal: { kind: "none" },
@@ -351,11 +352,16 @@ export const useGameStore = create<GameUiState>((set, get) => ({
     }
   },
 
-  setLoadProgress: (percent, ready = false) =>
+  setLoadProgress: (percent, ready = false) => {
+    const nextPct = Math.max(0, Math.min(100, percent));
+    const nextReady = ready || percent >= 100;
+    const cur = get();
+    if (cur.loadProgress === nextPct && cur.assetsReady === nextReady) return;
     set({
-      loadProgress: Math.max(0, Math.min(100, percent)),
-      assetsReady: ready || percent >= 100,
-    }),
+      loadProgress: nextPct,
+      assetsReady: nextReady,
+    });
+  },
 
   dismissPortraitWarning: () => set({ portraitDismissed: true }),
 
