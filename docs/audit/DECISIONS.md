@@ -242,3 +242,11 @@ Permintaan pemilik 2026-12-13: NPC tidak diam, bekerja melayani pasien sesuai tu
 - Sebelumnya `finishTutorial` langsung mengganti layar ke `setup`: permainan hilang seketika dan diorama lobi muncul sambil memanggang lantainya, jadi terasa "patah".
 - Sekarang store memasang `tiraiTransisi` (komponen `TiraiTransisi`, warna lantai lobi): tirai menutup permainan yang sudah membeku (420 ms, bertangga gaya piksel) dengan kartu "Tutorial selesai!" atau "Tutorial dilewati", layar berganti ke pemilihan shift di balik tirai, ditahan 700 ms supaya diorama selesai memanggang, lalu tirai membuka (420 ms). Angka ada di `TUTORIAL_BALANCE.transisiKeLobby`; teks di `lib/i18n/id-pembuka.ts` (`pembukaTransisi`) agar tidak menambah kamus besar ke JS awal.
 - `prefers-reduced-motion`: animasi dimatikan, urutan dan pesan tetap.
+
+## D-46 — Bantuan mode Mudah saat waktu tinggal setengah
+
+- Permintaan Mechi: di mode Mudah, saat waktu shift tinggal setengah, langsung tunjukkan jalannya dan di mana barang yang harus diambil.
+- Begitu sisa jam shift ≤ 50% (`BANTUAN_MUDAH_BALANCE.sisaWaktuRasio`), jalur cahaya ke tujuan, sorotan stasiun, dan plakat emas dipaksa tampil walau "Petunjuk visual" dimatikan di Pengaturan. Di atas plakat stasiun tujuan muncul panah piksel memantul dengan teks "Ambil di sini" (tangan kosong) atau "Antar ke sini" (sedang membawa barang).
+- Saat bantuan pertama kali menyala muncul toast sekali: "Waktu tinggal setengah! Ikuti jalur cahaya ke tujuan berikutnya."
+- Tidak berlaku di Sedang, Sulit, atau tutorial (tutorial punya penanda sendiri). `prefers-reduced-motion`: panah diam.
+- Logika murni `bantuanSetengahWaktu` di `lib/game/pemandu.ts`; tes `tests/unit/bantuan-mudah.test.ts`.

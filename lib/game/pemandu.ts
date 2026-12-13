@@ -2,7 +2,12 @@
  * Garis bantu cahaya (murni, tanpa DOM): mengubah jalur A* menjadi deretan titik
  * berjarak sama, lalu menghitung kecerahan tiap titik (gelombang lembut menuju tujuan).
  */
-import { CANVAS_BALANCE, GUIDE_BALANCE } from "./balance";
+import {
+  BANTUAN_MUDAH_BALANCE,
+  CANVAS_BALANCE,
+  GUIDE_BALANCE,
+  SHIFT_CLOCK_BALANCE,
+} from "./balance";
 import type { GridPoint } from "./pathfinding";
 
 export interface TitikPemandu {
@@ -75,4 +80,19 @@ export function alphaTitik(
   const fase = i / panjangGelombang - detik * kecepatanGelombang;
   const gelombang = 0.5 + 0.5 * Math.cos(2 * Math.PI * fase);
   return alphaMin + (alphaMaks - alphaMin) * (0.35 * dekatTujuan + 0.65 * gelombang);
+}
+
+/**
+ * Bantuan mode Mudah (D-46): aktif bila bukan tutorial, kesulitan "mudah", dan sisa waktu shift
+ * ≤ `BANTUAN_MUDAH_BALANCE.sisaWaktuRasio` dari panjang shift.
+ */
+export function bantuanSetengahWaktu(
+  kesulitan: string,
+  menitJam: number,
+  tutorial: boolean,
+): boolean {
+  if (tutorial || kesulitan !== "mudah") return false;
+  const { endMinutes, totalGameMinutes } = SHIFT_CLOCK_BALANCE;
+  const sisa = Math.max(0, endMinutes - menitJam);
+  return sisa <= totalGameMinutes * BANTUAN_MUDAH_BALANCE.sisaWaktuRasio;
 }

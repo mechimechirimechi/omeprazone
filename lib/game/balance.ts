@@ -105,6 +105,19 @@ export const GUIDE_BALANCE = {
 } as const;
 
 /**
+ * Bantuan mode Mudah saat waktu shift tinggal sedikit (D-46): begitu sisa waktu ≤ `sisaWaktuRasio`
+ * dari panjang shift, jalur cahaya & sorotan stasiun tujuan dipaksa tampil (walau petunjuk visual
+ * dimatikan di Pengaturan) dan panah "ambil/antar di sini" muncul di atas stasiun tujuan.
+ */
+export const BANTUAN_MUDAH_BALANCE = {
+  sisaWaktuRasio: 0.5,
+  /** Panah memantul di atas plakat stasiun tujuan (piksel logis & siklus per detik). */
+  panahJarakPx: 6,
+  panahPantulPx: 3,
+  panahSiklusPerDetik: 1.6,
+} as const;
+
+/**
  * Pencahayaan tiap ruangan (zona lantai). `tint` dikalikan (multiply) ke adegan,
  * `pendar` adalah kolam cahaya lembut di tengah ruangan (additive), `luar` menggelapkan
  * area di luar dinding peta.

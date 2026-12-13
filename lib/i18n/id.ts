@@ -343,6 +343,10 @@ export const idDictionary = {
     pantryQuickEffect: "+20 Tenaga · +18 Stamina · +2 Moral",
     pantryMealTitle: "Makan & Istirahat Duduk (+18 mnt game)",
     pantryMealEffect: "+42 Tenaga · +35 Stamina · +6 Moral",
+    toastBantuanSetengahWaktu:
+      "Waktu tinggal setengah! Ikuti jalur cahaya ke tujuan berikutnya.",
+    bantuanAmbilDiSini: "Ambil di sini",
+    bantuanAntarKeSini: "Antar ke sini",
     toastPantryRested: "Selesai istirahat di Pantri — Tenaga & Stamina pulih!",
 
     // Modal Random Event

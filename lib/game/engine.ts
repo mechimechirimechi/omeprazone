@@ -31,6 +31,7 @@ import {
   type PatientCharacterId,
   PHONE_BALANCE,
   petunjukStasiun,
+  BANTUAN_MUDAH_BALANCE,
   type RoleId,
   SEAT_ANIM_BALANCE,
   SHADOW_BALANCE,
@@ -82,7 +83,12 @@ import {
   type PosisiKamera,
   type UkuranPandang,
 } from "./kamera";
-import { alphaTitik, titikSepanjangJalur, type TitikPemandu } from "./pemandu";
+import {
+  alphaTitik,
+  bantuanSetengahWaktu,
+  titikSepanjangJalur,
+  type TitikPemandu,
+} from "./pemandu";
 import {
   adaTetangga,
   bangunPetaDunia,
@@ -330,6 +336,7 @@ export class PharmacyGameEngine {
   private stats: ShiftStats;
 
   private clockMinutes: number = SHIFT_CLOCK_BALANCE.startMinutes;
+  private bantuanSetengahWaktuDiumumkan = false;
   private paused = false;
   private shiftEnded = false;
   private recapData: ShiftRecapData | null = null;
@@ -1294,6 +1301,20 @@ export class PharmacyGameEngine {
     return this.isTutorial || petunjukStasiun[this.difficulty];
   }
 
+  /**
+   * Mode Mudah, sisa waktu shift ≤ setengah (D-46): jalur & tujuan dipaksa tampil.
+   * Publik supaya bisa diuji headless.
+   */
+  public bantuanSetengahWaktuAktif(): boolean {
+    return bantuanSetengahWaktu(this.difficulty, this.clockMinutes, Boolean(this.tutorial));
+  }
+
+  /** Petunjuk tujuan (jalur, sorotan, plakat emas) tampil: pengaturan aktif, atau bantuan setengah waktu. */
+  private petunjukTujuanTampil(): boolean {
+    if (this.bantuanSetengahWaktuAktif()) return true;
+    return this.getVisualHintsEnabled() && this.allowStationObjectivePulse();
+  }
+
   public dispatchModalAction(action: GameplayModalAction): void {
     if (this.shiftEnded || this.paused) return;
     const dict = ambilTeks(this.locale);
@@ -1881,6 +1902,12 @@ export class PharmacyGameEngine {
     ) {
       this.finishShift(null);
       return;
+    }
+
+    // 1b. Bantuan mode Mudah: sekali saat sisa waktu menyentuh setengah (D-46)
+    if (!this.bantuanSetengahWaktuDiumumkan && this.bantuanSetengahWaktuAktif()) {
+      this.bantuanSetengahWaktuDiumumkan = true;
+      this.showToast(ambilTeks(this.locale).gameplay.toastBantuanSetengahWaktu);
     }
 
     // 2. Cooldown Pantri
@@ -3944,9 +3971,7 @@ export class PharmacyGameEngine {
   /** Titik tujuan langkah saat ini: penanda tutorial, atau stasiun target terdekat. */
   private tujuanPemandu(): GridPoint | null {
     if (this.tutorialMarker) return this.tutorialMarker;
-    if (!this.getVisualHintsEnabled() || !this.allowStationObjectivePulse()) {
-      return null;
-    }
+    if (!this.petunjukTujuanTampil()) return null;
     const ids = this.targetSaatIni();
     let terbaik: GridPoint | null = null;
     let jarakTerbaik = Infinity;
@@ -4676,9 +4701,7 @@ export class PharmacyGameEngine {
   }
 
   private renderHighlightedStations(ctx: CanvasRenderingContext2D): void {
-    if (!this.getVisualHintsEnabled() || !this.allowStationObjectivePulse()) {
-      return;
-    }
+    if (!this.petunjukTujuanTampil()) return;
     const highlighted = this.targetSaatIni();
     if (highlighted.length === 0) return;
 
@@ -5453,11 +5476,46 @@ export class PharmacyGameEngine {
     return this.promptAnchorScratch;
   }
 
+  /** Panah piksel memantul + teks singkat di atas plakat stasiun tujuan (bantuan mode Mudah). */
+  private gambarPanahBantuan(
+    ctx: CanvasRenderingContext2D,
+    cx: number,
+    atasPlakatY: number,
+    teks: string,
+  ): void {
+    const { panahJarakPx, panahPantulPx, panahSiklusPerDetik } = BANTUAN_MUDAH_BALANCE;
+    const pantul = this.hintSystem.isReducedMotion()
+      ? 0
+      : Math.round(
+          panahPantulPx *
+            (0.5 + 0.5 * Math.sin(2 * Math.PI * panahSiklusPerDetik * this.worldAnimSeconds)),
+        );
+    const ujungY = Math.round(atasPlakatY - panahJarakPx - pantul);
+    const x = Math.round(cx);
+    ctx.fillStyle = "#121526";
+    ctx.fillRect(x - 6, ujungY - 9, 13, 5);
+    ctx.fillRect(x - 4, ujungY - 4, 9, 2);
+    ctx.fillRect(x - 2, ujungY - 2, 5, 2);
+    ctx.fillStyle = "#F4C76B";
+    ctx.fillRect(x - 5, ujungY - 8, 11, 3);
+    ctx.fillRect(x - 3, ujungY - 5, 7, 2);
+    ctx.fillRect(x - 1, ujungY - 3, 3, 2);
+    const lebar = Math.ceil(ctx.measureText(teks).width + 10);
+    const ty = ujungY - 22;
+    ctx.fillStyle = "#121526";
+    ctx.fillRect(Math.round(x - lebar / 2), ty, lebar, 13);
+    ctx.fillStyle = "#F4C76B";
+    ctx.fillText(teks, x, ty + 7);
+  }
+
   private renderStationLabels(ctx: CanvasRenderingContext2D): void {
     const { tileSize, gridOffsetY } = CANVAS_BALANCE;
     const dict = ambilTeks(this.locale);
-    const showObjectivePlaque =
-      this.getVisualHintsEnabled() && this.allowStationObjectivePulse();
+    const showObjectivePlaque = this.petunjukTujuanTampil();
+    const bantuan = this.bantuanSetengahWaktuAktif();
+    const teksPanah = this.roleController.getCarriedItemBadge()
+      ? dict.gameplay.bantuanAntarKeSini
+      : dict.gameplay.bantuanAmbilDiSini;
     const highlighted = new Set(this.targetSaatIni());
     const body = this.playerBodyRect();
 
@@ -5516,6 +5574,7 @@ export class PharmacyGameEngine {
       ctx.strokeRect(px + 1, py + 1, pillW - 2, pillH - 2);
       ctx.fillStyle = isTarget ? "#F4C76B" : "#F2F4F7";
       ctx.fillText(text, cx, cy + 0.5);
+      if (isTarget && bantuan) this.gambarPanahBantuan(ctx, cx, py, teksPanah);
     }
 
     ctx.restore();

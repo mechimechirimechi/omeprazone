@@ -103,3 +103,9 @@ Dikerjakan:
 Dikerjakan:
 - Tirai transisi bertangga dari akhir tutorial (selesai atau dilewati) ke pemilihan shift.
 - Tes baru `tests/unit/tirai-transisi.test.ts`.
+
+## 2026-12-14 — Bantuan mode Mudah setengah waktu (D-46)
+
+Dikerjakan:
+- Jalur, sorotan, dan panah "Ambil di sini/Antar ke sini" otomatis tampil di mode Mudah saat sisa waktu shift tinggal setengah, plus toast sekali.
+- Tes baru `tests/unit/bantuan-mudah.test.ts`.
