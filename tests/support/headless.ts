@@ -8,7 +8,8 @@ import type {
   RoleId,
   ShiftLengthId,
 } from "@/lib/game/balance";
-import type { PharmacyGameEngine } from "@/lib/game/engine";
+import type { EngineInitOptions, PharmacyGameEngine } from "@/lib/game/engine";
+import type { AturanHariKampanye } from "@/lib/game/kampanye";
 import type {
   ActiveGameplayModal,
   GameplayModalAction,
@@ -57,6 +58,8 @@ export async function buatEngineHeadless(opsi: {
   difficulty: DifficultyId;
   shiftLength: ShiftLengthId;
   progresResep?: ProgresResep;
+  kampanye?: AturanHariKampanye;
+  onHariKampanyeSelesai?: EngineInitOptions["onHariKampanyeSelesai"];
 }): Promise<Headless> {
   const { PharmacyGameEngine } = await import("@/lib/game/engine");
   const canvas = {
@@ -82,6 +85,8 @@ export async function buatEngineHeadless(opsi: {
     unlockedBadges: [],
     completedRolesHistory: [],
     progresResep: opsi.progresResep,
+    kampanye: opsi.kampanye,
+    onHariKampanyeSelesai: opsi.onHariKampanyeSelesai,
     onProgresResep: (p) => {
       progres = p;
     },
