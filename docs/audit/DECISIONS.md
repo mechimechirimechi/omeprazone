@@ -117,3 +117,7 @@ Pemilik meminta semua backlog dikerjakan (2026-12-13), termasuk target kecepatan
 - Siklus hari mengikuti jam shift: satu lapisan `multiply` per frame (pagi sedikit sejuk, siang netral, menjelang tutup hangat dan lebih redup). Warnanya dihitung ulang hanya saat menit-game berganti.
 - Pendar kecil dari sumber cahaya stasiun: layar (komputer, loket, skrining, meja perawat, drive-thru, meja pos) berkedip halus; lampu meja (Lab Racik, perpustakaan, meja packing, pantri) dan kulkas berpendar tetap. Lampu menguat saat sore. Sprite pendar radial dibuat sekali per jenis, digambar dengan mode `lighter`.
 - Logika murni di `lib/game/cahaya.ts` (diuji unit), angka di `DYNAMIC_LIGHT_BALANCE`. Tutorial tidak memakai cahaya dinamis. Ruangan unit lain di peta gabungan tetap memakai cahaya statis yang dipanggang (D-27).
+
+## D-30 — Animasi Lab Racik di kanvas
+
+Meja Lab Racik (Kasir dan Ruang Packing) kini hidup: tiga gelembung piksel naik dari labu dan dua kepulan uap tipis, lebih cepat dan lebih tebal saat Lab Racik sedang menjadi target tugas. Mati bila gerak dikurangi. Tanpa aset baru (persegi piksel), angka di `LAB_ANIM_BALANCE`.
