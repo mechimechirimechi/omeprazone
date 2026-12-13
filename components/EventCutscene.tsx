@@ -82,7 +82,7 @@ export function EventCutscene({
       key="event-cutscene"
       role="dialog"
       aria-modal="true"
-      aria-label={`${modal.speakerName}: ${modal.event.title}`}
+      aria-label={`${modal.keterangan ? `${modal.keterangan}. ` : ""}${modal.speakerName}: ${modal.event.title}`}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -198,6 +198,14 @@ export function EventCutscene({
             </span>
           </div>
           <div className="px-3 pt-5 pb-3 text-left sm:px-4">
+            {modal.keterangan ? (
+              <p
+                data-ui="keterangan-npc"
+                className="mb-0.5 text-xs leading-snug font-bold text-[var(--px-mint-hi)]"
+              >
+                {modal.keterangan}
+              </p>
+            ) : null}
             <h2 className="text-sm leading-snug font-bold text-[var(--px-gold-hi)] sm:text-base">
               {modal.event.title}
             </h2>

@@ -112,6 +112,8 @@ export type ActiveGameplayModal =
       /** Pembicara cutscene (potret setengah badan) & namanya. */
       speakerId: ChibiCharacterId;
       speakerName: string;
+      /** Cara staf menghubungi karakter (datang, titip pesan lewat rekan, atau telepon); null bila langsung. */
+      keterangan: string | null;
       remainingSeconds: number;
       totalSeconds: number;
     }

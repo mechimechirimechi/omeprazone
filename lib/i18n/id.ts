@@ -346,6 +346,16 @@ export const idDictionary = {
     eventModalTimer: "Keputusan dalam {seconds} dtk",
     eventChoiceHint: "Pilih tanggapan: 1/2/3, panah + Enter, atau klik",
     toastEventTimeout: "Terlambat merespons situasi mendadak! Kacau meningkat.",
+    npcDatang: "{nama} menghampirimu",
+    npcTitipPesan: "{nama} membawa pesan dari {asal}",
+    npcTitipPesanSibuk: "{nama} membawa pesan dari {asal} yang sedang {aktivitas}",
+    npcTelepon: "Telepon dari {nama} · {unit}",
+    aktivitasStaf: {
+      melayani: "melayani pasien",
+      stok: "mengambil stok",
+      catat: "mencatat",
+      antar: "mengantar paket",
+    },
 
     // Fase 3: Gudang, Rawat Inap, VAS, Packing
     toastNoActiveOrderYet:
@@ -990,6 +1000,8 @@ export const idDictionary = {
   telepon: {
     tugasAngkat: "Telepon berdering! Angkat di TELEPON KLINIS sebelum berhenti.",
     toastBerdering: "Telepon klinis berdering — hampiri dan angkat (E / klik).",
+    toastDariStaf:
+      "{nama} menelepon dari {unit} — hampiri telepon klinis dan angkat (E / klik).",
     toastTidakDiangkat:
       "Telepon tidak diangkat — penelepon kecewa (Moral turun, Kacau naik).",
   },

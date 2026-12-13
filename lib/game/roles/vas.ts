@@ -148,6 +148,14 @@ export const VAS_ROOM_LAYOUT: RoleRoomLayout = {
     // Kurir Ezra menunggu paket di meja MAIL RX
     { id: "ezra", assetId: "npc-ezra", col: 2, row: 7, facingRow: 3 },
   ],
+  rutinitasStaf: {
+    // Kurir Ezra: ambil paket obat di rak, antar ke drive-thru, sortir di meja MAIL RX
+    ezra: [
+      { col: 7, row: 3, hadap: 3, aktivitas: "stok", sibuk: false },
+      { col: 16, row: 6, hadap: 1, aktivitas: "antar", sibuk: true },
+      { col: 5, row: 7, hadap: 3, aktivitas: "antar", sibuk: false },
+    ],
+  },
 };
 
 type VasStage = "pick_drug" | "verify_handover";

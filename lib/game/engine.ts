@@ -25,6 +25,7 @@ import {
   getGameMinutesPerRealSecond,
   MOVEMENT_BALANCE,
   type ChibiCharacterId,
+  type StaffCharacterId,
   PATIENT_CHARACTER_IDS,
   type PatientCharacterId,
   PHONE_BALANCE,
@@ -95,6 +96,12 @@ import {
 } from "./peta-dunia";
 import { e2eEventAcakMati, isE2eMode } from "./e2e";
 import { findPathAStar, type GridPoint, isWalkableTile } from "./pathfinding";
+import {
+  caraNpcMenghubungi,
+  type KedatanganStaf,
+  PengaturStaf,
+  unitAsalPenelepon,
+} from "./kesadaran-npc";
 import { PhoneStateMachine, sedangBerbunyi } from "./phone";
 import {
   buildWalkableForActor,
@@ -391,6 +398,12 @@ export class PharmacyGameEngine {
   private readonly phone = new PhoneStateMachine();
   private readonly phoneStation: RoomStation | null;
   private pendingPhoneEvent: RandomGameEvent | null = null;
+  /** Staf yang menelepon untuk event yang tertunda (null = telepon klinis biasa). */
+  private peneleponTertunda: StaffCharacterId | null = null;
+  /** Staf ruangan aktif yang bekerja sesuai tupoksi dan mendatangi karakter saat butuh (null di tutorial). */
+  private readonly pengaturStaf: PengaturStaf | null;
+  /** Keterangan cara staf menghubungi karakter untuk cutscene yang sedang tampil. */
+  private keteranganEvent: string | null = null;
   private readonly phoneTargets: string[] = [];
   private readonly promptAnchorScratch = { x: 0, y: 0 };
   private readonly tutorialGuide: StaffOrVehiclePlacement = {
@@ -427,6 +440,9 @@ export class PharmacyGameEngine {
 
     this.layout = getRoleRoomLayout(this.role);
     this.walkable = buildWalkableMatrix(this.layout);
+    this.pengaturStaf = this.isTutorial
+      ? null
+      : new PengaturStaf(this.layout, this.walkable);
     this.petaDunia = this.isTutorial ? null : bangunPetaDunia(this.role);
     this.ruangPemain = this.role;
     if (this.petaDunia) {
@@ -733,9 +749,13 @@ export class PharmacyGameEngine {
     return pool[Math.floor(Math.random() * pool.length)] ?? "kahoca";
   }
 
-  private openRandomEventModal(ev: RandomGameEvent): void {
+  private openRandomEventModal(
+    ev: RandomGameEvent,
+    opsi: { pembicara?: ChibiCharacterId; keterangan?: string | null } = {},
+  ): void {
     this.activeRandomEvent = ev;
-    this.activeEventSpeaker = this.resolveEventSpeaker(ev);
+    this.activeEventSpeaker = opsi.pembicara ?? this.resolveEventSpeaker(ev);
+    this.keteranganEvent = opsi.keterangan ?? null;
     const limit = EVENT_BALANCE.choiceTimeoutSeconds[this.difficulty];
     this.eventDecisionTotalSeconds = limit;
     this.eventDecisionRemainingSeconds = limit;
@@ -753,7 +773,17 @@ export class PharmacyGameEngine {
     if (!this.phone.mulaiBerdering(sumber, this.difficulty, Boolean(this.tutorial))) {
       return false;
     }
-    this.showToast(ambilTeks(this.locale).telepon.toastBerdering);
+    const teksTelepon = ambilTeks(this.locale);
+    const penelepon = sumber === "event" ? this.peneleponTertunda : null;
+    const unitPenelepon = penelepon ? unitAsalPenelepon(penelepon) : null;
+    this.showToast(
+      penelepon && unitPenelepon
+        ? formatTeks(teksTelepon.telepon.toastDariStaf, {
+            nama: teksTelepon.gameplay.namaStaf[penelepon],
+            unit: teksTelepon.roles[unitPenelepon].name,
+          })
+        : teksTelepon.telepon.toastBerdering,
+    );
     this.emitTutorialEvent("telepon:berdering");
     this.forceNextHudSync = true;
     return true;
@@ -776,8 +806,21 @@ export class PharmacyGameEngine {
 
   private openPhoneDialog(sumber: "event" | "peran" | "tutorial" | null): void {
     if (sumber === "event" && this.pendingPhoneEvent) {
-      this.openRandomEventModal(this.pendingPhoneEvent);
+      const penelepon = this.peneleponTertunda;
+      const unit = penelepon ? unitAsalPenelepon(penelepon) : null;
+      const d = ambilTeks(this.locale);
+      this.openRandomEventModal(this.pendingPhoneEvent, {
+        pembicara: penelepon ?? undefined,
+        keterangan:
+          penelepon && unit
+            ? formatTeks(d.gameplay.npcTelepon, {
+                nama: d.gameplay.namaStaf[penelepon],
+                unit: d.roles[unit].name,
+              })
+            : null,
+      });
       this.pendingPhoneEvent = null;
+      this.peneleponTertunda = null;
     } else if (sumber === "tutorial") {
       this.openTutorialPhoneEvent();
     } else if (sumber === "peran" && this.phoneStation) {
@@ -823,6 +866,7 @@ export class PharmacyGameEngine {
       applyStatDelta(this.stats, PHONE_BALANCE.missedPenalty);
       if (sumber === "event") {
         this.pendingPhoneEvent = null;
+        this.peneleponTertunda = null;
         this.eventSpawnTimerSeconds =
           EVENT_BALANCE.minIntervalSeconds[this.difficulty];
       } else if (sumber === "peran") {
@@ -881,6 +925,53 @@ export class PharmacyGameEngine {
       0, top, drawWidthPx, drawHeightPx, label,
     );
     ctx.restore();
+  }
+
+  /**
+   * Gelembung piksel di atas staf ruangan aktif: tanda seru saat membawa kebutuhan ke karakter,
+   * titik-titik saat berbicara, dan ikon kecil aktivitas saat melayani pasien.
+   */
+  private gambarGelembungStaf(ctx: CanvasRenderingContext2D): void {
+    const pengatur = this.pengaturStaf;
+    if (!pengatur) return;
+    const { tileSize, gridOffsetY } = CANVAS_BALANCE;
+    const diam = this.hintSystem.isReducedMotion();
+    for (const s of pengatur.staf) {
+      const jenis =
+        s.gelembung ?? (s.aktivitas === "melayani" && !s.bergerak ? "layani" : null);
+      if (!jenis) continue;
+      const cx = Math.round(s.sv.col * tileSize + tileSize / 2 + 12);
+      const top = Math.round(gridOffsetY + s.sv.row * tileSize + tileSize - 68 + 3);
+      const w = jenis === "bicara" ? 26 : 15;
+      const h = 15;
+      const bx = cx - Math.round(w / 2);
+      const naik = diam || jenis !== "pesan" ? 0 : Math.round(Math.sin(this.worldAnimSeconds * 6) * 1.5);
+      const by = top - 8 + naik;
+      ctx.save();
+      ctx.fillStyle = "#121526";
+      ctx.fillRect(bx - 1, by - 1, w + 2, h + 2);
+      ctx.fillRect(bx + 3, by + h, 5, 3);
+      ctx.fillStyle = jenis === "pesan" ? "#F4C76B" : "#F2F4F7";
+      ctx.fillRect(bx, by, w, h);
+      ctx.fillRect(bx + 4, by + h, 3, 2);
+      if (jenis === "pesan") {
+        ctx.fillStyle = "#121526";
+        ctx.fillRect(bx + 6, by + 3, 3, 6);
+        ctx.fillRect(bx + 6, by + 10, 3, 2);
+      } else if (jenis === "bicara") {
+        const aktif = diam ? 3 : (Math.floor(this.worldAnimSeconds * 3) % 3) + 1;
+        for (let i = 0; i < 3; i += 1) {
+          ctx.fillStyle = i < aktif ? "#121526" : "#C3CCD6";
+          ctx.fillRect(bx + 5 + i * 6, by + 6, 3, 3);
+        }
+      } else {
+        // Palang medis kecil: sedang melayani pasien
+        ctx.fillStyle = "#D94A4A";
+        ctx.fillRect(bx + 6, by + 3, 3, 9);
+        ctx.fillRect(bx + 3, by + 6, 9, 3);
+      }
+      ctx.restore();
+    }
   }
 
   /** Gelembung bicara piksel di atas Doc Don selama ia menjelaskan (langkah klik-lanjut). */
@@ -1836,6 +1927,7 @@ export class PharmacyGameEngine {
     );
 
     // 5. Update Event Random (hanya muncul bila tidak sedang membuka modal lain)
+    this.updateStaf(dt);
     this.updateRandomEvents(dt);
     if (this.shiftEnded) return;
 
@@ -1904,20 +1996,112 @@ export class PharmacyGameEngine {
 
     // Telepon sedang dipakai/berdering: tunda event berikutnya
     if (this.phone.status !== "diam") return;
+    // Staf sedang berjalan menyampaikan kebutuhan / masih bicara: tunda event berikutnya
+    if (this.pengaturStaf?.adaTugasPesan()) return;
 
     this.eventSpawnTimerSeconds -= dt;
     if (this.eventSpawnTimerSeconds <= 0) {
       const ev = pickNextRandomEvent(this.lastRandomEventId);
       this.lastRandomEventId = ev.id;
-      // Event lewat telepon: telepon berdering dulu, pilihan muncul setelah diangkat
-      if (ev.viaTelepon && this.phoneStation) {
-        this.pendingPhoneEvent = ev;
-        this.startPhoneRinging("event");
-        return;
-      }
-      this.openRandomEventModal(ev);
-      playGameSfx("event_alert", this.getSfxVolume());
+      this.sampaikanEvent(ev);
     }
+  }
+
+  /**
+   * NPC "sadar": staf yang butuh karakter mendatanginya bila seruangan (atau menitip pesan ke rekan
+   * yang senggang), menelepon dari ruangan tupoksinya bila tidak, dan pasien tetap bicara langsung.
+   */
+  private sampaikanEvent(ev: RandomGameEvent): void {
+    const pembicara = PEMBICARA_EVENT[ev.id] ?? "towa";
+    const cara = caraNpcMenghubungi(ev, {
+      pembicara,
+      stafDiRuangPemain:
+        pembicara !== "pasien" && (this.pengaturStaf?.punyaTokoh(pembicara) ?? false),
+      pemainDiRuangTugas: this.ruangPemain === this.role,
+      adaTelepon: this.phoneStation !== null,
+    });
+    if (cara === "telepon") {
+      // Event lewat telepon: telepon berdering dulu, pilihan muncul setelah diangkat
+      this.pendingPhoneEvent = ev;
+      this.peneleponTertunda =
+        pembicara !== "pasien" && !ev.viaTelepon ? pembicara : null;
+      this.startPhoneRinging("event");
+      return;
+    }
+    if (
+      cara === "datang" &&
+      pembicara !== "pasien" &&
+      this.pengaturStaf?.mintaDatang(ev, pembicara)
+    ) {
+      return;
+    }
+    this.openRandomEventModal(ev);
+    playGameSfx("event_alert", this.getSfxVolume());
+  }
+
+  /** Rutinitas staf + staf yang sampai di sebelah karakter membuka cutscene. */
+  private updateStaf(dt: number): void {
+    const pengatur = this.pengaturStaf;
+    if (!pengatur) return;
+    // Cutscene sudah ditutup (dipilih atau habis waktu): staf kembali bekerja
+    if (!this.activeRandomEvent && pengatur.sedangMenungguBicara()) {
+      pengatur.selesaiBicara();
+    }
+    const bolehBicara =
+      !pengatur.adaTugasPesan() ||
+      (this.resolveTopActiveModal().kind === "none" &&
+        this.phone.status === "diam" &&
+        !this.phone.mengunciGerak);
+    const datang = pengatur.update(
+      dt,
+      this.player,
+      this.ruangPemain === this.role,
+      bolehBicara,
+    );
+    if (datang) this.bukaCutsceneKedatangan(datang);
+  }
+
+  private bukaCutsceneKedatangan(datang: KedatanganStaf): void {
+    const d = ambilTeks(this.locale).gameplay;
+    const nama = d.namaStaf[datang.pembawa];
+    const keterangan =
+      datang.pembawa === datang.atasNama
+        ? formatTeks(d.npcDatang, { nama })
+        : formatTeks(
+            datang.aktivitasAtasNama ? d.npcTitipPesanSibuk : d.npcTitipPesan,
+            {
+              nama,
+              asal: d.namaStaf[datang.atasNama],
+              aktivitas: datang.aktivitasAtasNama
+                ? d.aktivitasStaf[datang.aktivitasAtasNama]
+                : "",
+            },
+          );
+    // Karakter menoleh ke staf yang datang
+    const staf = this.pengaturStaf?.staf.find((x) => x.tokoh === datang.pembawa);
+    if (staf) {
+      this.player.path = [];
+      this.player.pendingStation = null;
+      this.player.pendingCustomAction = null;
+      const arah = staf.sv.col - this.player.x;
+      const arahY = staf.sv.row - this.player.y;
+      this.player.facing =
+        Math.abs(arah) >= Math.abs(arahY)
+          ? arah < 0
+            ? "left"
+            : "right"
+          : arahY < 0
+            ? "up"
+            : "down";
+    }
+    this.openRandomEventModal(datang.ev, { pembicara: datang.pembawa, keterangan });
+    playGameSfx("event_alert", this.getSfxVolume());
+    this.emitHudSnapshot();
+  }
+
+  /** Penempatan staf & kendaraan yang digambar di ruangan aktif (staf hidup bila ada). */
+  private stafDigambar(): readonly StaffOrVehiclePlacement[] {
+    return this.pengaturStaf?.semuaPenempatan() ?? this.layout.staffAndVehicles;
   }
 
   private checkAndHandleGameOver(): boolean {
@@ -1947,6 +2131,8 @@ export class PharmacyGameEngine {
     this.shiftEnded = true;
     this.phone.reset();
     this.pendingPhoneEvent = null;
+    this.peneleponTertunda = null;
+    this.pengaturStaf?.batalkanSemua();
     this.player.moving = false;
     this.player.path = [];
     this.keyboardInput.clearAll();
@@ -2533,6 +2719,7 @@ export class PharmacyGameEngine {
         event: this.activeRandomEvent,
         speakerId: this.activeEventSpeaker,
         speakerName: this.speakerDisplayName(this.activeEventSpeaker),
+        keterangan: this.keteranganEvent,
         remainingSeconds: Math.ceil(this.eventDecisionRemainingSeconds),
         totalSeconds: this.eventDecisionTotalSeconds,
       };
@@ -2683,8 +2870,8 @@ export class PharmacyGameEngine {
       pushShadow(cx, footY, rad.rx, rad.ry, `seat:${seat.id}`);
     }
 
-    // 4. Staf tetap & mobil drive-thru
-    for (const sv of this.layout.staffAndVehicles) {
+    // 4. Staf (bergerak sesuai rutinitas) & mobil drive-thru
+    for (const sv of this.stafDigambar()) {
       const baseX = sv.col * tileSize;
       const baseY = gridOffsetY + sv.row * tileSize;
       if (sv.assetId === "npc-drive-thru-car") {
@@ -3389,7 +3576,7 @@ export class PharmacyGameEngine {
       this.tambahGambar((seat.tile.row + sandaranSortOffset) * tileSize, JENIS_GAMBAR.sandaran, seat);
     }
 
-    for (const sv of this.layout.staffAndVehicles) {
+    for (const sv of this.stafDigambar()) {
       this.tambahGambar((sv.row + 0.85) * tileSize, JENIS_GAMBAR.staf, sv);
     }
 
@@ -3437,6 +3624,7 @@ export class PharmacyGameEngine {
 
     this.renderPhoneRingWaves(ctx);
     this.renderTutorialGuideBubble(ctx);
+    this.gambarGelembungStaf(ctx);
     this.renderStationLabels(ctx);
 
     // 6. Kilau bintang halus tingkat 1 pada objek interaktif & petunjuk tombol `[E]` saat pemain di dekatnya
@@ -4483,7 +4671,9 @@ export class PharmacyGameEngine {
     this.renderChibiStaff(
       ctx,
       sv,
-      sv === this.tutorialGuide && this.tutorialGuideMoving,
+      sv === this.tutorialGuide
+        ? this.tutorialGuideMoving
+        : (this.pengaturStaf?.stafDari(sv)?.bergerak ?? false),
     );
   }
 
@@ -4685,7 +4875,7 @@ export class PharmacyGameEngine {
       const overlapsPlayer =
         px < body.x1 && px + pillW > body.x0 && py < body.y1 && py + pillH > body.y0;
       let overlapsStaff = false;
-      for (const sv of this.layout.staffAndVehicles) {
+      for (const sv of this.stafDigambar()) {
         if (sv.assetId === "npc-drive-thru-car") continue;
         const sx0 = sv.col * tileSize + (tileSize - 68) / 2 + 14;
         const sy0 = gridOffsetY + sv.row * tileSize + tileSize - 68 + 7;

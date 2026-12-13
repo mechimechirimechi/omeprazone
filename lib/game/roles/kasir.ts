@@ -333,6 +333,14 @@ export const KASIR_ROOM_LAYOUT: RoleRoomLayout = {
   staffAndVehicles: [
     { id: "towa", assetId: "npc-towa", col: 18, row: 5, facingRow: 0 },
   ],
+  rutinitasStaf: {
+    // Doc Towa: melayani pasien di loket 2, mengambil obat dingin dan stok rak
+    towa: [
+      { col: 17, row: 5, hadap: 0, aktivitas: "melayani", sibuk: true },
+      { col: 17, row: 3, hadap: 3, aktivitas: "stok", sibuk: false },
+      { col: 12, row: 3, hadap: 3, aktivitas: "stok", sibuk: false },
+    ],
+  },
 };
 
 const COUNTER_FRONT_SLOT: GridPoint = { col: 10, row: 7 };

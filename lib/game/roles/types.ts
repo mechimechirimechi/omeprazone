@@ -127,6 +127,19 @@ export interface StaffOrVehiclePlacement {
   variantCol?: number;
 }
 
+/** Aktivitas staf di titik kerjanya (dipakai untuk ikon gelembung dan keterangan cutscene). */
+export type AktivitasStaf = "melayani" | "stok" | "catat" | "antar";
+
+/** Titik kerja staf di ruangannya: tempat berdiri, arah hadap (0 bawah, 1 kiri, 2 kanan, 3 atas), dan aktivitasnya. */
+export interface TitikKerjaStaf {
+  col: number;
+  row: number;
+  hadap: 0 | 1 | 2 | 3;
+  aktivitas: AktivitasStaf;
+  /** Sedang menangani pasien/obat sehingga tidak bisa ditinggal untuk menyampaikan pesan rekan. */
+  sibuk: boolean;
+}
+
 export interface FloorZone {
   col: number;
   row: number;
@@ -146,6 +159,11 @@ export interface RoleRoomLayout {
   seats?: readonly WaitingSeatConfig[];
   patients: readonly DynamicPatientSpawn[];
   staffAndVehicles: readonly StaffOrVehiclePlacement[];
+  /**
+   * Rutinitas kerja staf bernama, per id penempatan. Titik pertama yang dipakai adalah meja asal
+   * (posisi penempatan), lalu staf bergiliran ke titik-titik ini sesuai tupoksinya.
+   */
+  rutinitasStaf?: Readonly<Record<string, readonly TitikKerjaStaf[]>>;
 }
 
 export function buildWalkableMatrix(layout: RoleRoomLayout): boolean[][] {
