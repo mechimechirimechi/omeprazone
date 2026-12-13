@@ -3,7 +3,7 @@
 import { fontKanvas } from "@/lib/game/font-kanvas";
 import { useEffect, useRef } from "react";
 import { CANVAS_BALANCE, DIORAMA_BALANCE, SHADOW_BALANCE } from "@/lib/game/balance";
-import { renderShadows, type ShadowSpec } from "@/lib/game/shadows";
+import { gambarBayanganDiPermukaan, renderShadows, type ShadowSpec } from "@/lib/game/shadows";
 import {
   type AtlasSpriteKey,
   OWNER_SPRITE_ATLAS,
@@ -31,6 +31,15 @@ const TOKOH_DIORAMA = [
 const IMAGE_CACHE = new Map<string, HTMLImageElement>();
 const BITMAP_CACHE = new Map<string, ImageBitmap>();
 const BITMAP_QUEUED = new Set<string>();
+/**
+ * Gambar yang bitmap-nya gagal dibuat (mis. Safari/Firefox lama menolak `createImageBitmap`
+ * dengan potongan, atau `decode()` macet) memakai HTMLImageElement biasa. Tanpa ini gambar
+ * tidak pernah tampil di browser tersebut.
+ */
+const BITMAP_GAGAL = new Set<string>();
+const BITMAP_ANTRE_SEJAK = new Map<string, number>();
+/** Lama menunggu bitmap sebelum memakai HTMLImageElement langsung. */
+const BATAS_TUNGGU_BITMAP_MS = 1500;
 const decodeQueue: Array<{ src: string; img: HTMLImageElement }> = [];
 let activeDecodes = 0;
 const MAX_CONCURRENT_DECODES = 1;
@@ -66,7 +75,8 @@ function pumpDecodeQueue(): void {
       BITMAP_CACHE.set(next.src, bmp);
     })
     .catch(() => {
-      // Bila gagal, getCachedImage akan fallback ke HTMLImageElement bila perlu
+      // Bitmap gagal: getCachedImage memakai HTMLImageElement yang sudah termuat
+      BITMAP_GAGAL.add(next.src);
     })
     .finally(() => {
       activeDecodes -= 1;
@@ -80,6 +90,7 @@ function scheduleBitmapDecode(src: string, img: HTMLImageElement): void {
   if (typeof createImageBitmap !== "function") return;
   if (BITMAP_CACHE.has(src) || BITMAP_QUEUED.has(src)) return;
   BITMAP_QUEUED.add(src);
+  BITMAP_ANTRE_SEJAK.set(src, performance.now());
   decodeQueue.push({ src, img });
   pumpDecodeQueue();
 }
@@ -91,9 +102,11 @@ function getCachedImage(src: string): CanvasImageSource | null {
   const existing = IMAGE_CACHE.get(src);
   if (existing) {
     if (existing.complete && existing.naturalWidth > 0) {
-      if (typeof createImageBitmap === "function") {
+      if (typeof createImageBitmap === "function" && !BITMAP_GAGAL.has(src)) {
         scheduleBitmapDecode(src, existing);
-        return null;
+        const sejak = BITMAP_ANTRE_SEJAK.get(src);
+        // Bitmap belum siap terlalu lama (decode macet di sebagian browser): pakai gambar biasa
+        if (sejak === undefined || performance.now() - sejak < BATAS_TUNGGU_BITMAP_MS) return null;
       }
       return existing;
     }
@@ -452,6 +465,15 @@ export function LobbyDioramaCanvas({
         : null;
     resizeObs?.observe(canvas);
 
+    /** Barang di atas meja/konter: bayangan kontak di permukaan, lalu barangnya. */
+    const drawAtlasDiAtas = (key: AtlasSpriteKey, dx: number, dy: number, dw: number, dh: number) => {
+      gambarBayanganDiPermukaan(ctx, dx + dw / 2, dy + dh - 2, dw);
+      drawAtlas(key, dx, dy, dw, dh);
+    };
+    const itemDiAtas = (img: CanvasImageSource, sx: number, dx: number, dy: number, ukuran: number) => {
+      gambarBayanganDiPermukaan(ctx, dx + ukuran / 2, dy + ukuran * 0.84, ukuran * 0.8);
+      ctx.drawImage(img, sx, 0, 32, 32, dx, dy, ukuran, ukuran);
+    };
     const drawAtlas = (
       key: AtlasSpriteKey,
       dx: number,
@@ -707,6 +729,24 @@ export function LobbyDioramaCanvas({
     for (const col of [4, 5, 6, 8, 9, 10, 11, 13, 14, 15, 16]) {
       shadowStatis.push(specBayangan((col + 0.5) * CANVAS_BALANCE.tileSize, CANVAS_BALANCE.gridOffsetY + 6 * CANVAS_BALANCE.tileSize - 4, 16, 5));
     }
+    // Troli bangsal (kolom 2) dan tanaman pemisah (kolom 7, 12, 17) di baris 5
+    for (const col of [2, 7, 12, 17]) {
+      shadowStatis.push(
+        specBayangan(
+          (col + 0.5) * CANVAS_BALANCE.tileSize,
+          CANVAS_BALANCE.gridOffsetY + 6 * CANVAS_BALANCE.tileSize - 4,
+          col === 2 ? SHADOW_BALANCE.radii.trolley.rx : 13,
+          5,
+        ),
+      );
+    }
+    // Sudut ruang tunggu: sofa, kursi roda, dan tanaman tinggi
+    {
+      const { tileSize: t, gridOffsetY: oy } = CANVAS_BALANCE;
+      shadowStatis.push(specBayangan(1 * t + 2 + 44, oy + 7 * t + 4 + 44 - 4, 34, 6));
+      shadowStatis.push(specBayangan(1 * t + 8 + 21, oy + 8 * t + 6 + 40 - 4, 16, 5));
+      shadowStatis.push(specBayangan(17 * t + 4 + 20, oy + 7 * t + 2 + 44 - 4, 13, 5));
+    }
     for (const col of [3, 5, 6, 10, 11, 12]) {
       shadowStatis.push(
         specBayangan(
@@ -885,9 +925,9 @@ export function LobbyDioramaCanvas({
           const y = gridOffsetY + 2 * tileSize;
           // Pantri Staf
           drawAtlas("tablePantryWood", 1 * tileSize, y, 3 * tileSize, tileSize);
-          drawAtlas("pantryCoffee", 1 * tileSize + 14, y - 10, 32, 32);
-          drawAtlas("pantrySnack", 1 * tileSize + 56, y - 10, 32, 32);
-          drawAtlas("crateWood", 3 * tileSize + 6, y + 6, 34, 34);
+          drawAtlasDiAtas("pantryCoffee", 1 * tileSize + 14, y - 10, 32, 32);
+          drawAtlasDiAtas("pantrySnack", 1 * tileSize + 56, y - 10, 32, 32);
+          drawAtlasDiAtas("crateWood", 3 * tileSize + 6, y + 6, 34, 34);
 
           // Drug Shelf & Apothecary Drawers
           drawAtlas("shelfPharmacyWhite", 6 * tileSize, y - 22, 192, 70);
@@ -913,27 +953,27 @@ export function LobbyDioramaCanvas({
 
           // Meja Rx Screening & Telepon Klinis
           drawAtlas("deskBlueClinical", 4 * tileSize, y + 4, 3 * tileSize, tileSize - 4);
-          drawAtlas("monitorDesktop", 4 * tileSize + 14, y - 10, 34, 26);
-          drawAtlas("phoneHospital", 5 * tileSize + 16, y - 8, 26, 26);
-          if (rxImg) ctx.drawImage(rxImg, 0, 0, 32, 32, 6 * tileSize + 8, y + 2, 28, 28);
+          drawAtlasDiAtas("monitorDesktop", 4 * tileSize + 14, y - 10, 34, 26);
+          drawAtlasDiAtas("phoneHospital", 5 * tileSize + 16, y - 8, 26, 26);
+          if (rxImg) itemDiAtas(rxImg, 0, 6 * tileSize + 8, y + 2, 28);
 
           // Tanaman pemisah
           drawAtlas("plantTall", 7 * tileSize + 4, y + 2, 40, 44);
 
           // Konter Utama Dispensing 1
           drawAtlas("counterWhiteBlue", 8 * tileSize, y + 4, 4 * tileSize, tileSize - 2);
-          drawAtlas("monitorDesktop", 8 * tileSize + 16, y - 10, 32, 26);
+          drawAtlasDiAtas("monitorDesktop", 8 * tileSize + 16, y - 10, 32, 26);
           if (boxImg) {
-            ctx.drawImage(boxImg, 0, 0, 32, 32, 9 * tileSize + 22, y - 6, 26, 26);
-            ctx.drawImage(boxImg, 64, 0, 32, 32, 10 * tileSize + 4, y - 6, 26, 26);
+            itemDiAtas(boxImg, 0, 9 * tileSize + 22, y - 6, 26);
+            itemDiAtas(boxImg, 64, 10 * tileSize + 4, y - 6, 26);
           }
-          drawAtlas("phoneHospital", 11 * tileSize + 4, y - 6, 26, 26);
+          drawAtlasDiAtas("phoneHospital", 11 * tileSize + 4, y - 6, 26, 26);
 
           // Bonsai & Konter Kayu Layanan VAS / Konseling
           drawAtlas("plantBonsai", 12 * tileSize + 4, y + 2, 40, 44);
           drawAtlas("counterWood", 13 * tileSize, y + 4, 4 * tileSize, tileSize - 2);
-          drawAtlas("monitorDesktop", 13 * tileSize + 16, y - 10, 32, 26);
-          if (rxImg) ctx.drawImage(rxImg, 0, 0, 32, 32, 15 * tileSize + 6, y - 2, 26, 26);
+          drawAtlasDiAtas("monitorDesktop", 13 * tileSize + 16, y - 10, 32, 26);
+          if (rxImg) itemDiAtas(rxImg, 0, 15 * tileSize + 6, y - 2, 26);
           drawAtlas("plantFlowers", 17 * tileSize + 8, y + 6, 36, 38);
         },
       });

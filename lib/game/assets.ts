@@ -571,30 +571,55 @@ function prioritasTahapDua(def: AssetDefinition): number {
   return 2;
 }
 
-function loadAssetIntoRegistry(
+/** Percobaan ulang unduhan gambar yang gagal (jaringan seluler putus sesaat, Safari membatalkan permintaan). */
+const COBA_ULANG_ASET = { kali: 2, jedaMs: 500 } as const;
+
+function muatGambar(src: string): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const img = new window.Image();
+    img.decoding = "async";
+    img.onload = () => resolve(img.naturalWidth > 0 ? img : null);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+async function loadAssetIntoRegistry(
   def: AssetDefinition,
   registry: AssetRegistry,
 ): Promise<void> {
-  return new Promise<void>((resolve) => {
-    const img = new window.Image();
-    img.decoding = "async";
+  // Sebagian browser (terutama Safari seluler) sesekali membatalkan unduhan saat banyak gambar
+  // dimuat sekaligus. Tanpa percobaan ulang, aset itu tetap kotak placeholder sampai halaman dimuat ulang.
+  for (let coba = 0; coba <= COBA_ULANG_ASET.kali; coba += 1) {
+    if (coba > 0) {
+      await new Promise((r) => window.setTimeout(r, COBA_ULANG_ASET.jedaMs * coba));
+    }
+    const src = coba === 0 ? def.src : `${def.src}?coba=${coba}`;
+    const img = await muatGambar(src);
+    if (img) {
+      registry.set(def.id, { def, image: img, status: "loaded" });
+      return;
+    }
+  }
+  registry.set(def.id, { def, image: null, status: "error" });
+  pasangMuatUlangSaatOnline(registry);
+}
 
-    const finish = (
-      status: "loaded" | "error",
-      loadedImg: HTMLImageElement | null,
-    ) => {
-      registry.set(def.id, {
-        def,
-        image: loadedImg,
-        status,
-      });
-      resolve();
-    };
-
-    img.onload = () => finish("loaded", img);
-    img.onerror = () => finish("error", null);
-    img.src = def.src;
-  });
+const registriMenungguOnline = new Set<AssetRegistry>();
+/** Saat koneksi kembali, aset yang gagal dimuat dicoba lagi tanpa memuat ulang halaman. */
+function pasangMuatUlangSaatOnline(registry: AssetRegistry): void {
+  if (registriMenungguOnline.has(registry)) return;
+  registriMenungguOnline.add(registry);
+  window.addEventListener(
+    "online",
+    () => {
+      registriMenungguOnline.delete(registry);
+      for (const entry of registry.values()) {
+        if (entry.status === "error") void loadAssetIntoRegistry(entry.def, registry);
+      }
+    },
+    { once: true },
+  );
 }
 
 let asetTertunda: { selesai: Promise<void>; mulaiSekarang: () => void } | null = null;
