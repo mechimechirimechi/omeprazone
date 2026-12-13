@@ -512,6 +512,8 @@ export const NPC_SADAR_BALANCE = {
   jarakSampaiTile: 1.15,
   /** Batas waktu staf berjalan mencari karakter; lewat ini ia memanggil dari tempatnya. */
   batasWaktuDatangDetik: 9,
+  /** Batas waktu staf berjalan lintas ruangan lewat pintu di peta gabungan (`datang_jauh`). */
+  batasWaktuDatangJauhDetik: 25,
   /** Selang hitung ulang jalur saat karakter pemain berpindah. */
   selangRencanaUlangDetik: 0.5,
   /** Lama dua staf bertukar pesan sebelum rekan yang senggang berangkat. */
