@@ -14,6 +14,8 @@ export const BATAS_AUTH = {
   skorPerAkun: { jendelaDetik: 30, maks: 1 },
   /** Simpan progres per akun: 30 per menit. */
   progresPerAkun: { jendelaDetik: 60, maks: 30 },
+  /** Simpan kampanye per akun: 20 per menit (manual + otomatis). */
+  kampanyePerAkun: { jendelaDetik: 60, maks: 20 },
 } as const;
 
 export const NAMA_COOKIE_AKSES = "__Host-omz_akses";
