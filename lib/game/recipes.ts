@@ -248,16 +248,19 @@ export function namaBahan(id: BahanId): string {
 }
 
 /** Resep yang boleh muncul sebagai pesanan pada tingkat kesulitan tertentu. */
-export function resepUntukKesulitan(difficulty: DifficultyId): readonly Resep[] {
-  const maks = LAB_BALANCE.kesulitanResepMaks[difficulty];
-  return RESEP.filter((r) => r.kesulitan <= maks);
+export function resepUntukKesulitan(
+  difficulty: DifficultyId,
+  maksKesulitan: 1 | 2 | 3 = LAB_BALANCE.kesulitanResepMaks[difficulty],
+): readonly Resep[] {
+  return RESEP.filter((r) => r.kesulitan <= maksKesulitan);
 }
 
 export function pilihResepAcak(
   difficulty: DifficultyId,
   acak: () => number = Math.random,
+  maksKesulitan?: 1 | 2 | 3,
 ): Resep {
-  const kandidat = resepUntukKesulitan(difficulty);
+  const kandidat = resepUntukKesulitan(difficulty, maksKesulitan);
   const idx = Math.min(kandidat.length - 1, Math.floor(acak() * kandidat.length));
   return kandidat[idx] ?? RESEP[0]!;
 }

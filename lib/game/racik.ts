@@ -26,6 +26,8 @@ export type PesanRacik =
 
 export interface StateRacik {
   resepId: string;
+  /** Kelipatan batch (1 = biasa, 2–3 = racikan grosir Ruang Packing). */
+  kali: number;
   tahap: TahapRacik;
   /** Isi rak lab (bahan resep + jebakan bernama mirip), sudah diacak. */
   rak: readonly BahanId[];
@@ -57,6 +59,8 @@ export type AksiRacik =
 
 export interface RingkasanRacik {
   resepId: string;
+  /** Kelipatan batch; diisi engine dari pesanan, bukan dipercaya dari UI. */
+  kali?: number;
   takaran: Readonly<Record<string, number>>;
   salahAmbil: number;
   urutanTepat: boolean;
@@ -91,9 +95,21 @@ export function batasTakar(target: number): number {
   return Math.max(1, Math.ceil(target * LAB_BALANCE.takar.faktorMaksSlider));
 }
 
+/** Kelipatan batch yang sah: bilangan bulat 1..kaliBatas; selain itu dianggap 1. */
+export function kaliAman(kali: unknown): number {
+  if (typeof kali !== "number" || !Number.isInteger(kali)) return 1;
+  return Math.min(LAB_BALANCE.grosir.kaliBatas, Math.max(1, kali));
+}
+
+/** Target takaran sebuah bahan untuk batch berlipat `kali`. */
+export function targetBahan(bahan: { target: number }, kali: number): number {
+  return bahan.target * kaliAman(kali);
+}
+
 export function buatStateRacik(
   resepId: string,
   acak: () => number = Math.random,
+  kali = 1,
 ): StateRacik {
   const resep = ambilResep(resepId) ?? RESEP[0]!;
   const rak = acakUrutan(
@@ -108,6 +124,7 @@ export function buatStateRacik(
   for (const b of resep.bahan) takaran[b.id] = 0;
   return {
     resepId: resep.id,
+    kali: kaliAman(kali),
     tahap: "ambil",
     rak,
     diambil: [],
@@ -176,7 +193,7 @@ export function reduksiRacik(state: StateRacik, aksi: AksiRacik): StateRacik {
         aksi.type === "takar_ubah" ? sekarang + aksi.delta : aksi.nilai;
       if (!Number.isFinite(mentah)) return state;
       const nilai = Math.min(
-        batasTakar(bahan.target),
+        batasTakar(targetBahan(bahan, state.kali)),
         Math.max(0, bulatkanLangkah(mentah)),
       );
       return {
@@ -253,6 +270,7 @@ function selesaikanBilaLengkap(state: StateRacik): StateRacik {
 export function buatRingkasan(state: StateRacik, detik: number): RingkasanRacik {
   return {
     resepId: state.resepId,
+    kali: state.kali,
     takaran: state.takaran,
     salahAmbil: state.salahAmbil,
     urutanTepat: state.urutanTepat,
@@ -276,17 +294,20 @@ export function nilaiRacik(
 ): NilaiRacik {
   const resep = ambilResep(ringkasan.resepId) ?? RESEP[0]!;
   const n = LAB_BALANCE.nilai;
+  const kali = kaliAman(ringkasan.kali ?? 1);
 
   let totalSkorBahan = 0;
   let semuaDalamToleransi = true;
   for (const b of resep.bahan) {
-    const nilai = angkaAman(ringkasan.takaran[b.id], 0, batasTakar(b.target), 0);
-    const selisih = Math.abs(nilai - b.target);
+    const target = targetBahan(b, kali);
+    const nilai = angkaAman(ringkasan.takaran[b.id], 0, batasTakar(target), 0);
+    const selisih = Math.abs(nilai - target);
+    // Toleransi mutlak tidak ikut dikali: batch besar menuntut takaran lebih teliti
     if (selisih <= b.toleransi + 1e-9) {
       totalSkorBahan += 1;
     } else {
       semuaDalamToleransi = false;
-      totalSkorBahan += Math.max(0, 1 - (selisih - b.toleransi) / b.target);
+      totalSkorBahan += Math.max(0, 1 - (selisih - b.toleransi) / target);
     }
   }
   const akurasi = resep.bahan.length > 0 ? totalSkorBahan / resep.bahan.length : 0;
@@ -294,7 +315,9 @@ export function nilaiRacik(
   const salahAmbil = angkaAman(ringkasan.salahAmbil, 0, 20, 0);
   const salahKemas = angkaAman(ringkasan.salahKemas, 0, 20, 0);
   const detik = angkaAman(ringkasan.detik, 0, 3600, 0);
-  const target = LAB_BALANCE.targetDetik[difficulty];
+  const target =
+    LAB_BALANCE.targetDetik[difficulty] *
+    (1 + (kali - 1) * LAB_BALANCE.grosir.tambahWaktuPerKali);
   const lewat = Math.max(0, Math.min(1, (detik - target) / target));
 
   const skor = Math.max(

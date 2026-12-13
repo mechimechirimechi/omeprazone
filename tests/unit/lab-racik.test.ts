@@ -7,9 +7,11 @@ import {
   batasTakar,
   buatRingkasan,
   buatStateRacik,
+  kaliAman,
   nilaiRacik,
   reduksiRacik,
   type StateRacik,
+  targetBahan,
 } from "@/lib/game/racik";
 import {
   ambilResep,
@@ -41,12 +43,12 @@ function acakTetap(benih = 42): () => number {
 }
 
 /** Jalankan racikan sempurna: urutan benar, takaran tepat target, kemasan benar. */
-function racikSempurna(resepId: string): StateRacik {
+function racikSempurna(resepId: string, kali = 1): StateRacik {
   const resep = ambilResep(resepId)!;
-  let st = buatStateRacik(resepId, acakTetap());
+  let st = buatStateRacik(resepId, acakTetap(), kali);
   for (const b of resep.bahan) st = reduksiRacik(st, { type: "ambil", bahan: b.id });
   for (const b of resep.bahan) {
-    st = reduksiRacik(st, { type: "takar_set", nilai: b.target });
+    st = reduksiRacik(st, { type: "takar_set", nilai: targetBahan(b, kali) });
     st = reduksiRacik(st, { type: "takar_konfirmasi" });
   }
   while (st.tahap === "campur") st = reduksiRacik(st, { type: "aduk", tambah: 0.25 });
@@ -274,6 +276,67 @@ describe("racik.ts (mini-game)", () => {
       }),
       { numRuns: 200 },
     );
+  });
+});
+
+describe("racikan grosir (Ruang Packing)", () => {
+  it("kelipatan disaring: hanya bilangan bulat 1..batas", () => {
+    expect(kaliAman(2)).toBe(2);
+    expect(kaliAman(LAB_BALANCE.grosir.kaliBatas + 5)).toBe(LAB_BALANCE.grosir.kaliBatas);
+    for (const liar of [0, -3, 1.5, Number.NaN, Number.POSITIVE_INFINITY, "3", null, undefined]) {
+      expect(kaliAman(liar)).toBe(1);
+    }
+  });
+
+  it("batch ×2 dan ×3 yang tepat tetap 3 bintang pada semua resep", () => {
+    for (const r of RESEP) {
+      for (const kali of [2, 3]) {
+        const st = racikSempurna(r.id, kali);
+        expect(st.tahap).toBe("selesai");
+        expect(st.kali).toBe(kali);
+        const n = nilaiRacik(buatRingkasan(st, 10), "sulit");
+        expect(n.bintang).toBe(3);
+      }
+    }
+  });
+
+  it("takaran resep biasa dinilai salah bila pesanannya grosir", () => {
+    const st = racikSempurna("simple_syrup", 1);
+    const ringkasan = { ...buatRingkasan(st, 10), kali: 2 };
+    const n = nilaiRacik(ringkasan, "sedang");
+    expect(n.semuaDalamToleransi).toBe(false);
+    expect(n.bintang).toBeLessThan(3);
+  });
+
+  it("penggeser grosir bisa mencapai target berlipat", () => {
+    const r = ambilResep("simple_syrup")!;
+    let st = buatStateRacik(r.id, acakTetap(), 3);
+    for (const b of r.bahan) st = reduksiRacik(st, { type: "ambil", bahan: b.id });
+    st = reduksiRacik(st, { type: "takar_set", nilai: 999 });
+    expect(st.takaran[r.bahan[0]!.id]).toBe(batasTakar(targetBahan(r.bahan[0]!, 3)));
+    expect(st.takaran[r.bahan[0]!.id]).toBeGreaterThanOrEqual(r.bahan[0]!.target * 3);
+  });
+
+  it("waktu ideal grosir lebih longgar daripada batch biasa", () => {
+    const st = racikSempurna("calamine_lotion", 1);
+    const detik = LAB_BALANCE.targetDetik.sedang * 1.3;
+    const biasa = nilaiRacik(buatRingkasan(st, detik), "sedang");
+    const grosir = nilaiRacik(buatRingkasan(racikSempurna("calamine_lotion", 3), detik), "sedang");
+    expect(grosir.skor).toBeGreaterThan(biasa.skor);
+  });
+
+  it("Packing membolehkan resep tingkat lebih tinggi daripada batas umum", () => {
+    for (const d of DIFFICULTY_IDS) {
+      expect(LAB_BALANCE.packing.kesulitanResepMaks[d]).toBeGreaterThanOrEqual(
+        LAB_BALANCE.kesulitanResepMaks[d],
+      );
+      expect(LAB_BALANCE.packing.peluangRacikan[d]).toBeGreaterThanOrEqual(
+        LAB_BALANCE.peluangRacikan[d],
+      );
+    }
+    const mudahPacking = resepUntukKesulitan("mudah", LAB_BALANCE.packing.kesulitanResepMaks.mudah);
+    expect(mudahPacking.some((r) => r.kesulitan === 2)).toBe(true);
+    expect(resepUntukKesulitan("mudah").every((r) => r.kesulitan === 1)).toBe(true);
   });
 });
 

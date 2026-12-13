@@ -115,7 +115,7 @@ import {
   type StaffOrVehiclePlacement,
   type WaitingSeat,
 } from "./roles";
-import { nilaiRacik, type RingkasanRacik } from "./racik";
+import { kaliAman, nilaiRacik, type RingkasanRacik } from "./racik";
 import { ambilResep } from "./recipes";
 import {
   catatPeristiwaResep,
@@ -308,6 +308,7 @@ export class PharmacyGameEngine {
     kode: string;
     resepId: string;
     pemesan: string;
+    kali: number;
     sesi: number;
     mulaiDetik: number;
   } | null = null;
@@ -1327,6 +1328,8 @@ export class PharmacyGameEngine {
       const ringkasan: RingkasanRacik = {
         ...action.ringkasan,
         resepId: lab.resepId,
+        // Kelipatan batch berasal dari pesanan di engine, bukan dari UI
+        kali: lab.kali,
         // Lama meracik diukur engine sendiri, bukan dipercaya dari UI
         detik: Math.max(0, this.detikBermain - lab.mulaiDetik),
       };
@@ -2679,7 +2682,10 @@ export class PharmacyGameEngine {
       } else {
         this.sesiLab += 1;
         this.labRacik = {
-          ...permintaan,
+          kode: permintaan.kode,
+          resepId: permintaan.resepId,
+          pemesan: permintaan.pemesan,
+          kali: kaliAman(permintaan.kali ?? 1),
           sesi: this.sesiLab,
           mulaiDetik: this.detikBermain,
         };
@@ -2746,6 +2752,7 @@ export class PharmacyGameEngine {
         kode: this.labRacik.kode,
         resepId: this.labRacik.resepId,
         pemesan: this.labRacik.pemesan,
+        kali: this.labRacik.kali,
         sesi: this.labRacik.sesi,
         resepTerbuka: resepTerbuka(this.progresResep),
       };
