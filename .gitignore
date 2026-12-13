@@ -15,7 +15,10 @@
 /AGENTS.md
 /PROJECT_RULES.md
 /PROJECT_CONTEXT.md
-/docs/
+/docs/*
+# Dokumen audit (temuan, log, keputusan, laporan tes) ikut dilacak agar terbawa ke PR
+!/docs/audit/
+!/docs/SECURITY_AUDIT.md
 
 # Environment variables (keep .env.example)
 .env*
@@ -35,3 +38,8 @@ yarn-error.log*
 # TypeScript
 *.tsbuildinfo
 next-env.d.ts
+
+# Laporan tes lokal
+/reports/
+/.vitest/
+/test-results/

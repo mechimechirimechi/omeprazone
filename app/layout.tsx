@@ -3,18 +3,21 @@ import { Pixelify_Sans, Silkscreen } from "next/font/google";
 import { GAME_TITLE } from "@/lib/config";
 import "./globals.css";
 
+// Font teks isi/HUD: Pixelify Sans (OFL) — satu berkas variabel, subset latin, dipreload.
 const pixelifySans = Pixelify_Sans({
   subsets: ["latin"],
-  weight: ["500", "700"],
   variable: "--font-pixel-ui",
   display: "swap",
+  preload: true,
 });
 
+// Font judul pendek saja: Silkscreen (OFL) — tidak dipreload.
 const silkscreen = Silkscreen({
   subsets: ["latin"],
-  weight: ["400", "700"],
-  variable: "--font-pixel-num",
+  weight: ["400"],
+  variable: "--font-pixel-judul",
   display: "swap",
+  preload: false,
 });
 
 export const metadata: Metadata = {
@@ -22,9 +25,9 @@ export const metadata: Metadata = {
   icons: {
     icon: [
       { url: "/favicon.ico?v=2", sizes: "64x64", type: "image/x-icon" },
+      // Ikon besar (192/512) cukup di manifest & apple-touch: browser tidak perlu
+      // mengunduh 430 KB ikon saat halaman pertama dibuka (D-28).
       { url: "/assets/ui/icon-64.png?v=2", sizes: "64x64", type: "image/png" },
-      { url: "/assets/ui/icon-192.png?v=2", sizes: "192x192", type: "image/png" },
-      { url: "/assets/ui/icon-512.png?v=2", sizes: "512x512", type: "image/png" },
     ],
     shortcut: "/favicon.ico?v=2",
     apple: "/assets/ui/icon-192.png?v=2",
@@ -42,7 +45,7 @@ export const viewport: Viewport = {
   maximumScale: 1,
   userScalable: false,
   viewportFit: "cover",
-  themeColor: "#121526",
+  themeColor: "#3250bb",
 };
 
 export default function RootLayout({

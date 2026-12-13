@@ -1,17 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import { getDictionary } from "@/lib/i18n";
+import { pembukaOrientation } from "@/lib/i18n/id-pembuka";
 import { useGameStore } from "@/lib/store/game-store";
 import {
-  PIXEL_STEP_TRANSITION,
   PixelButton,
   PixelIcon,
 } from "./ui/PixelUI";
 
 export function OrientationGuard() {
-  const locale = useGameStore((s) => s.locale);
   const portraitDismissed = useGameStore((s) => s.portraitDismissed);
   const dismissPortraitWarning = useGameStore((s) => s.dismissPortraitWarning);
 
@@ -33,45 +30,38 @@ export function OrientationGuard() {
     };
   }, []);
 
-  const dict = getDictionary(locale);
   const visible = isNarrowPortrait && !portraitDismissed;
 
+  if (!visible) return null;
+
   return (
-    <AnimatePresence>
-      {visible ? (
-        <motion.div
-          key="orientation-guard"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={PIXEL_STEP_TRANSITION}
-          className="px-bg-lobby px-safe-pad fixed inset-0 z-50 flex items-center justify-center p-4"
-        >
-          <div className="px-panel-slate w-full max-w-sm p-3 text-left text-[#F2F4F7]">
-            <div className="mb-3 flex items-center gap-3 border-b-2 border-[#121526] pb-2.5">
-              <div className="px-inset-dark flex h-12 w-12 shrink-0 items-center justify-center">
-                <PixelIcon name="rotate" size={24} />
-              </div>
-              <h2 className="text-base font-bold leading-snug text-[#F2F4F7]">
-                {dict.orientation.title}
-              </h2>
-            </div>
-
-            <p className="mb-4 text-xs leading-relaxed text-[#DDE3EA]">
-              {dict.orientation.description}
-            </p>
-
-            <PixelButton
-              variant="primary"
-              sfxCue="confirm"
-              onClick={dismissPortraitWarning}
-              className="w-full text-sm"
-            >
-              <span>{dict.orientation.continueAnyway}</span>
-            </PixelButton>
+    <div
+      data-ui-modal="true"
+      className="px-bg-lobby px-safe-pad px-masuk-pudar fixed inset-0 z-(--z-orientasi) flex items-center justify-center p-3"
+    >
+      <div className="px-panel-slate w-full max-w-sm p-3 text-left text-[var(--px-paper)]">
+        <div className="mb-3 flex items-center gap-2 border-b-2 border-[var(--px-ink)] pb-2.5">
+          <div className="px-inset-dark flex h-12 w-12 shrink-0 items-center justify-center">
+            <PixelIcon name="rotate" size={24} />
           </div>
-        </motion.div>
-      ) : null}
-    </AnimatePresence>
+          <h2 className="text-base font-bold leading-snug text-[var(--px-paper)]">
+            {pembukaOrientation.title}
+          </h2>
+        </div>
+
+        <p className="mb-3 text-sm leading-relaxed text-[var(--px-sterile)]">
+          {pembukaOrientation.description}
+        </p>
+
+        <PixelButton
+          variant="primary"
+          sfxCue="confirm"
+          onClick={dismissPortraitWarning}
+          className="w-full text-sm"
+        >
+          <span>{pembukaOrientation.continueAnyway}</span>
+        </PixelButton>
+      </div>
+    </div>
   );
 }

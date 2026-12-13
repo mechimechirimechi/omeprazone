@@ -1,14 +1,13 @@
 "use client";
 
-import { motion } from "framer-motion";
 import { GAME_TITLE } from "@/lib/config";
 import { ROLE_IDS } from "@/lib/game/balance";
 import { toggleGameFullscreen } from "@/lib/game/fullscreen";
 import { useGameStore } from "@/lib/store/game-store";
+import { pembukaMenuControl } from "@/lib/i18n/id-pembuka";
 import { ambilTeks } from "@/lib/teks";
 import {
   GameIconBadge,
-  PIXEL_STEP_TRANSITION,
   PixelButton,
   PixelIcon,
 } from "./ui/PixelUI";
@@ -24,6 +23,7 @@ export function MainMenu() {
   const completedRolesHistory = useGameStore((s) => s.completedRolesHistory);
   const isMuted = useGameStore((s) => s.isMuted);
   const toggleMute = useGameStore((s) => s.toggleMute);
+  const username = useGameStore((s) => s.username);
 
   const dict = ambilTeks(locale);
 
@@ -33,46 +33,40 @@ export function MainMenu() {
   );
 
   return (
-    <div className="px-safe-pad relative z-10 flex h-full w-full flex-col justify-between overflow-y-auto p-3 sm:p-5">
+    <div className="px-safe-pad relative z-10 flex h-full w-full flex-col justify-between overflow-y-auto p-2.5 sm:p-3">
       {/* ======================================================================
           1. BARIS ATAS RINGKAS: Plakat Judul di Kiri Atas + Utilitas Kanan Atas
              (Hanya berada di atas dinding utara sehingga tidak menutupi karakter)
          ====================================================================== */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <motion.header
-          initial={{ opacity: 0, y: -6 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={PIXEL_STEP_TRANSITION}
-          className="px-panel-slate flex items-center gap-3 px-3.5 py-2 text-left text-[#F2F4F7]"
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <header
+          className="px-panel-slate px-masuk-turun flex items-center gap-2 px-3.5 py-2 text-left text-[var(--px-paper)]"
         >
-          <div className="flex items-center border-2 border-[#121526] bg-[#1D2236] px-1 pt-0.5 shadow-[inset_0_0_0_2px_#E4B03E]">
+          <div className="flex items-center border-2 border-[var(--px-ink)] bg-[var(--px-ink-dark)] px-1 pt-0.5 shadow-[inset_0_0_0_2px_var(--px-gold)]">
             <GameIconBadge size={40} />
           </div>
 
           <div>
             <h1
-              className="text-xl font-bold tracking-wider text-[#F2F4F7] sm:text-3xl"
-              style={{ textShadow: "2px 2px 0 #121526" }}
+              className="font-judul text-xl font-bold tracking-wider text-[var(--px-paper)] sm:text-3xl"
+              style={{ textShadow: "2px 2px 0 var(--px-ink)" }}
             >
               {GAME_TITLE}
             </h1>
-            <p className="mt-0.5 max-w-sm text-[11px] font-bold leading-snug text-[#DDE3EA]">
-              {dict.common.gameSubtitle}
-            </p>
-            <div className="mt-1 flex flex-wrap items-center gap-2 text-[10px] font-bold">
-              <span className="flex items-center gap-1 text-[#E4B03E]">
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs font-bold">
+              <span className="flex items-center gap-1 text-[var(--px-gold)]">
                 <PixelIcon name="trophy" size={16} />
                 <span className="font-pixel-num">{totalBestScore}</span>
               </span>
-              <span className="text-[#6B7888]">·</span>
-              <span className="flex items-center gap-1 text-[#5BB393]">
+              <span className="text-[var(--px-steel)]">·</span>
+              <span className="flex items-center gap-1 text-[var(--px-mint)]">
                 <PixelIcon name="check" size={16} />
                 <span className="font-pixel-num">
                   {completedRolesHistory.length}/{ROLE_IDS.length}
                 </span>
               </span>
-              <span className="text-[#6B7888]">·</span>
-              <span className="flex items-center gap-1 text-[#F4C76B]">
+              <span className="text-[var(--px-steel)]">·</span>
+              <span className="flex items-center gap-1 text-[var(--px-gold-hi)]">
                 <PixelIcon name="medal" size={16} />
                 <span className="font-pixel-num">
                   {unlockedBadges.length}/{dict.badges.previewList.length}
@@ -80,9 +74,21 @@ export function MainMenu() {
               </span>
             </div>
           </div>
-        </motion.header>
+        </header>
 
         <div className="flex items-center gap-2">
+          <PixelButton
+            variant={username ? "secondary" : "slate"}
+            sfxCue="panel_open"
+            aria-label={dict.akun.judul}
+            data-ui="tombol-akun"
+            onClick={() => setActiveModal("akun")}
+            className="max-w-[11rem] text-xs"
+          >
+            <PixelIcon name="lock" size={20} />
+            <span className="truncate">{username ?? dict.akun.tombolMenu}</span>
+          </PixelButton>
+
           <PixelButton
             variant={isMuted ? "warn" : "slate"}
             sfxCue="click"
@@ -113,12 +119,9 @@ export function MainMenu() {
              Seluruh karakter staf & pasien di kanvas latar terlihat utuh tanpa tertutup!
          ====================================================================== */}
       <div className="my-auto flex w-full items-center justify-center sm:justify-end">
-        <motion.nav
-          aria-label="Menu Utama"
-          initial={{ opacity: 0, x: 8 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={PIXEL_STEP_TRANSITION}
-          className="px-panel-clinical flex w-full max-w-[320px] flex-col gap-2.5 p-3.5 text-left"
+        <nav
+          aria-label={pembukaMenuControl.menuUtamaAria}
+          className="px-panel-clinical px-masuk-kanan flex w-full max-w-[320px] flex-col gap-2.5 p-3.5 text-left"
         >
           {/* Satu-satunya Aksi Utama */}
           <PixelButton
@@ -147,10 +150,10 @@ export function MainMenu() {
               <span>{dict.tutorial.menuButton}</span>
             </span>
             <span
-              className={`border border-[#121526] px-1.5 py-0.5 text-[10px] font-bold ${
+              className={`border border-[var(--px-ink)] px-1.5 py-0.5 text-xs font-bold ${
                 tutorialStatus === "selesai"
-                  ? "bg-[#5BB393] text-[#121526]"
-                  : "bg-[#E4B03E] text-[#121526]"
+                  ? "bg-[var(--px-mint)] text-[var(--px-ink)]"
+                  : "bg-[var(--px-gold)] text-[var(--px-ink)]"
               }`}
             >
               {tutorialStatus === "selesai"
@@ -170,7 +173,7 @@ export function MainMenu() {
               <PixelIcon name="book" size={20} />
               <span>{dict.menu.howToPlay}</span>
             </span>
-            <span className="font-pixel-num border border-[#121526] bg-[#325D79] px-1.5 py-0.5 text-[10px] font-bold text-[#F2F4F7]">
+            <span className="font-pixel-num border border-[var(--px-ink)] bg-[var(--px-slate)] px-1.5 py-0.5 text-xs font-bold text-[var(--px-paper)]">
               [H]
             </span>
           </PixelButton>
@@ -210,10 +213,10 @@ export function MainMenu() {
             <span>{dict.menu.settings}</span>
           </PixelButton>
 
-          <p className="border-t-2 border-[#C3CCD6] pt-1.5 text-[10px] leading-snug text-[#273043]">
+          <p className="border-t-2 border-[var(--px-sterile-shad)] pt-1.5 text-sm leading-snug text-[var(--px-ink-muted)]">
             {dict.common.educationalDisclaimer}
           </p>
-        </motion.nav>
+        </nav>
       </div>
 
       <div className="pointer-events-none h-1" />

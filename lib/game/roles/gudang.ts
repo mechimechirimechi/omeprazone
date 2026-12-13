@@ -2,6 +2,7 @@ import type { FacingDirection } from "@/lib/game/assets";
 import {
   type DifficultyId,
   MOVEMENT_BALANCE,
+  NPC_SADAR_BALANCE,
   ROLE_WORKFLOW_BALANCE,
 } from "@/lib/game/balance";
 import { findPathAStar, type GridPoint } from "@/lib/game/pathfinding";
@@ -16,7 +17,7 @@ import type {
   RoleSessionController,
 } from "@/lib/game/gameplay-types";
 import { formatTemplate, getDictionary } from "@/lib/i18n";
-import type { RoleRoomLayout, StationLabelKey } from "./types";
+import type { PaketDibawa, RoleRoomLayout, StationLabelKey, TumpukanPaket } from "./types";
 
 export const GUDANG_ROOM_LAYOUT: RoleRoomLayout = {
   role: "gudang",
@@ -165,18 +166,8 @@ export const GUDANG_ROOM_LAYOUT: RoleRoomLayout = {
       benchPart: "single",
     },
   ],
-  patients: [
-    {
-      id: "g-kahoca",
-      patientId: "kahoca",
-      spawn: { col: 7, row: 7 },
-      waypoints: [
-        { col: 7, row: 7 },
-        { col: 11, row: 7 },
-      ],
-      defaultFacing: "up",
-    },
-  ],
+  // Pasien hanya menunggu di ruang tunggu Kasir; ruangan ini tidak punya pasien latar
+  patients: [],
   staffAndVehicles: [
   ],
 };
@@ -184,6 +175,8 @@ export const GUDANG_ROOM_LAYOUT: RoleRoomLayout = {
 // Pintu masuk (bawah tengah) & titik tunggu kurir di samping RECEIVING DOCK
 const COURIER_ENTRY: GridPoint = { col: 9, row: 9 };
 const COURIER_WAIT: GridPoint = { col: 18, row: 7 };
+/** Ujung kanan meja RECEIVING DOCK tempat kurir menaruh paket kiriman (D-42). */
+const DOCK_PAKET: GridPoint = { col: 17, row: 8 };
 
 type GudangStage = "receive_dock" | "pick_fefo" | "deliver_exit";
 
@@ -270,6 +263,9 @@ export class GudangRoleController implements RoleSessionController {
     facing: FacingDirection;
     moving: boolean;
     animTime: number;
+    /** Paket kiriman dibawa dari kendaraan di luar pintu, lalu ditaruh di dock. */
+    paket: PaketDibawa;
+    paketDiDock: boolean;
   } = {
     phase: "absent",
     x: COURIER_ENTRY.col,
@@ -278,6 +274,8 @@ export class GudangRoleController implements RoleSessionController {
     facing: "up",
     moving: false,
     animTime: 0,
+    paket: { bawa: false, gerak: null },
+    paketDiDock: false,
   };
   private fefoErrorBanner: string | null = null;
 
@@ -601,8 +599,13 @@ export class GudangRoleController implements RoleSessionController {
         overheadBadge:
           c.phase === "waiting" ? getDictionary().gameplay.courierBadge : null,
         overheadColorHex: "#E4B03E",
+        paket: c.paket,
       },
     ];
+  }
+
+  public getTumpukanPaket(): readonly TumpukanPaket[] {
+    return this.courier.paketDiDock ? [{ col: DOCK_PAKET.col, row: DOCK_PAKET.row, jumlah: 1 }] : [];
   }
 
   private updateCourier(
@@ -611,6 +614,14 @@ export class GudangRoleController implements RoleSessionController {
   ): void {
     const c = this.courier;
     c.animTime += dt;
+    const g = c.paket.gerak;
+    if (g) {
+      g.t += dt / NPC_SADAR_BALANCE.lamaGerakPaketDetik;
+      if (g.t >= 1) {
+        c.paket.gerak = null;
+        c.paketDiDock = true;
+      }
+    }
     const wantPresent = this.stage === "receive_dock" && this.orders.length > 0;
     const from: GridPoint = { col: Math.round(c.x), row: Math.round(c.y) };
 
@@ -623,7 +634,12 @@ export class GudangRoleController implements RoleSessionController {
         c.y = COURIER_WAIT.row;
       }
       c.phase = "arriving";
+      c.paket = { bawa: true, gerak: null };
+      c.paketDiDock = false;
     } else if ((c.phase === "arriving" || c.phase === "waiting") && !wantPresent) {
+      // Kiriman sudah diterima karakter: paket diangkat dari dock
+      c.paket = { bawa: false, gerak: null };
+      c.paketDiDock = false;
       c.path = findPathAStar(walkable, from, COURIER_ENTRY);
       c.phase = "leaving";
     }
@@ -652,6 +668,9 @@ export class GudangRoleController implements RoleSessionController {
     c.moving = false;
     if (c.phase === "arriving") {
       c.phase = "waiting";
+      if (c.paket.bawa) {
+        c.paket = { bawa: false, gerak: { t: 0, ambil: false, meja: DOCK_PAKET, simpan: true } };
+      }
     }
     if (c.phase === "waiting") {
       // Menghadap pemain di sisi dock

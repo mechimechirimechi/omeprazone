@@ -67,6 +67,125 @@ export const CANVAS_BALANCE = {
   npcAnimFps: 6.5,
 } as const;
 
+/**
+ * Kamera mengikuti pemain (Fase G). Peta tidak lagi dipaskan seluruhnya ke layar:
+ * layar memperlihatkan ±`tinggiPandangLogis` piksel-logis vertikal sehingga tile tampak
+ * lebih besar, dan kamera bergeser mengikuti karakter.
+ */
+export const CAMERA_BALANCE = {
+  /** Tinggi dunia (piksel logis) yang terlihat di layar; 432 = 9 tile. */
+  tinggiPandangLogis: 432,
+  /** Laju kejar kamera (per detik); makin besar makin cepat menempel ke pemain. */
+  kelancaranIkut: 7,
+  /** Skala maksimum kanvas cache lantai/dinding/cahaya (piksel perangkat per piksel logis). */
+  skalaCacheMaks: 3,
+  /** Skala cache ruangan tetangga di peta gabungan (lebih kecil: hemat memori). */
+  skalaCacheTetanggaMaks: 2,
+  /** Jarak lompat (piksel logis) yang dianggap teleport → kamera langsung pindah. */
+  jarakLompat: 240,
+} as const;
+
+/** Garis bantu cahaya lembut dari pemain ke tujuan langkah saat ini. */
+export const GUIDE_BALANCE = {
+  /** Jarak antartitik (dalam tile). */
+  jarakTitikTile: 0.5,
+  /** Titik pertama dilewati agar tidak menimpa karakter (dalam tile). */
+  lewatiAwalTile: 0.75,
+  /** Radius inti titik & radius pendar (piksel logis). */
+  radiusInti: 2,
+  radiusPendar: 7,
+  /** Transparansi maksimum/minimum titik (lembut, tidak mencolok). */
+  alphaMaks: 0.55,
+  alphaMin: 0.18,
+  /** Gelombang cahaya bergerak menuju tujuan (siklus per detik & panjang gelombang dalam titik). */
+  kecepatanGelombang: 0.9,
+  panjangGelombang: 7,
+  /** Jumlah titik maksimum yang digambar (batas kinerja). */
+  titikMaks: 80,
+} as const;
+
+/**
+ * Bantuan mode Mudah saat waktu shift tinggal sedikit (D-46): begitu sisa waktu ≤ `sisaWaktuRasio`
+ * dari panjang shift, jalur cahaya & sorotan stasiun tujuan dipaksa tampil (walau petunjuk visual
+ * dimatikan di Pengaturan) dan panah "ambil/antar di sini" muncul di atas stasiun tujuan.
+ */
+export const BANTUAN_MUDAH_BALANCE = {
+  sisaWaktuRasio: 0.5,
+  /** Panah memantul di atas plakat stasiun tujuan (piksel logis & siklus per detik). */
+  panahJarakPx: 6,
+  panahPantulPx: 3,
+  panahSiklusPerDetik: 1.6,
+} as const;
+
+/**
+ * Pencahayaan tiap ruangan (zona lantai). `tint` dikalikan (multiply) ke adegan,
+ * `pendar` adalah kolam cahaya lembut di tengah ruangan (additive), `luar` menggelapkan
+ * area di luar dinding peta.
+ */
+export const LIGHTING_BALANCE = {
+  tema: {
+    wood: { tint: "#ffe2b8", pendar: "rgba(255, 200, 120, 0.16)" },
+    cream: { tint: "#fff0d6", pendar: "rgba(255, 228, 170, 0.12)" },
+    mint: { tint: "#e6fff1", pendar: "rgba(190, 255, 220, 0.10)" },
+    sterile: { tint: "#e4eeff", pendar: "rgba(200, 225, 255, 0.12)" },
+    asphalt: { tint: "#b9c4e6", pendar: "rgba(150, 170, 255, 0.08)" },
+  },
+  /** Kekuatan tint multiply (0..1). */
+  kekuatanTint: 0.6,
+  /** Warna (r, g, b) & kepekatan area di luar peta (gelap lembut). */
+  warnaLuarRgb: "18, 20, 38",
+  alphaLuar: 0.62,
+  /** Lebar gradasi tepi peta ke gelap (piksel logis) & jumlah anak tangga piksel. */
+  lebarTepiLuar: 72,
+  langkahTepi: 6,
+} as const;
+
+/**
+ * Cahaya dinamis (backlog): siklus pagi → sore mengikuti jam shift (satu lapisan multiply
+ * per frame) dan pendar kecil dari sumber cahaya stasiun (layar komputer, lampu meja, kulkas).
+ */
+export const DYNAMIC_LIGHT_BALANCE = {
+  /** Titik kunci siklus: menit-game, warna multiply (r, g, b), dan kepekatan 0..1. */
+  siklus: [
+    { menit: 8 * 60, rgb: [228, 238, 255], alpha: 0.08 },
+    { menit: 10 * 60 + 30, rgb: [255, 255, 255], alpha: 0 },
+    { menit: 13 * 60, rgb: [255, 246, 226], alpha: 0.05 },
+    { menit: 15 * 60 + 30, rgb: [255, 214, 168], alpha: 0.14 },
+    { menit: 17 * 60, rgb: [232, 160, 128], alpha: 0.24 },
+  ],
+  /** Jenis sumber cahaya per label stasiun; label lain tidak bercahaya. */
+  sumber: {
+    layar: { label: ["computer", "counter1", "counter2", "screening", "nurseDesk", "driveThru", "postDesk"], rgb: [130, 196, 255], radius: 38, alpha: 0.2, kedip: 0.05 },
+    lampu: { label: ["labRacik", "perpustakaan", "packTable", "pantry"], rgb: [255, 206, 140], radius: 54, alpha: 0.16, kedip: 0 },
+    dingin: { label: ["fridge"], rgb: [196, 232, 255], radius: 42, alpha: 0.12, kedip: 0 },
+  },
+  /** Tambahan kekuatan pendar saat sore (dikali faktor sore 0..1). */
+  penguatSore: 0.8,
+  /** Kecepatan kedip layar (radian per detik). */
+  kecepatanKedip: 2.4,
+} as const;
+
+/** Animasi stasiun Lab Racik di kanvas: gelembung labu & uap (backlog). */
+export const LAB_ANIM_BALANCE = {
+  gelembung: 3,
+  /** Putaran naik per detik (normal / saat Lab Racik sedang jadi target tugas). */
+  kecepatan: 0.6,
+  kecepatanAktif: 1.3,
+  /** Tinggi naik gelembung (piksel logis). */
+  tinggi: 20,
+  uap: 2,
+  kecepatanUap: 0.35,
+  tinggiUap: 26,
+  warnaGelembung: "#B9F3E4",
+  warnaUap: "#F2F4F7",
+} as const;
+
+/** Diorama latar menu/pembuka (bukan gameplay). */
+export const DIORAMA_BALANCE = {
+  /** Batas frame per detik animasi latar (menghemat CPU HP lambat). */
+  fpsMaks: 30,
+} as const;
+
 export const SHIFT_CLOCK_BALANCE = {
   startMinutes: 8 * 60, // 08:00
   endMinutes: 17 * 60, // 17:00
@@ -146,6 +265,25 @@ export const MOVEMENT_BALANCE = {
   interactFacingBiasTiles: 0.55,
 } as const;
 
+/** Joystick virtual & kontrol sentuh (semua dalam px CSS kecuali disebut lain). */
+export const JOYSTICK_BALANCE = {
+  /** Zona mati relatif terhadap radius (±15%). */
+  deadZone: 0.15,
+  /** Pilihan ukuran (radius alas joystick, px CSS). */
+  radiusPx: { kecil: 52, sedang: 64, besar: 80 },
+  defaultSize: "sedang",
+  /** Transparansi default kontrol sentuh (0–1). */
+  defaultOpacity: 0.7,
+  minOpacity: 0.3,
+  maxOpacity: 1,
+  /** Getaran singkat saat tombol aksi ditekan (ms). */
+  vibrateMs: 12,
+  /** Target sentuh minimum (px CSS). */
+  minTouchTargetPx: 44,
+  actionButtonPx: 76,
+  smallButtonPx: 48,
+} as const;
+
 /**
  * Flag kesulitan untuk petunjuk visual tingkat 2 (kedip terang stasiun tujuan):
  * - Mudah = hidup (stasiun tujuan langkah menyala & berdenyut lembut)
@@ -176,6 +314,8 @@ export const TUTORIAL_BALANCE = {
   // Batas aman stat selama tutorial (tidak pernah memicu game over dini)
   statFloor: 20,
   kacauCeiling: 80,
+  /** Tirai transisi dari akhir tutorial ke pemilihan shift (ms): menutup, tahan, membuka. */
+  transisiKeLobby: { tutupMs: 420, tahanMs: 700, bukaMs: 420 },
   guide: {
     sideOffsetTiles: 1.1,
     followSpeedTilesPerSecond: 3.6,
@@ -242,6 +382,11 @@ export const SHADOW_BALANCE = {
     car: { rx: 36, ry: 8 },
     propUnit: { rx: 14, ry: 5 },
   },
+  /**
+   * Bayangan kontak barang yang berdiri di atas permukaan perabot (monitor, telepon, peti, kotak obat).
+   * Lapisan bayangan lantai tertutup oleh perabot, jadi barang di atasnya digambari bayangan sendiri.
+   */
+  permukaan: { alpha: 0.24, ry: 3, rasioLebar: 0.4, rxMin: 5 },
 } as const;
 
 export const SEAT_ANIM_BALANCE = {
@@ -297,6 +442,16 @@ export const KASIR_BALANCE = {
     counselingWrongKacau: 7,
     patientWalkoutMoral: 12,
     patientWalkoutKacau: 16,
+  },
+  /**
+   * Rekan apoteker (Doc Towa) membuka loket DISPENSING 2 saat antrean ramai (D-41).
+   * Ia melayani satu pasien sekali jalan; pasien itu keluar tanpa menambah skor pemain.
+   */
+  bantuanLoket: {
+    /** Jumlah pasien di antrean (termasuk yang sedang dilayani pemain) agar loket 2 dibuka. */
+    ambangAntrean: { mudah: 3, sedang: 4, sulit: 4 } satisfies Record<DifficultyId, number>,
+    /** Lama rekan melayani satu pasien di loket 2 (detik). */
+    lamaLayanDetik: { mudah: 9, sedang: 11, sulit: 13 } satisfies Record<DifficultyId, number>,
   },
 } as const;
 
@@ -370,6 +525,54 @@ export const EVENT_BALANCE = {
   },
 } as const;
 
+/** NPC staf yang bekerja di ruangannya dan "sadar" saat butuh karakter pemain (D-34). */
+export const NPC_SADAR_BALANCE = {
+  /** Kecepatan jalan staf (tile per detik), sedikit lebih santai dari pemain. */
+  kecepatanTilePerDetik: 2.6,
+  /** Lama berdiam di titik kerja per jenis aktivitas, [min, maks] detik. */
+  lamaAktivitasDetik: {
+    melayani: [7, 12],
+    stok: [3, 6],
+    catat: [4, 8],
+    antar: [4, 7],
+  },
+  /** Peluang kembali ke meja asal setelah satu aktivitas selesai. */
+  peluangKembaliKeMeja: 0.45,
+  /** Jarak (tile) yang dianggap sudah sampai di sebelah karakter pemain atau rekan. */
+  jarakSampaiTile: 1.15,
+  /** Batas waktu staf berjalan mencari karakter; lewat ini ia memanggil dari tempatnya. */
+  batasWaktuDatangDetik: 9,
+  /** Batas waktu staf berjalan lintas ruangan lewat pintu di peta gabungan (`datang_jauh`). */
+  batasWaktuDatangJauhDetik: 25,
+  /** Selang hitung ulang jalur saat karakter pemain berpindah. */
+  selangRencanaUlangDetik: 0.5,
+  /** Lama dua staf bertukar pesan sebelum rekan yang senggang berangkat. */
+  lamaObrolanRekanDetik: 1.1,
+  /** Lama paket berpindah antara meja dan tangan kurir saat diambil/ditaruh (D-42). */
+  lamaGerakPaketDetik: 0.45,
+  /** Paket paling banyak yang terlihat menumpuk di satu meja. */
+  paketMaksPerMeja: 3,
+} as const;
+
+/** Pemeriksaan server atas rincian & log aksi shift saat skor dikirim (D-35). */
+export const VALIDASI_SKOR_BALANCE = {
+  /** Kelonggaran jam: waktu bermain boleh melebihi umur token shift sebanyak ini (detik). */
+  kelonggaranJamDetik: 10,
+  /** Tambahan jumlah layanan di atas laju maksimum per menit (awal shift, pembulatan). */
+  kelonggaranLayanan: 3,
+  /** Batas atas Uang akhir: per pasien dilayani, per pertanyaan, per menit bermain, dan dasar. */
+  uangMaksPerLayanan: 120,
+  uangMaksPerPertanyaan: 30,
+  uangMaksPerMenit: 60,
+  uangDasar: 100,
+  /** Pertanyaan konseling paling banyak per aksi (layanan + kesalahan) ditambah dasar. */
+  pertanyaanPerAksi: 2,
+  pertanyaanDasar: 10,
+  /** Panjang log maksimum per jenis dan batas badan permintaan skor (byte). */
+  logMaks: 1500,
+  badanMaksByte: 24 * 1024,
+} as const;
+
 export const DIFFICULTY_SCORE_MULTIPLIER: Record<DifficultyId, number> = {
   mudah: 0.8,
   sedang: 1.0,
@@ -397,6 +600,123 @@ export const SCORING_BALANCE = {
   },
   minTasksPerRealMinuteBound: 18,
   maxPossibleScoreHardCap: 1_000_000,
+} as const;
+
+/**
+ * Lab Racik (Fase E): pesanan racikan muncul di alur Kasir & Packing.
+ * Semua angka mini-game racik ada di sini; satuan takaran adalah "bagian" (unit permainan, bukan dosis klinis).
+ */
+export const LAB_BALANCE = {
+  /** Peluang satu pesanan baru berupa racikan. */
+  peluangRacikan: {
+    mudah: 0.22,
+    sedang: 0.28,
+    sulit: 0.34,
+  } satisfies Record<DifficultyId, number>,
+  /** Paling banyak pesanan racikan yang menunggu bersamaan di antrean. */
+  maksRacikanAntre: 2,
+  /** Pesanan racikan pertama tidak muncul sebelum detik ini (beri waktu pemanasan). */
+  jedaAwalDetik: 20,
+  /** Tambahan kesabaran pasien/pesanan racikan karena butuh waktu meracik. */
+  bonusKesabaranDetik: {
+    mudah: 60,
+    sedang: 52,
+    sulit: 45,
+  } satisfies Record<DifficultyId, number>,
+  /** Waktu ideal menyelesaikan mini-game (detik waktu nyata). */
+  targetDetik: {
+    mudah: 45,
+    sedang: 40,
+    sulit: 35,
+  } satisfies Record<DifficultyId, number>,
+  /** Tingkat kesulitan resep tertinggi yang boleh muncul pada tiap level. */
+  kesulitanResepMaks: {
+    mudah: 1,
+    sedang: 2,
+    sulit: 3,
+  } satisfies Record<DifficultyId, 1 | 2 | 3>,
+  takar: {
+    /** Langkah tombol +/− dalam bagian. */
+    langkah: 0.5,
+    /** Batas atas penggeser takaran = target × faktor ini (dibulatkan). */
+    faktorMaksSlider: 2,
+  },
+  campur: {
+    /** Tambahan homogenitas per ketukan ritmis. */
+    perKetuk: 0.09,
+    /** Tambahan homogenitas per detik saat ditahan/diaduk. */
+    perDetikTahan: 0.34,
+  },
+  nilai: {
+    /** Pengurangan skor per bahan salah ambil (jebakan nama mirip). */
+    penaltiSalahAmbil: 0.15,
+    /** Pengurangan skor bila urutan memasukkan bahan tidak sesuai resep. */
+    penaltiUrutan: 0.12,
+    /** Pengurangan skor per wadah/etiket salah. */
+    penaltiSalahKemas: 0.1,
+    /** Pengurangan skor maksimum karena waktu (tercapai pada 2× target). */
+    penaltiWaktuMaks: 0.2,
+    ambangTigaBintang: 0.85,
+    ambangDuaBintang: 0.6,
+  },
+  /** Efek ke statistik saat racikan diserahkan, menurut jumlah bintang. */
+  efek: {
+    1: { moral: -4, uang: 10, kacau: 6, stamina: -4 },
+    2: { moral: 3, uang: 30, kacau: -4, stamina: -4 },
+    3: { moral: 7, uang: 45, kacau: -8, stamina: -4 },
+  } satisfies Record<1 | 2 | 3, { moral: number; uang: number; kacau: number; stamina: number }>,
+  /**
+   * Racikan grosir khusus Ruang Packing: resep yang sama dibuat dalam batch berlipat.
+   * Target takaran dikali `kali`, toleransi mutlak tetap, jadi makin besar batch makin
+   * sulit tepat. Satuan tetap "bagian" permainan, bukan dosis klinis.
+   */
+  grosir: {
+    /** Peluang pesanan racikan di Packing berupa batch grosir. */
+    peluang: {
+      mudah: 0.3,
+      sedang: 0.45,
+      sulit: 0.6,
+    } satisfies Record<DifficultyId, number>,
+    /** Kelipatan batch terbesar yang boleh muncul per tingkat. */
+    kaliMaks: {
+      mudah: 2,
+      sedang: 2,
+      sulit: 3,
+    } satisfies Record<DifficultyId, 2 | 3>,
+    /** Batas kelipatan yang diterima penilai (saringan masukan). */
+    kaliBatas: 3,
+    /** Tambahan waktu ideal per kelipatan di atas 1 (proporsi dari target waktu). */
+    tambahWaktuPerKali: 0.35,
+    /** Tambahan kesabaran pesanan per kelipatan di atas 1 (detik). */
+    tambahKesabaranPerKali: 20,
+    /** Tambahan uang saat diserahkan per kelipatan di atas 1, bila minimal 2★. */
+    bonusUangPerKali: 20,
+  },
+  /**
+   * Ruang Packing meracik lebih sulit daripada Kasir: resep tingkat lebih tinggi
+   * boleh muncul lebih awal, dan pesanan racikan lebih sering.
+   */
+  packing: {
+    kesulitanResepMaks: {
+      mudah: 2,
+      sedang: 3,
+      sulit: 3,
+    } satisfies Record<DifficultyId, 1 | 2 | 3>,
+    peluangRacikan: {
+      mudah: 0.26,
+      sedang: 0.34,
+      sulit: 0.42,
+    } satisfies Record<DifficultyId, number>,
+  },
+  /** Syarat pencapaian yang membuka resep di buku resep saku. */
+  pencapaian: {
+    pasienTanpaSalahSatuShift: 5,
+    jawabanBenarTotal: 10,
+    racikanTotal: 5,
+    tigaBintangTotal: 3,
+    pasienTanpaWalkoutSatuShift: 8,
+    bintangMinRacikSulit: 2,
+  },
 } as const;
 
 export const BADGE_BALANCE = {

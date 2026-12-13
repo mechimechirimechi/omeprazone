@@ -80,6 +80,13 @@ export const HALAMAN_PANDUAN: readonly HalamanPanduan[] = [
     ikonBaris: ["box", "trolley", "car", "ppe"],
   },
   {
+    id: "labRacik",
+    bab: "lanjutan",
+    jenis: "isi",
+    ikon: "book",
+    ikonBaris: ["box", "check", "rotate", "star-full", "book"],
+  },
+  {
     id: "skor",
     bab: "lanjutan",
     jenis: "isi",

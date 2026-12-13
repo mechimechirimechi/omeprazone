@@ -1,6 +1,9 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
+import { useState } from "react";
+import { percepatAsetTertunda } from "@/lib/game/assets";
+import { enterGameFullscreen } from "@/lib/game/fullscreen";
 import {
   CHARACTER_IDS,
   DIFFICULTY_IDS,
@@ -34,6 +37,17 @@ export function ShiftSetup() {
   const setSelectedDifficulty = useGameStore((s) => s.setSelectedDifficulty);
   const setSelectedShiftLength = useGameStore((s) => s.setSelectedShiftLength);
   const startShiftSession = useGameStore((s) => s.startShiftSession);
+  const [menyiapkan, setMenyiapkan] = useState(false);
+  const mulaiShift = () => {
+    if (menyiapkan) return;
+    // Layar penuh wajib diminta langsung di gestur klik (sebelum menunggu sprite)
+    enterGameFullscreen();
+    setMenyiapkan(true);
+    void percepatAsetTertunda().then(() => {
+      setMenyiapkan(false);
+      startShiftSession();
+    });
+  };
 
   const dict = ambilTeks(locale);
   const activeRoleInfo = dict.roles[selectedRole];
@@ -44,17 +58,17 @@ export function ShiftSetup() {
   );
 
   return (
-    <div className="px-safe-pad relative z-10 flex h-full w-full items-center justify-center overflow-y-auto p-3 sm:p-5">
-      <motion.div
+    <div className="px-safe-pad relative z-10 flex h-full w-full items-center justify-center overflow-y-auto p-2.5 sm:p-3">
+      <m.div
         initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
         transition={PIXEL_STEP_TRANSITION}
-        className="grid max-h-[94vh] w-full max-w-5xl gap-3 overflow-y-auto text-left sm:grid-cols-12 sm:gap-4"
+        className="grid max-h-[94vh] w-full max-w-5xl items-start gap-2 overflow-y-auto text-left sm:grid-cols-12 sm:gap-3"
       >
         {/* KOLOM KIRI (4 kolom): ID Card Apoteker Bertugas + Ringkasan & Satu Aksi Utama */}
-        <aside className="px-panel-slate flex flex-col justify-between p-3 sm:col-span-4">
+        <aside className="px-panel-slate flex flex-col gap-2.5 p-2.5 sm:col-span-4">
           <div>
-            <div className="mb-3 flex items-center justify-between gap-2 border-b-2 border-[#121526] pb-2">
+            <div className="mb-2 flex items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] pb-2">
               <PixelButton
                 variant="slate"
                 sfxCue="cancel"
@@ -65,12 +79,12 @@ export function ShiftSetup() {
                 <PixelIcon name="arrow-left" size={16} />
                 <span>{dict.common.back}</span>
               </PixelButton>
-              <span className="font-pixel-num text-[11px] font-bold text-[#E4B03E]">
+              <span className="font-pixel-num text-xs font-bold text-[var(--px-gold)]">
                 08:00–17:00
               </span>
             </div>
 
-            <div className="mb-2 text-[11px] font-bold tracking-wider text-[#78C9AC] uppercase">
+            <div className="mb-2 text-xs font-bold tracking-wider text-[var(--px-mint-hi)]">
               {dict.setup.stepCharacter}
             </div>
 
@@ -81,26 +95,24 @@ export function ShiftSetup() {
                 <div
                   key={charId}
                   onClick={() => setSelectedCharacter(charId)}
-                  className="px-inset-dark mb-3 p-2.5"
+                  className="px-inset-dark flex items-start gap-2.5 p-2"
                 >
-                  <div className="flex items-center gap-2.5">
-                    <div className="border-2 border-[#121526] bg-[#5BB393] p-1 shadow-[inset_0_0_0_2px_#E4B03E]">
-                      <TalkingBust id={charId} size={64} talking={false} />
-                    </div>
-                    <CharacterSpritePreview spriteId={charId} sizePx={60} />
+                  <div className="shrink-0 border-2 border-[var(--px-ink)] bg-[var(--px-mint)] p-1 shadow-[inset_0_0_0_2px_var(--px-gold)]">
+                    <TalkingBust id={charId} size={48} talking={false} />
                   </div>
-                  <div className="mt-2">
-                    <div className="flex items-center gap-1.5 text-base font-bold text-[#F2F4F7]">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 text-sm font-bold text-[var(--px-paper)]">
                       {isSel ? <PixelIcon name="check" size={16} /> : null}
                       <span>{info.name}</span>
                     </div>
-                    <div className="text-xs font-bold text-[#E4B03E]">
+                    <div className="text-xs font-bold text-[var(--px-gold)]">
                       {info.title}
                     </div>
+                    <p className="mt-1 text-xs leading-snug text-[var(--px-sterile)]">
+                      {info.bio}
+                    </p>
                   </div>
-                  <p className="mt-1.5 text-xs leading-relaxed text-[#DDE3EA]">
-                    {info.bio}
-                  </p>
+                  <CharacterSpritePreview spriteId={charId} sizePx={44} className="shrink-0 max-lg:hidden" />
                 </div>
               );
             })}
@@ -110,22 +122,22 @@ export function ShiftSetup() {
           <div className="space-y-2.5">
             <div className="px-inset-dark space-y-1 p-2 text-xs">
               <div className="flex items-center justify-between">
-                <span className="text-[#C3CCD6]">Unit:</span>
-                <span className="font-bold text-[#5BB393]">
+                <span className="text-[var(--px-sterile-shad)]">Unit:</span>
+                <span className="font-bold text-[var(--px-mint)]">
                   {activeRoleInfo.name}
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-[#C3CCD6]">
+                <span className="text-[var(--px-sterile-shad)]">
                   {dict.setup.difficultyLabel}:
                 </span>
-                <span className="font-pixel-num font-bold text-[#E4B03E]">
+                <span className="font-pixel-num font-bold text-[var(--px-gold)]">
                   {dict.difficulties[selectedDifficulty].name} (×{activeMult})
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-[#C3CCD6]">Estimasi:</span>
-                <span className="font-pixel-num font-bold text-[#F2F4F7]">
+                <span className="text-[var(--px-sterile-shad)]">Estimasi:</span>
+                <span className="font-pixel-num font-bold text-[var(--px-paper)]">
                   {formatTeks(dict.setup.estimatedRealTime, {
                     minutes: activeEstMin,
                   })}
@@ -137,12 +149,13 @@ export function ShiftSetup() {
               variant="primary"
               sfxCue="confirm"
               align="between"
-              onClick={startShiftSession}
+              onClick={mulaiShift}
+              aria-busy={menyiapkan || undefined}
               className="min-h-14 w-full text-base"
             >
               <span className="flex items-center gap-2">
                 <PixelIcon name="play" size={20} />
-                <span>{dict.setup.startShiftButton}</span>
+                <span>{menyiapkan ? dict.setup.preparingSprites : dict.setup.startShiftButton}</span>
               </span>
               <PixelIcon name="arrow-right" size={20} />
             </PixelButton>
@@ -150,15 +163,15 @@ export function ShiftSetup() {
         </aside>
 
         {/* KOLOM KANAN (8 kolom): Papan Klip Penugasan Unit & Parameter Shift */}
-        <section className="px-panel-rx flex flex-col justify-between space-y-3.5 p-3 sm:col-span-8 sm:p-4">
+        <section className="px-panel-rx flex flex-col gap-2.5 p-2.5 sm:col-span-8">
           {/* 1. Pemilihan Unit Farmasi dengan Sprite Aset Khas Tiap Unit */}
           <div>
             <div className="mb-2 flex items-center justify-between">
-              <h2 className="flex items-center gap-2 text-base font-bold text-[#121526] sm:text-lg">
+              <h2 className="flex items-center gap-2 text-base font-bold text-[var(--px-ink)] sm:text-lg">
                 <PixelIcon name="rx" size={20} />
                 <span>{dict.setup.chooseRoleTitle}</span>
               </h2>
-              <span className="border-2 border-[#121526] bg-[#325D79] px-2 py-0.5 text-[11px] font-bold text-[#F2F4F7]">
+              <span className="border-2 border-[var(--px-ink)] bg-[var(--px-slate)] px-2 py-0.5 text-xs font-bold text-[var(--px-paper)]">
                 {selectedRole === "kasir"
                   ? dict.setup.phaseNoticeKasir
                   : dict.setup.phaseNoticeSimple}
@@ -177,28 +190,28 @@ export function ShiftSetup() {
                     selected={selected}
                     align="left"
                     onClick={() => setSelectedRole(roleId)}
-                    className="text-xs sm:text-sm"
+                    className="text-xs leading-tight max-lg:flex-col max-lg:items-center max-lg:gap-1 max-lg:px-1.5 max-lg:text-center sm:text-sm"
                   >
                     <RoleAssetSprite role={roleId} />
-                    <span className="truncate">{info.name}</span>
+                    <span className="min-w-0 break-words whitespace-normal">{info.name}</span>
                   </PixelButton>
                 );
               })}
             </div>
 
             {/* Detail SOP Unit Terpilih (Inset Kertas Klinis) */}
-            <div className="px-inset flex items-start gap-3 p-2.5">
+            <div className="px-inset flex items-start gap-2 p-2.5">
               <RoleAssetSprite role={selectedRole} className="mt-0.5" />
               <div className="min-w-0 flex-1">
                 <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-sm font-bold text-[#121526]">
+                  <span className="text-sm font-bold text-[var(--px-ink)]">
                     {activeRoleInfo.name}
                   </span>
-                  <span className="border border-[#121526] bg-[#5BB393] px-2 py-0.5 text-[11px] font-bold text-[#121526]">
+                  <span className="border border-[var(--px-ink)] bg-[var(--px-mint)] px-2 py-0.5 text-xs font-bold text-[var(--px-ink)]">
                     {activeRoleInfo.badge}
                   </span>
                 </div>
-                <p className="text-xs leading-relaxed text-[#273043]">
+                <p className="text-sm leading-relaxed text-[var(--px-ink-muted)]">
                   {activeRoleInfo.desc}
                 </p>
               </div>
@@ -206,9 +219,9 @@ export function ShiftSetup() {
           </div>
 
           {/* 2. Baris Asimetris 7:5 — Tingkat Kesulitan & Durasi Shift */}
-          <div className="grid gap-3 border-t-2 border-[#C3CCD6] pt-3 sm:grid-cols-12">
+          <div className="grid gap-2 border-t-2 border-[var(--px-sterile-shad)] pt-3 sm:grid-cols-12">
             <div className="sm:col-span-7">
-              <h3 className="mb-1.5 flex items-center gap-1.5 text-xs font-bold tracking-wider text-[#214056] uppercase">
+              <h3 className="mb-1.5 flex items-center gap-1.5 text-xs font-bold tracking-wider text-[var(--px-slate-shad)]">
                 <PixelIcon name="kacau" size={16} />
                 <span>{dict.setup.difficultyLabel}</span>
               </h3>
@@ -227,7 +240,7 @@ export function ShiftSetup() {
                     >
                       <span className="flex flex-col items-start leading-tight">
                         <span>{info.name}</span>
-                        <span className="font-pixel-num text-[10px] text-[#7A4E32]">
+                        <span className="font-pixel-num text-xs text-[var(--px-wood)]">
                           ×{mult}
                         </span>
                       </span>
@@ -235,13 +248,13 @@ export function ShiftSetup() {
                   );
                 })}
               </div>
-              <p className="mt-1.5 text-[11px] text-[#273043]">
+              <p className="mt-1.5 text-sm text-[var(--px-ink-muted)]">
                 {dict.difficulties[selectedDifficulty].desc}
               </p>
             </div>
 
             <div className="sm:col-span-5">
-              <h3 className="mb-1.5 flex items-center gap-1.5 text-xs font-bold tracking-wider text-[#214056] uppercase">
+              <h3 className="mb-1.5 flex items-center gap-1.5 text-xs font-bold tracking-wider text-[var(--px-slate-shad)]">
                 <PixelIcon name="clock" size={16} />
                 <span>{dict.setup.durationLabel}</span>
               </h3>
@@ -263,7 +276,7 @@ export function ShiftSetup() {
                     >
                       <span className="flex flex-col items-start leading-tight">
                         <span>{info.name}</span>
-                        <span className="font-pixel-num text-[10px] text-[#325D79]">
+                        <span className="font-pixel-num text-xs text-[var(--px-slate)]">
                           ~{estMin}m
                         </span>
                       </span>
@@ -271,13 +284,13 @@ export function ShiftSetup() {
                   );
                 })}
               </div>
-              <p className="mt-1.5 text-[11px] text-[#273043]">
+              <p className="mt-1.5 text-sm text-[var(--px-ink-muted)]">
                 {dict.shiftLengths[selectedShiftLength].desc}
               </p>
             </div>
           </div>
         </section>
-      </motion.div>
+      </m.div>
     </div>
   );
 }
