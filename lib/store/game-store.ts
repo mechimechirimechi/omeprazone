@@ -33,6 +33,7 @@ import type { EarlyGameOverReason } from "@/lib/game/stats";
 import type { TutorialHudView } from "@/lib/game/tutorial";
 import type { Locale } from "@/lib/i18n";
 import { pembukaRoleDefaultTasks } from "@/lib/i18n/id-pembuka";
+import { useKampanyeStore } from "./kampanye-store";
 
 export type AppScreen = "loading" | "menu" | "setup" | "playing";
 export type LobbySpotlightId =
@@ -49,7 +50,9 @@ export type MenuModalId =
   | "badges"
   | "settings"
   | "tutorial_offer"
-  | "akun";
+  | "akun"
+  /** HP dalam game: bukan modal menu biasa, digambar oleh `PonselGame` di atas panggung. */
+  | "ponsel";
 
 /** Status akun: memuat (cek sesi), tamu, atau masuk dengan username. */
 export type StatusAkun = "memuat" | "tamu" | "masuk";
@@ -159,6 +162,9 @@ export interface GameUiState {
   dismissPortraitWarning: () => void;
   setScreen: (screen: AppScreen) => void;
   setActiveModal: (modal: MenuModalId) => void;
+  /** Modal menu yang dibuka dari HP: saat ditutup, HP terbuka lagi. */
+  ponselKembali: boolean;
+  bukaDariPonsel: (modal: Exclude<MenuModalId, "none" | "ponsel">) => void;
   setLeaderboardFilterPreset: (filter: {
     role: RoleId;
     difficulty: DifficultyId;
@@ -274,6 +280,7 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   },
   setAkunMasuk: async (username) => {
     set({ statusAkun: "masuk", username });
+    void useKampanyeStore.getState().sinkronAkunMasuk();
     const server = await muatProgresAkun();
     const gabung = gabungProgres(get().progresResep, normalisasiProgres(server));
     set({ progresResep: gabung });
@@ -284,6 +291,7 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   keluarDariAkun: async () => {
     await keluarAkun();
     set({ statusAkun: "tamu", username: null });
+    useKampanyeStore.getState().akunKeluar();
   },
   leaderboardFilterPreset: {
     role: "kasir",
@@ -376,10 +384,20 @@ export const useGameStore = create<GameUiState>((set, get) => ({
     set((s) => ({
       screen,
       activeModal: "none",
+      ponselKembali: false,
       tutorialMode: screen === "playing" ? s.tutorialMode : false,
     })),
 
-  setActiveModal: (activeModal) => set({ activeModal }),
+  setActiveModal: (activeModal) => {
+    const s = get();
+    if (activeModal === "none" && s.ponselKembali && s.activeModal !== "ponsel" && s.screen === "playing") {
+      set({ activeModal: "ponsel", ponselKembali: false });
+      return;
+    }
+    set({ activeModal, ponselKembali: false });
+  },
+  ponselKembali: false,
+  bukaDariPonsel: (activeModal) => set({ activeModal, ponselKembali: true }),
 
   setLeaderboardFilterPreset: (leaderboardFilterPreset) =>
     set({ leaderboardFilterPreset }),
@@ -486,6 +504,7 @@ export const useGameStore = create<GameUiState>((set, get) => ({
     set((state) => ({
       screen: "playing",
       activeModal: "none",
+      ponselKembali: false,
       tutorialMode: false,
       sessionRunId: state.sessionRunId + 1,
       hud: createDefaultHud(state.selectedRole),
@@ -505,6 +524,7 @@ export const useGameStore = create<GameUiState>((set, get) => ({
     set((state) => ({
       screen: "playing",
       activeModal: "none",
+      ponselKembali: false,
       tutorialMode: true,
       sessionRunId: state.sessionRunId + 1,
       hud: createDefaultHud("kasir"),

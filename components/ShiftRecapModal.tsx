@@ -10,7 +10,9 @@ import {
   submitLeaderboardScore,
 } from "@/lib/game/leaderboard-client";
 import { formatTemplate, getDictionary } from "@/lib/i18n";
+import { totalBintang, totalSkor } from "@/lib/game/kampanye";
 import { useGameStore } from "@/lib/store/game-store";
+import { useKampanyeStore } from "@/lib/store/kampanye-store";
 import {
   PIXEL_STEP_TRANSITION,
   PixelButton,
@@ -48,6 +50,17 @@ export function ShiftRecapModal({
     | { status: "error"; message: string }
     | { status: "done"; mode: "online" | "local"; perluMasuk: boolean }
   >({ status: "idle" });
+
+  const hasilHari = useKampanyeStore((s) => s.hasilTerakhir);
+  const k = dict.kampanye;
+  const labelUtama = !hasilHari
+    ? dict.recap.playAgainBtn
+    : hasilHari.tamat
+      ? k.rekap.tamat
+      : hasilHari.lulus
+        ? formatTemplate(k.rekap.lanjut, { n: hasilHari.hari + 1 })
+        : formatTemplate(k.rekap.ulangi, { n: hasilHari.hari });
+  const aksiUtama = hasilHari?.tamat ? onChangeSetup : onPlayAgain;
 
   const sb = recap.scoreBreakdown;
   const isGameOver = recap.earlyGameOverReason !== null;
@@ -465,18 +478,21 @@ export function ShiftRecapModal({
             </div>
           </div>
 
-          {/* Baris Tombol: 1 Aksi Utama (Main Shift Lagi) + 2 Aksi Sekunder */}
+          {hasilHari ? <RekapKampanye /> : null}
+
+          {/* Baris Tombol: 1 Aksi Utama (Main Shift Lagi / Lanjut Hari) + 2 Aksi Sekunder */}
           <div className="space-y-2 border-t-2 border-[var(--px-sterile-shad)] pt-2">
             <PixelButton
               variant="primary"
               sfxCue="confirm"
               align="between"
-              onClick={onPlayAgain}
+              onClick={aksiUtama}
+              data-ui="rekap-aksi-utama"
               className="w-full text-sm"
             >
               <span className="flex items-center gap-2">
                 <PixelIcon name="play" size={20} />
-                <span>{dict.recap.playAgainBtn}</span>
+                <span>{labelUtama}</span>
               </span>
               <PixelIcon name="arrow-right" size={20} />
             </PixelButton>
@@ -508,5 +524,74 @@ export function ShiftRecapModal({
         </section>
       </m.div>
     </m.div>
+  );
+}
+
+/** Blok rekap kampanye: hasil hari, simpan manual/otomatis, atau ringkasan tamat. */
+function RekapKampanye() {
+  const dict = getDictionary();
+  const k = dict.kampanye;
+  const r = k.rekap;
+  const hasil = useKampanyeStore((s) => s.hasilTerakhir);
+  const kampanye = useKampanyeStore((s) => s.kampanye);
+  const akunMasuk = useKampanyeStore((s) => s.akunMasuk);
+  const statusSimpan = useKampanyeStore((s) => s.statusSimpan);
+  const belumDisimpan = useKampanyeStore((s) => s.belumDisimpan);
+  const simpanSekarang = useKampanyeStore((s) => s.simpanSekarang);
+  if (!hasil) return null;
+
+  const statusTeks =
+    statusSimpan === "menyimpan"
+      ? r.menyimpan
+      : statusSimpan === "gagal"
+        ? r.gagalSimpan
+        : !belumDisimpan
+          ? hasil.disimpanOtomatis
+            ? r.autoTersimpan
+            : r.tersimpan
+          : null;
+
+  return (
+    <div
+      data-ui="rekap-kampanye"
+      data-lulus={hasil.lulus ? "true" : "false"}
+      className={`space-y-1.5 border-2 border-[var(--px-ink)] p-2 text-sm text-[var(--px-ink)] ${hasil.lulus ? "bg-[var(--px-mint-hi)]" : "bg-[var(--px-red-tint)]"}`}
+    >
+      <p className="font-bold">
+        {formatTemplate(hasil.lulus ? r.lulus : r.gagal, { n: hasil.hari })}
+      </p>
+      {!hasil.lulus ? <p className="text-xs">{formatTemplate(r.gagalTeks, { n: hasil.hari })}</p> : null}
+      {hasil.tamat && kampanye ? (
+        <p className="text-xs">
+          {formatTemplate(k.tamatTeks, { skor: totalSkor(kampanye), bintang: totalBintang(kampanye) })}
+        </p>
+      ) : null}
+      {hasil.lulus ? (
+        akunMasuk ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {belumDisimpan || statusSimpan === "gagal" ? (
+              <PixelButton
+                variant="secondary"
+                sfxCue="confirm"
+                disabled={statusSimpan === "menyimpan"}
+                onClick={() => void simpanSekarang()}
+                data-ui="rekap-simpan"
+                className="text-xs"
+              >
+                <PixelIcon name="check" size={16} />
+                <span>{r.simpan}</span>
+              </PixelButton>
+            ) : null}
+            {statusTeks ? (
+              <span role="status" className="text-xs font-bold">
+                {statusTeks}
+              </span>
+            ) : null}
+          </div>
+        ) : (
+          <p className="text-xs font-bold text-[var(--px-slate-shad)]">{r.perluMasuk}</p>
+        )
+      ) : null}
+    </div>
   );
 }

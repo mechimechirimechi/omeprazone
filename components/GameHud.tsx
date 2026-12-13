@@ -283,6 +283,24 @@ export function GameHud({
             </PixelButton>
           ) : null}
 
+          {tutorialView ? null : (
+            <PixelButton
+              variant="secondary"
+              sfxCue="panel_open"
+              data-ui="tombol-ponsel"
+              aria-label={dict.ponsel.tombolAria}
+              title={dict.ponsel.tombolAria}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                useGameStore.getState().setActiveModal("ponsel");
+              }}
+              className="text-xs"
+            >
+              <PixelIcon name="phone" size={16} />
+              <span className="hidden lg:inline">{dict.ponsel.tombol}</span>
+            </PixelButton>
+          )}
+
           <PixelButton
             variant="primary"
             sfxCue={hud.paused ? "confirm" : "panel_open"}
