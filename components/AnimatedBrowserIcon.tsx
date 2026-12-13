@@ -10,7 +10,8 @@ const IDLE_BETWEEN_BLINKS_MS = 4200;
 /**
  * Menghidupkan animasi kedip 8-frame asli pemilik (`FARM ASSET/icon game/icon game.png`
  * -> `/assets/ui/game-icon-strip.png`) langsung pada ikon tab browser (`<link rel="icon">`).
- * Seluruh 8 data-URL dibuat satu kali saat mount; diam pada frame 0 bila tab tersembunyi
+ * Seluruh 8 data-URL dibuat satu kali setelah interaksi pertama pemain (bukan saat halaman
+ * dibuka, agar tidak membebani CPU awal; D-28); diam pada frame 0 bila tab tersembunyi
  * atau `prefers-reduced-motion` aktif.
  */
 export function AnimatedBrowserIcon() {
@@ -47,7 +48,14 @@ export function AnimatedBrowserIcon() {
 
     const img = new window.Image();
     img.decoding = "async";
-    img.src = "/assets/ui/game-icon-strip.png?v=2";
+    const mulai = () => {
+      window.removeEventListener("pointerdown", mulai);
+      window.removeEventListener("keydown", mulai);
+      if (cancelled || img.src) return;
+      img.src = "/assets/ui/game-icon-strip.png?v=2";
+    };
+    window.addEventListener("pointerdown", mulai, { passive: true });
+    window.addEventListener("keydown", mulai);
 
     img.onload = () => {
       if (cancelled) return;
@@ -103,6 +111,8 @@ export function AnimatedBrowserIcon() {
 
     return () => {
       cancelled = true;
+      window.removeEventListener("pointerdown", mulai);
+      window.removeEventListener("keydown", mulai);
       window.clearTimeout(timerId);
     };
   }, []);

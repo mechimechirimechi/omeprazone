@@ -54,8 +54,8 @@ export function CharacterSpritePreview({
 
   const src =
     motion === "idle"
-      ? `/assets/characters/${spriteId}-idle.png`
-      : `/assets/characters/${spriteId}-${motion}.png`;
+      ? `/assets/characters/${spriteId}-idle.webp`
+      : `/assets/characters/${spriteId}-${motion}.webp`;
   const bgPosPercent = (frame / 7) * 100;
   const bobOffset = motion === "idle" ? (frame % 4 < 2 ? 0 : -2) : 0;
   const shadowWidth = Math.round(sizePx * 0.42);
@@ -81,7 +81,7 @@ export function CharacterSpritePreview({
       {/* Bayangan elips piksel konstan di titik kaki (tanpa blur) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none -mt-2 bg-[#121526]/40"
+        className="pointer-events-none -mt-2 bg-[var(--px-ink)]/40"
         style={{
           width: `${shadowWidth}px`,
           height: `${Math.max(6, Math.round(sizePx * 0.1))}px`,

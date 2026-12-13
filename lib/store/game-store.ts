@@ -5,10 +5,12 @@ import type { BadgeId } from "@/lib/game/badges";
 import {
   type CharacterId,
   type DifficultyId,
+  ROLE_IDS,
   type RoleId,
   SHIFT_CLOCK_BALANCE,
   type ShiftLengthId,
   STAT_BALANCE,
+  TUTORIAL_BALANCE,
 } from "@/lib/game/balance";
 import type {
   ActiveGameplayModal,
@@ -17,9 +19,20 @@ import type {
 } from "@/lib/game/gameplay-types";
 import { enterGameFullscreen } from "@/lib/game/fullscreen";
 import { clearLocalLeaderboardStorage } from "@/lib/game/leaderboard-client";
+import { ambilAkun, keluarAkun, muatProgresAkun, simpanProgresAkun } from "@/lib/auth/klien";
+import {
+  gabungProgres,
+  KUNCI_PROGRES_RESEP,
+  muatProgresLokal,
+  normalisasiProgres,
+  progresKosong,
+  type ProgresResep,
+  simpanProgresLokal,
+} from "@/lib/game/resep-progress";
 import type { EarlyGameOverReason } from "@/lib/game/stats";
 import type { TutorialHudView } from "@/lib/game/tutorial";
-import { getDictionary, type Locale } from "@/lib/i18n";
+import type { Locale } from "@/lib/i18n";
+import { pembukaRoleDefaultTasks } from "@/lib/i18n/id-pembuka";
 
 export type AppScreen = "loading" | "menu" | "setup" | "playing";
 export type LobbySpotlightId =
@@ -35,7 +48,11 @@ export type MenuModalId =
   | "leaderboard"
   | "badges"
   | "settings"
-  | "tutorial_offer";
+  | "tutorial_offer"
+  | "akun";
+
+/** Status akun: memuat (cek sesi), tamu, atau masuk dengan username. */
+export type StatusAkun = "memuat" | "tamu" | "masuk";
 
 /** Status tutorial tersimpan: belum pernah, selesai dimainkan, atau sengaja dilewati. */
 export type TutorialStatus = "belum" | "selesai" | "dilewati";
@@ -57,8 +74,24 @@ export interface HudSnapshot {
   toastText: string | null;
   paused: boolean;
   recap: ShiftRecapData | null;
+  /** Ruangan ini punya Lab Racik (tombol buku resep saku tampil di HUD). */
+  adaLabRacik: boolean;
+  /** Ada resep baru yang belum dilihat di buku resep saku (kilau di tombol). */
+  resepBaru: boolean;
   /** Langkah tutorial aktif (null di permainan biasa). */
   tutorial: TutorialHudView | null;
+}
+
+let kunciHudTerakhir = "";
+
+/** Progres akun dikirim paling sering sekali per 2 detik (server juga membatasi per akun). */
+let pewaktuProgresAkun: ReturnType<typeof setTimeout> | null = null;
+function jadwalkanSimpanProgresAkun(progres: ProgresResep): void {
+  if (pewaktuProgresAkun) clearTimeout(pewaktuProgresAkun);
+  pewaktuProgresAkun = setTimeout(() => {
+    pewaktuProgresAkun = null;
+    void simpanProgresAkun(progres);
+  }, 2000);
 }
 
 const STORAGE_KEYS = {
@@ -87,6 +120,11 @@ export interface GameUiState {
   tutorialStatus: TutorialStatus;
   /** true saat sesi bermain yang sedang berjalan adalah tutorial Kasir. */
   tutorialMode: boolean;
+  /**
+   * Tirai transisi layar penuh: `tutup` saat menutup layar lama, `buka` saat membuka layar baru.
+   * Dipakai agar akhir tutorial tidak langsung "patah" ke pemilihan shift.
+   */
+  tiraiTransisi: { jenis: "tutorial_selesai" | "tutorial_dilewati"; fase: "tutup" | "buka" } | null;
 
   selectedCharacter: CharacterId;
   lobbySpotlightId: LobbySpotlightId;
@@ -98,6 +136,16 @@ export interface GameUiState {
   localBestScores: Partial<Record<RoleId, number>>;
   unlockedBadges: string[];
   completedRolesHistory: RoleId[];
+  /** Progres buku resep Lab Racik (tamu: localStorage; akun: disinkronkan ke server). */
+  progresResep: ProgresResep;
+  setProgresResep: (progres: ProgresResep) => void;
+  statusAkun: StatusAkun;
+  username: string | null;
+  /** Cek sesi di server (cookie HttpOnly) lalu sinkronkan progres bila masuk. */
+  muatAkun: () => Promise<void>;
+  /** Dipanggil setelah login/daftar berhasil: gabungkan progres lokal dengan progres akun. */
+  setAkunMasuk: (username: string) => Promise<void>;
+  keluarDariAkun: () => Promise<void>;
   leaderboardFilterPreset: {
     role: RoleId;
     difficulty: DifficultyId;
@@ -160,13 +208,15 @@ function createDefaultHud(role: RoleId = "kasir"): HudSnapshot {
     served: 0,
     mistakes: 0,
     queuedCount: 0,
-    currentTaskText: getDictionary().roles[role].defaultTask,
+    currentTaskText: pembukaRoleDefaultTasks[role],
     activeOrderChip: null,
     carriedItemLabel: null,
     activeModal: { kind: "none" },
     toastText: null,
     paused: false,
     recap: null,
+    adaLabRacik: false,
+    resepBaru: false,
     tutorial: null,
   };
 }
@@ -194,6 +244,7 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   visualHintsEnabled: true,
   tutorialStatus: "belum",
   tutorialMode: false,
+  tiraiTransisi: null,
 
   selectedCharacter: "susi",
   lobbySpotlightId: "susi",
@@ -205,6 +256,35 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   localBestScores: {},
   unlockedBadges: [],
   completedRolesHistory: [],
+  progresResep: progresKosong(),
+  setProgresResep: (progresResep) => {
+    set({ progresResep });
+    simpanProgresLokal(progresResep);
+    if (get().statusAkun === "masuk") jadwalkanSimpanProgresAkun(progresResep);
+  },
+  statusAkun: "memuat",
+  username: null,
+  muatAkun: async () => {
+    const r = await ambilAkun();
+    if (r.ok && r.username) {
+      await get().setAkunMasuk(r.username);
+    } else {
+      set({ statusAkun: "tamu", username: null });
+    }
+  },
+  setAkunMasuk: async (username) => {
+    set({ statusAkun: "masuk", username });
+    const server = await muatProgresAkun();
+    const gabung = gabungProgres(get().progresResep, normalisasiProgres(server));
+    set({ progresResep: gabung });
+    simpanProgresLokal(gabung);
+    const tersimpan = await simpanProgresAkun(gabung);
+    if (tersimpan) set({ progresResep: gabungProgres(gabung, normalisasiProgres(tersimpan)) });
+  },
+  keluarDariAkun: async () => {
+    await keluarAkun();
+    set({ statusAkun: "tamu", username: null });
+  },
   leaderboardFilterPreset: {
     role: "kasir",
     difficulty: "sedang",
@@ -231,41 +311,64 @@ export const useGameStore = create<GameUiState>((set, get) => ({
         STORAGE_KEYS.tutorialStatus,
       );
 
+      // Tiap kunci dibaca terpisah: satu nilai rusak tidak boleh mereset pengaturan lain (AUD-24).
+      const volume = (mentah: string | null, bawaan: number) => {
+        const n = mentah === null ? NaN : Number(mentah);
+        return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : bawaan;
+      };
+      const jsonAman = (mentah: string | null): unknown => {
+        if (!mentah) return null;
+        try {
+          return JSON.parse(mentah) as unknown;
+        } catch {
+          return null;
+        }
+      };
+      const daftarTeks = (v: unknown): string[] =>
+        Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+      const skorTersimpan = jsonAman(savedScores);
+      const skorBersih: Partial<Record<RoleId, number>> = {};
+      if (skorTersimpan && typeof skorTersimpan === "object" && !Array.isArray(skorTersimpan)) {
+        for (const [k, v] of Object.entries(skorTersimpan as Record<string, unknown>)) {
+          if ((ROLE_IDS as readonly string[]).includes(k) && typeof v === "number" && Number.isFinite(v)) {
+            skorBersih[k as RoleId] = v;
+          }
+        }
+      }
+
       set({
         locale: "id",
-        musicVolume:
-          savedMusic !== null
-            ? Math.max(0, Math.min(100, Number(savedMusic)))
-            : 70,
-        sfxVolume:
-          savedSfx !== null ? Math.max(0, Math.min(100, Number(savedSfx))) : 85,
+        musicVolume: volume(savedMusic, 70),
+        sfxVolume: volume(savedSfx, 85),
         isMuted: savedMuted === "1",
         visualHintsEnabled:
           savedVisualHints !== null ? savedVisualHints !== "0" : true,
-        localBestScores: savedScores
-          ? (JSON.parse(savedScores) as Partial<Record<RoleId, number>>)
-          : {},
-        unlockedBadges: savedBadges
-          ? (JSON.parse(savedBadges) as string[])
-          : [],
-        completedRolesHistory: savedRoles
-          ? (JSON.parse(savedRoles) as RoleId[])
-          : [],
+        localBestScores: skorBersih,
+        unlockedBadges: daftarTeks(jsonAman(savedBadges)),
+        completedRolesHistory: daftarTeks(jsonAman(savedRoles)).filter(
+          (r): r is RoleId => (ROLE_IDS as readonly string[]).includes(r),
+        ),
         tutorialStatus:
           savedTutorial === "selesai" || savedTutorial === "dilewati"
             ? savedTutorial
             : "belum",
+        progresResep: muatProgresLokal(),
       });
     } catch {
       // Abaikan jika localStorage diblokir
     }
   },
 
-  setLoadProgress: (percent, ready = false) =>
+  setLoadProgress: (percent, ready = false) => {
+    const nextPct = Math.max(0, Math.min(100, percent));
+    const nextReady = ready || percent >= 100;
+    const cur = get();
+    if (cur.loadProgress === nextPct && cur.assetsReady === nextReady) return;
     set({
-      loadProgress: Math.max(0, Math.min(100, percent)),
-      assetsReady: ready || percent >= 100,
-    }),
+      loadProgress: nextPct,
+      assetsReady: nextReady,
+    });
+  },
 
   dismissPortraitWarning: () => set({ portraitDismissed: true }),
 
@@ -356,6 +459,7 @@ export const useGameStore = create<GameUiState>((set, get) => ({
       localBestScores: {},
       unlockedBadges: [],
       completedRolesHistory: [],
+      progresResep: progresKosong(),
     });
     clearLocalLeaderboardStorage();
     if (typeof window !== "undefined") {
@@ -363,6 +467,7 @@ export const useGameStore = create<GameUiState>((set, get) => ({
         window.localStorage.removeItem(STORAGE_KEYS.bestScores);
         window.localStorage.removeItem(STORAGE_KEYS.badges);
         window.localStorage.removeItem(STORAGE_KEYS.completedRoles);
+        window.localStorage.removeItem(KUNCI_PROGRES_RESEP);
       } catch {
         // noop
       }
@@ -413,13 +518,26 @@ export const useGameStore = create<GameUiState>((set, get) => ({
         ? "selesai"
         : "dilewati";
     saveTutorialStatus(status);
-    set((state) => ({
-      tutorialStatus: status,
-      tutorialMode: false,
-      screen: "setup",
-      activeModal: "none",
-      hud: createDefaultHud(state.selectedRole),
-    }));
+    const keSetup = () =>
+      set((state) => ({
+        tutorialStatus: status,
+        tutorialMode: false,
+        screen: "setup",
+        activeModal: "none",
+        hud: createDefaultHud(state.selectedRole),
+      }));
+    if (typeof window === "undefined") {
+      keSetup();
+      return;
+    }
+    // Tirai menutup permainan yang membeku, layar berganti di balik tirai, lalu tirai membuka
+    // ke lobi. Dengan prefers-reduced-motion, CSS meniadakan animasinya tetapi urutannya sama.
+    const { tutupMs, tahanMs, bukaMs } = TUTORIAL_BALANCE.transisiKeLobby;
+    const jenis = completed ? "tutorial_selesai" : "tutorial_dilewati";
+    set({ tiraiTransisi: { jenis, fase: "tutup" } });
+    window.setTimeout(keSetup, tutupMs);
+    window.setTimeout(() => set({ tiraiTransisi: { jenis, fase: "buka" } }), tutupMs + tahanMs);
+    window.setTimeout(() => set({ tiraiTransisi: null }), tutupMs + tahanMs + bukaMs);
   },
 
   skipTutorialOffer: () => {
@@ -432,7 +550,13 @@ export const useGameStore = create<GameUiState>((set, get) => ({
     });
   },
 
-  setHudSnapshot: (hud) => set({ hud }),
+  // HUD tidak re-render bila snapshot identik (snapshot datang ~6–7×/detik dari engine)
+  setHudSnapshot: (hud) => {
+    const kunci = JSON.stringify(hud);
+    if (kunci === kunciHudTerakhir && get().hud !== hud && JSON.stringify(get().hud) === kunci) return;
+    kunciHudTerakhir = kunci;
+    set({ hud });
+  },
 
   persistShiftOutcome: (role, finalScore, earlyGameOverReason, newBadges) => {
     const state = get();

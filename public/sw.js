@@ -1,5 +1,6 @@
 // Service Worker berversi untuk caching aset statis PWA (didaftarkan khusus di production)
-const CACHE_VERSION = "farmasi-pwa-v3";
+// Naikkan versi setiap kali strategi cache berubah; cache versi lama dihapus saat activate.
+const CACHE_VERSION = "omeprazone-pwa-v6";
 const PRECACHE_URLS = [
   "/",
   "/manifest.webmanifest",
@@ -43,19 +44,19 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Jangan pernah meng-cache endpoint API skor/leaderboard
-  if (url.pathname.startsWith("/api/")) return;
+  // Jangan pernah meng-cache API dan halaman admin
+  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/admin")) return;
 
-  // Cache-first untuk sprite, tileset, & ikon statis di /assets/
-  if (url.pathname.startsWith("/assets/")) {
+  // Cache-first untuk aset statis (sprite, tileset, ikon) dan bundel ber-hash Next.js:
+  // setelah termuat sekali, kunjungan berikutnya tidak mengunduh ulang apa pun.
+  // Aset yang berubah memakai nama berkas baru atau versi cache baru (CACHE_VERSION).
+  if (url.pathname.startsWith("/assets/") || url.pathname.startsWith("/_next/static/")) {
     event.respondWith(
       caches.open(CACHE_VERSION).then(async (cache) => {
         const cached = await cache.match(request);
         if (cached) return cached;
         const fresh = await fetch(request);
-        if (fresh.ok) {
-          void cache.put(request, fresh.clone());
-        }
+        if (fresh.ok) void cache.put(request, fresh.clone());
         return fresh;
       }),
     );

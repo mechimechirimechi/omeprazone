@@ -7,7 +7,14 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:unit": "vitest run --coverage",
+    "test:e2e": "playwright test tests/e2e",
+    "test:layout": "playwright test tests/layout",
+    "test:perf": "node scripts/perf.mjs",
+    "test:security": "vitest run tests/security && playwright test tests/security --project=desktop-720 && node scripts/scan-secrets.mjs",
+    "test:all": "npm run lint && npm run typecheck && npm run build && npm run test:unit && npm run test:security && npm run test:e2e && npm run test:layout && npm run test:perf && node scripts/test-report.mjs",
+    "report": "node scripts/test-report.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
@@ -16,17 +23,27 @@
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "zod": "^4.6.7",
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@electric-sql/pglite": "^0.6.3",
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^24.0.0",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "@vitest/coverage-v8": "^5.1.2",
+    "@vitest/ui": "^5.1.2",
+    "chrome-launcher": "^1.2.3",
     "eslint": "^9.20.0",
     "eslint-config-next": "16.5.1",
+    "fast-check": "^4.11.0",
+    "lighthouse": "^13.8.0",
     "postcss": "^8.5.0",
     "tailwindcss": "^4.3.5",
-    "typescript": "6.0.3"
+    "typescript": "6.0.3",
+    "vitest": "^5.1.2"
   }
 }

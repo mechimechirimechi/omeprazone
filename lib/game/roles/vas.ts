@@ -124,18 +124,8 @@ export const VAS_ROOM_LAYOUT: RoleRoomLayout = {
       benchPart: "rightHalf",
     },
   ],
-  patients: [
-    {
-      id: "v-kahoca",
-      patientId: "kahoca",
-      spawn: { col: 8, row: 5 },
-      waypoints: [
-        { col: 8, row: 5 },
-        { col: 10, row: 5 },
-      ],
-      defaultFacing: "down",
-    },
-  ],
+  // Pasien hanya menunggu di ruang tunggu Kasir; ruangan ini tidak punya pasien latar
+  patients: [],
   staffAndVehicles: [
     {
       id: "car1",
@@ -148,6 +138,16 @@ export const VAS_ROOM_LAYOUT: RoleRoomLayout = {
     // Kurir Ezra menunggu paket di meja MAIL RX
     { id: "ezra", assetId: "npc-ezra", col: 2, row: 7, facingRow: 3 },
   ],
+  rutinitasStaf: {
+    // Kurir Ezra (D-42): ambil paket obat siap kirim di rak, taruh di meja MAIL RX untuk disortir,
+    // ambil paket dari meja MAIL RX lalu serahkan ke mobil di drive-thru
+    ezra: [
+      { col: 7, row: 3, hadap: 3, aktivitas: "stok", sibuk: false, paket: "ambil" },
+      { col: 5, row: 7, hadap: 3, aktivitas: "antar", sibuk: false, paket: "taruh", simpanPaket: true },
+      { col: 4, row: 7, hadap: 3, aktivitas: "stok", sibuk: false, paket: "ambil" },
+      { col: 14, row: 6, hadap: 0, aktivitas: "antar", sibuk: true, paket: "taruh" },
+    ],
+  },
 };
 
 type VasStage = "pick_drug" | "verify_handover";

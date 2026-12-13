@@ -11,6 +11,9 @@ const eslintConfig = [
       "out/**",
       "FARM ASSET/**",
       "public/sw.js",
+      "reports/**",
+      ".vitest/**",
+      "test-results/**",
     ],
   },
 ];

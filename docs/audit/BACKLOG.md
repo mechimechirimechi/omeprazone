@@ -1,0 +1,4 @@
+# Backlog (di luar cakupan audit)
+
+- Simulasi ulang shift penuh di server (saat ini token shift + hitung ulang skor dari rincian dan log aksi, D-35).
+- Peta gabungan: pasien/NPC yang ikut berpindah antar-ruangan dan tugas lintas unit (mis. Gudang mengantar troli sampai ke Rawat Inap). Staf ruangan aktif sudah bekerja dan mendatangi karakter (D-34), dan staf ruangan tetangga ikut bekerja (D-38).

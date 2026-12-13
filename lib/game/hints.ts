@@ -1,3 +1,4 @@
+import { fontKanvas } from "./font-kanvas";
 import {
   type AssetRegistry,
   drawSpriteFrameOrPlaceholder,
@@ -523,13 +524,8 @@ export class VisualHintSystem {
     const anchor = anchorOverride ?? nearbyEntity.promptAnchor;
     const cx = anchor.x;
     const cy = Math.max(14, anchor.y + bob);
-    const pixelFont =
-      (typeof document !== "undefined" &&
-        getComputedStyle(document.body).fontFamily) ||
-      "monospace";
-
     ctx.save();
-    ctx.font = `bold 10px ${pixelFont}`;
+    ctx.font = fontKanvas(12);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     const boxW = Math.max(24, Math.ceil(ctx.measureText(keyLabel).width + 10));
@@ -559,7 +555,7 @@ export class VisualHintSystem {
     objectiveIds: readonly EntityId[],
   ): void {
     ctx.save();
-    ctx.font = "bold 9px monospace";
+    ctx.font = fontKanvas(12);
     ctx.textBaseline = "top";
     ctx.textAlign = "left";
 
