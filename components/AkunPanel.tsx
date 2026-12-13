@@ -327,7 +327,7 @@ export function AkunPanel() {
         <p className="text-sm leading-snug text-[var(--px-ink-muted)]">
           {t.tamuInfo}
         </p>
-        <p className="text-sm leading-snug font-bold text-[var(--px-slate-shad)]">
+        <p className="text-sm leading-snug font-bold text-[var(--px-slate-shad)] [@media(max-height:430px)]:hidden">
           {t.keuntungan}
         </p>
         <div className="grid grid-cols-2 gap-2" role="tablist">
@@ -356,12 +356,6 @@ export function AkunPanel() {
             <li id="petunjuk-password">{t.petunjukPassword}</li>
           </ul>
         )}
-        <p
-          className="text-xs leading-snug text-[#8E2620]"
-          data-ui="peringatan-lupa"
-        >
-          {t.peringatanLupa}
-        </p>
       </div>
       <div className="space-y-2">
         {pesan}
@@ -428,6 +422,12 @@ export function AkunPanel() {
                 : t.tombolMasuk}
           </PixelButton>
         </form>
+        <p
+          className="text-xs leading-snug text-[#8E2620]"
+          data-ui="peringatan-lupa"
+        >
+          {t.peringatanLupa}
+        </p>
       </div>
     </div>
   );

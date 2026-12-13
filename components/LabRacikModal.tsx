@@ -286,7 +286,7 @@ export function LabRacikModal({
             <li
               key={tahap}
               aria-current={i === indeksTahap ? "step" : undefined}
-              className={`flex-1 truncate border border-[var(--px-ink)] px-1 py-0.5 text-center text-[11px] font-bold ${
+              className={`flex-1 truncate border border-[var(--px-ink)] px-1 py-0.5 text-center text-xs font-bold ${
                 i < indeksTahap
                   ? "bg-[var(--px-mint)] text-[var(--px-ink)]"
                   : i === indeksTahap
@@ -543,7 +543,7 @@ export function LabRacikModal({
               </div>
             ) : null}
 
-            <p className="text-[11px] text-[var(--px-ink-muted)]">{t.disclaimer}</p>
+            <p className="text-xs text-[var(--px-ink-muted)]">{t.disclaimer}</p>
           </div>
 
           {sakuTerbuka ? (
