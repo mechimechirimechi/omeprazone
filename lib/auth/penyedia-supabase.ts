@@ -141,6 +141,12 @@ class AuthSupabase implements PenyediaAuth {
     );
     return !error;
   }
+
+  async hapusAkun(userId: string) {
+    // profiles, player_progress, admin_users ikut terhapus (on delete cascade di migrasi 0002/0003).
+    const { error } = await klien().auth.admin.deleteUser(userId);
+    return !error;
+  }
 }
 
 class BatasSupabase implements PenyimpanBatasLaju {
@@ -213,6 +219,11 @@ class SkorSupabase implements PenyimpanSkor {
     if (error?.code === "23505") return { ok: false, alasan: "duplikat" };
     if (error || !data) return { ok: false, alasan: "gagal" };
     return { ok: true, entry: data as BarisSkor };
+  }
+
+  async hapusMilik(userId: string) {
+    const { error } = await klien().from("scores").delete().eq("user_id", userId);
+    return !error;
   }
 }
 

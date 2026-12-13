@@ -20,7 +20,7 @@ import { asalSama, bacaJsonAman, galat, hashKunci, ipKlien, jawabJson } from "./
 import { BATAS_AUTH, NAMA_COOKIE_AKSES } from "./konfigurasi";
 import { ambilLayananAkun } from "./layanan";
 import type { LayananAkun } from "./penyedia";
-import { skemaGantiPassword, skemaKredensial, skemaProgres } from "./skema";
+import { skemaGantiPassword, skemaHapusAkun, skemaKredensial, skemaProgres } from "./skema";
 import { ambilSesi, hapusCookieSesi, pasangCookieSesi } from "./sesi";
 
 const T = () => ambilTeks().akun;
@@ -183,6 +183,39 @@ export const tanganiGantiPassword: Tangani = async (req, l) => {
   const res = jawabJson({ ok: true });
   if (baru) pasangCookieSesi(res, baru);
   else hapusCookieSesi(res);
+  return res;
+};
+
+/**
+ * Pemilik menghapus akunnya sendiri: wajib sesi + password saat ini + konfirmasi "HAPUS".
+ * Skor milik akun ikut dihapus; profil & progres ikut lewat cascade. Akun admin ditolak di sini
+ * (supaya tidak ada admin yang terhapus tanpa sengaja; cabut perannya lewat SQL dulu).
+ */
+export const tanganiHapusAkun: Tangani = async (req, l) => {
+  const badan = await bacaJsonAman(req);
+  if (!badan.ok) return badan.respons;
+  const sesi = await ambilSesi(req, l);
+  if (!sesi) return galat(T().galat.perluMasuk, 401);
+  const p = skemaHapusAkun.safeParse(badan.data);
+  if (!p.success) return galat(T().galat.konfirmasiHapus, 400);
+
+  const kunci = `hapus:user:${hashKunci(sesi.userId)}`;
+  const tunggu = await l.batas.periksa(kunci, BATAS_AUTH.hapusAkunPerAkun.jendelaDetik, BATAS_AUTH.hapusAkunPerAkun.maks, true);
+  if (tunggu > 0) return terlaluBanyak(tunggu);
+
+  const username = await l.auth.usernameDari(sesi.userId);
+  if (!username) return galat(T().galat.perluMasuk, 401);
+  const cek = await l.auth.masuk(username, p.data.password);
+  if (!cek) return galat(T().galat.passwordSalah, 403);
+  await l.auth.keluar(cek.akses, "lokal").catch(() => {});
+  if (cek.userId !== sesi.userId) return galat(T().galat.perluMasuk, 401);
+  if (await l.admin.adalahAdmin(sesi.userId)) return galat(T().galat.adminTakBisaHapus, 403);
+
+  await l.auth.keluar(sesi.akses, "global").catch(() => {});
+  if (!(await l.skor.hapusMilik(sesi.userId))) return layananSibuk();
+  if (!(await l.auth.hapusAkun(sesi.userId))) return layananSibuk();
+  const res = jawabJson({ ok: true });
+  hapusCookieSesi(res);
   return res;
 };
 

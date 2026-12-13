@@ -130,3 +130,14 @@ Keluhan: kamera dan gerak jalan terasa patah-patah. Penyebab dan perbaikan:
 - Saat berjalan per tile, sisa langkah di setiap batas tile dulu hilang (pemain tersendat sesaat di tiap tile). Sisa langkah kini dibawa ke simpul berikutnya.
 - Posisi sprite dibulatkan ke piksel perangkat (`snapPiksel`), bukan ke piksel logis. Pada skala 2–3× piksel perangkat per piksel logis, pembulatan logis membuat pemain bergerak berundak 2–3 piksel layar dan tidak seirama dengan kamera yang sudah dibulatkan ke piksel perangkat.
 - Mengurangi kerja per frame di ponsel: matriks area pijak pemain di-cache (dulu dibuat ulang tiap frame), dan lapisan siklus hari hanya mengisi area yang tampak di layar.
+
+## D-32 — Hapus akun sendiri
+
+- Panel Akun punya bagian "Hapus akun" yang terlipat. Wajib password saat ini dan mengetik `HAPUS`. Rute `POST /api/auth/hapus`: sesi wajib, asal sama (CSRF), skema ketat, batas laju 5 per jam per akun, password dicek ulang di server.
+- Skor milik akun dihapus bersama akunnya (pemain yang menghapus akun berarti ingin datanya hilang, termasuk namanya di papan peringkat). Profil, progres, dan peran admin ikut terhapus lewat `on delete cascade`. Semua sesi dicabut dan cookie dihapus. Tidak perlu migrasi baru.
+- Akun admin ditolak di rute ini supaya admin tidak terhapus tanpa sengaja; cabut peran admin lewat SQL dulu bila memang ingin menghapusnya.
+- Tes keamanan: tanpa sesi 401, kata konfirmasi salah atau kunci asing 400, password salah 403, lintas-situs 403, akun lain tidak tersentuh, akun admin ditolak, tebak password 429.
+
+## D-28 (tambahan) — Dinding menu ikut dipanggang
+
+Hasil CI 59936ab: transfer awal 1001 KB (lulus), Lighthouse 96, TBT 234 ms dan TTI 4,5 detik masih merah. Long task berulang ±55 ms (CPU 4×) berasal dari gambar diorama menu per frame. Dinding utara, pintu, dan papan tanda (±150 drawImage per frame) kini ikut dipanggang ke kanvas cache bersama lantai.

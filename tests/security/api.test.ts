@@ -6,6 +6,7 @@ import {
   denganLayanan,
   tanganiDaftar,
   tanganiGantiPassword,
+  tanganiHapusAkun,
   tanganiKeluar,
   tanganiMasuk,
   tanganiMuatProgres,
@@ -15,7 +16,7 @@ import {
 import { BADAN_MAKS_BYTE } from "@/lib/auth/http";
 import { NAMA_COOKIE_AKSES, NAMA_COOKIE_SEGAR } from "@/lib/auth/konfigurasi";
 import type { LayananAkun } from "@/lib/auth/penyedia";
-import { layananMemori, resetLayananMemori } from "@/lib/auth/penyedia-memori";
+import { jadikanAdminUji, layananMemori, resetLayananMemori } from "@/lib/auth/penyedia-memori";
 import { tanganiAmbilSkor, tanganiKirimSkor } from "@/lib/skor/rute";
 import { terbitkanTokenShift } from "@/lib/skor/token-shift";
 import { rahasiaTokenShift } from "@/lib/auth/layanan";
@@ -295,3 +296,66 @@ function resetBatas() {
   resetLayananMemori();
   l = { ...lama, batas: layananMemori().batas };
 }
+
+describe("hapus akun sendiri", () => {
+  const hapus = (cookie: Record<string, string>, badan: unknown, origin?: string | null) =>
+    denganLayanan(tanganiHapusAkun, l)(permintaan("/api/auth/hapus", { badan, cookie, origin }));
+  const isiSkor = {
+    character_id: "susi", role: "kasir", difficulty: "mudah", shift_length: "pendek",
+    score: 99, served: 2, mistakes: 0,
+  };
+
+  it("butuh sesi, password benar, dan kata HAPUS; lalu akun, sesi, dan skornya hilang", async () => {
+    const res = await daftar("apoteker_hapus");
+    const c = cookieDari(res);
+    const lain = cookieDari(await masuk("apoteker_hapus"));
+    const token = terbitkanTokenShift("kasir", "mudah", "pendek", rahasiaTokenShift()!, Date.now() - 60_000);
+    expect((await tanganiKirimSkor(permintaan("/api/scores", { badan: { ...isiSkor, shift_token: token }, cookie: c }), l)).status).toBe(201);
+
+    expect((await hapus({}, { password: PW, konfirmasi: "HAPUS" })).status).toBe(401);
+    expect((await hapus(c, { password: PW, konfirmasi: "hapus" })).status).toBe(400);
+    expect((await hapus(c, { password: PW })).status).toBe(400);
+    expect((await hapus(c, { password: PW, konfirmasi: "HAPUS", userId: "orang-lain" })).status).toBe(400);
+    expect((await hapus(c, { password: "salah salah salah", konfirmasi: "HAPUS" })).status).toBe(403);
+
+    const ok = await hapus(c, { password: PW, konfirmasi: "HAPUS" });
+    expect(ok.status).toBe(200);
+    expect(ok.headers.getSetCookie().join(";")).toMatch(/Max-Age=0/i);
+    expect(await json(await saya(c))).toEqual({ username: null });
+    expect(await json(await saya(lain))).toEqual({ username: null });
+    expect((await masuk("apoteker_hapus")).status).toBe(401);
+    const papan = await l.skor.daftar("kasir", "mudah", "pendek", 50);
+    expect(papan?.some((b) => b.player_name === "apoteker_hapus")).toBe(false);
+    // Username bebas dipakai lagi oleh orang baru (akun lama benar-benar hilang)
+    expect((await daftar("apoteker_hapus")).status).toBe(201);
+  });
+
+  it("hanya menghapus akun pemilik sesi, bukan akun lain", async () => {
+    const a = cookieDari(await daftar("apoteker_ha"));
+    await daftar("apoteker_hb");
+    expect((await hapus(a, { password: PW, konfirmasi: "HAPUS" })).status).toBe(200);
+    expect((await masuk("apoteker_hb")).status).toBe(200);
+  });
+
+  it("lintas-situs ditolak 403 (CSRF) dan akun tetap ada", async () => {
+    const c = cookieDari(await daftar("apoteker_hc"));
+    expect((await hapus(c, { password: PW, konfirmasi: "HAPUS" }, "https://jahat.test")).status).toBe(403);
+    expect((await masuk("apoteker_hc")).status).toBe(200);
+  });
+
+  it("akun admin ditolak di sini", async () => {
+    const r = await daftar("apoteker_hd");
+    const c = cookieDari(r);
+    const id = (await l.auth.pengguna(c[NAMA_COOKIE_AKSES]!))!.userId;
+    jadikanAdminUji(id);
+    expect((await hapus(c, { password: PW, konfirmasi: "HAPUS" })).status).toBe(403);
+    expect((await masuk("apoteker_hd")).status).toBe(200);
+  });
+
+  it("tebak password dibatasi laju (429)", async () => {
+    const c = cookieDari(await daftar("apoteker_he"));
+    let terakhir = 0;
+    for (let i = 0; i < 7; i += 1) terakhir = (await hapus(c, { password: `salah ${i} salah salah`, konfirmasi: "HAPUS" })).status;
+    expect(terakhir).toBe(429);
+  });
+});

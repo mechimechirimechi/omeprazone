@@ -16,6 +16,7 @@ import {
 import {
   daftarAkun,
   gantiPasswordAkun,
+  hapusAkunSendiri,
   type HasilAkun,
   masukAkun,
 } from "@/lib/auth/klien";
@@ -125,6 +126,8 @@ export function AkunPanel() {
   const [lama, setLama] = useState("");
   const [baru, setBaru] = useState("");
   const [baru2, setBaru2] = useState("");
+  const [pwHapus, setPwHapus] = useState("");
+  const [kataHapus, setKataHapus] = useState("");
   const [sibuk, setSibuk] = useState(false);
   const [galat, setGalat] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
@@ -148,6 +151,8 @@ export function AkunPanel() {
     setLama("");
     setBaru("");
     setBaru2("");
+    setPwHapus("");
+    setKataHapus("");
   };
 
   const kirim = async (e: React.FormEvent) => {
@@ -198,6 +203,24 @@ export function AkunPanel() {
     bersihkanPassword();
     if (!h.ok) return setGalat(pesanServer(h, t.galat));
     setInfo(t.berhasilGanti);
+  };
+
+  const hapus = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (sibuk || !username) return;
+    setGalat(null);
+    setInfo(null);
+    if (kataHapus.trim() !== "HAPUS" || !pwHapus) return setGalat(t.galat.konfirmasiHapus);
+    setSibuk(true);
+    const h = await hapusAkunSendiri(pwHapus, "HAPUS");
+    bersihkanPassword();
+    if (!h.ok) {
+      setSibuk(false);
+      return setGalat(pesanServer(h, t.galat));
+    }
+    await keluarDariAkun();
+    setSibuk(false);
+    setInfo(t.berhasilHapus);
   };
 
   const keluar = async () => {
@@ -261,6 +284,42 @@ export function AkunPanel() {
               <span className="px-btn-inner justify-center">{t.tombolAdmin}</span>
             </Link>
           ) : null}
+          <details className="px-inset bg-[var(--px-sterile)] p-2" data-ui="bagian-hapus-akun">
+            <summary className="cursor-pointer text-sm font-bold text-[#8E2620]">{t.hapusJudul}</summary>
+            <form onSubmit={hapus} className="mt-2 space-y-2" data-ui="form-hapus-akun">
+              <p className="text-xs leading-snug text-[var(--px-ink-muted)]">{t.hapusPenjelasan}</p>
+              <Kolom
+                label={t.hapusPasswordLabel}
+                ui="password-hapus"
+                type="password"
+                autoComplete="current-password"
+                value={pwHapus}
+                onChange={(e) => setPwHapus(e.target.value)}
+                maxLength={200}
+                required
+              />
+              <Kolom
+                label={t.hapusKonfirmasiLabel}
+                ui="konfirmasi-hapus"
+                type="text"
+                autoComplete="off"
+                value={kataHapus}
+                onChange={(e) => setKataHapus(e.target.value)}
+                maxLength={10}
+                required
+              />
+              <PixelButton
+                type="submit"
+                variant="warn"
+                sfxCue="click"
+                disabled={sibuk || kataHapus.trim() !== "HAPUS" || !pwHapus}
+                data-ui="tombol-hapus-akun"
+                className="w-full text-sm"
+              >
+                {sibuk ? t.memproses : t.tombolHapus}
+              </PixelButton>
+            </form>
+          </details>
         </div>
         <form
           onSubmit={ganti}
