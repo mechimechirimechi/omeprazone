@@ -627,13 +627,22 @@ function LangkahNama({
             required
           />
           <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-bold text-[var(--px-ink)]">
-            <input
-              type="checkbox"
-              data-ui="centang-buat-akun"
-              checked={buatAkun}
-              onChange={(e) => setBuatAkun(e.target.checked)}
-              className="size-5 accent-[var(--px-mint)]"
-            />
+            {/* Kotak centang tampil 20 px, area sentuh tetap 44 px */}
+            <span className="relative grid size-11 shrink-0 place-items-center">
+              <input
+                type="checkbox"
+                data-ui="centang-buat-akun"
+                checked={buatAkun}
+                onChange={(e) => setBuatAkun(e.target.checked)}
+                className="peer absolute inset-0 size-full cursor-pointer opacity-0"
+              />
+              <span
+                aria-hidden="true"
+                className="grid size-5 place-items-center border-2 border-[var(--px-ink)] bg-white text-xs leading-none font-black text-[var(--px-ink)] peer-checked:bg-[var(--px-mint)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--px-ink)]"
+              >
+                {buatAkun ? "✓" : ""}
+              </span>
+            </span>
             <span>{teks.buatAkunLabel}</span>
           </label>
           <p className="text-xs leading-snug text-[var(--px-ink-muted)]">
