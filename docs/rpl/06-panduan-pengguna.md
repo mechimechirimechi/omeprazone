@@ -1,6 +1,6 @@
 # 06. Panduan Pengguna (User Manual)
 
-> **Catatan:** tampilan bisa berubah di versi berikutnya. Panduan ini mengikuti kode pada commit `e8c03e0` (14 Desember 2026 WITA). Nama tombol ditulis persis seperti di layar.
+> **Catatan:** tampilan bisa berubah di versi berikutnya. Panduan ini mengikuti kode pada commit `cdcb38c` (15 Desember 2026 WITA). Nama tombol ditulis persis seperti di layar.
 
 OmepraZone adalah game simulasi apoteker rumah sakit. Kamu bertugas satu shift (08:00–17:00 waktu game) di salah satu dari lima unit farmasi, melayani pasien dengan tepat, dan menjaga tenaga, moral, serta ketenangan ruangan.
 
@@ -15,7 +15,7 @@ Game ini untuk edukasi dan hiburan. Takaran dan resep di dalam game **bukan nasi
 ## 2. Menu utama
 | Tombol | Fungsi |
 |---|---|
-| **MULAI MAIN** | memilih karakter, unit, kesulitan, dan durasi, lalu mulai shift |
+| **MULAI MAIN** | mengisi nama, memilih karakter, tempat kerja, mode, kesulitan, dan durasi, lalu mulai shift |
 | **Cara Main** | buku panduan lengkap di dalam game (juga lewat tombol **H**) |
 | **Papan Peringkat** | 20 skor teratas per unit, kesulitan, dan durasi |
 | **Lencana** | pencapaian yang sudah dan belum didapat |
@@ -25,8 +25,11 @@ Game ini untuk edukasi dan hiburan. Takaran dan resep di dalam game **bukan nasi
 | Ikon layar penuh | masuk atau keluar layar penuh |
 
 ## 3. Memulai shift
-1. **Karakter**: saat ini karakter yang dimainkan adalah Doc Susi.
-2. **Unit Farmasi**: pilih satu dari lima unit.
+Atur shift terdiri dari empat langkah. Tekan **Lanjut** untuk maju dan **Kembali** untuk mundur.
+
+1. **Siapa Namamu?**: isi nama (1–20 karakter). Bila ingin sekaligus punya akun, centang **Simpan juga sebagai akun dengan password**, lalu isi username dan password dua kali (aturan sama dengan bagian 7). Bila sudah masuk akun, username dipakai sebagai nama.
+2. **Pilih Karakter**: **Doc Susi** (perempuan) atau **Doc Sensei** (laki-laki).
+3. **Pilih Tempat Bekerja**: pilih satu dari lima unit. Tempat kerja menentukan seragam: **jas putih** di Kasir dan Rawat Inap, **seragam VAS** di Gudang, Unit VAS, dan Ruang Packing.
 
    | Unit | Tugas |
    |---|---|
@@ -36,8 +39,28 @@ Game ini untuk edukasi dan hiburan. Takaran dan resep di dalam game **bukan nasi
    | Unit VAS | siapkan obat, cocokkan nama pasien di jendela drive-thru, jangan kirim obat rantai dingin lewat pos biasa |
    | Ruang Packing | pakai APD bersih, ambil stok, hitung tablet dengan tepat, kirim ke baki siap |
 
-3. **Kesulitan & Shift**: pilih **Mudah**, **Sedang**, atau **Sulit**, dan durasi **Pendek**, **Sedang**, atau **Penuh**. Layar menampilkan perkiraan menit nyata dan pengali skor.
-4. Tekan **Mulai Shift**. Pada kunjungan pertama, unit Kasir menawarkan tutorial singkat. Setelah tutorial selesai atau dilewati, tirai menutup layar dengan tulisan "Tutorial selesai!" atau "Tutorial dilewati", lalu membuka ke layar pemilihan shift.
+4. **Pilih Tingkat Kesulitan**: pilih **Mode main** (**Shift Bebas** atau **7 Hari di Apotek**, lihat bagian 3.1), lalu **Mudah**, **Sedang**, atau **Sulit**, dan durasi **Pendek**, **Sedang**, atau **Penuh**. Layar menampilkan perkiraan menit nyata dan pengali skor.
+5. Tekan **Mulai Shift** (di mode 7 Hari: **Mulai Hari n**). Layar **Bersiap, (nama)!** menampilkan karaktermu berseragam, unit tempat bertugas, tiga tugas utama, dan bilah muat sampai tertulis "Siap bertugas!". Setelah itu shift dimulai.
+6. Pada kunjungan pertama, unit Kasir menawarkan tutorial singkat. Setelah tutorial selesai atau dilewati, tirai menutup layar dengan tulisan "Tutorial selesai!" atau "Tutorial dilewati", lalu membuka ke layar atur shift.
+
+### 3.1 Mode 7 Hari di Apotek
+Kamu bekerja tujuh hari berturut-turut. Tiap hari punya satu kejadian khusus yang pasti datang sekitar jam tertentu, dan makin hari event acak makin rapat serta waktu memilih makin singkat.
+
+| Hari | Kejadian khusus | Sekitar jam |
+|---|---|---|
+| 1 | Hari pertama bertugas (sambutan) | 09:30 |
+| 2 | Kiriman distributor datang | 10:00 |
+| 3 | Inspeksi mutu mendadak | 10:30 |
+| 4 | Listrik padam sebagian | 11:00 |
+| 5 | Rombongan pasien kontrol rutin | 09:45 |
+| 6 | Rekan izin sakit | 10:15 |
+| 7 | Kejadian luar biasa (KLB) diare | 09:15 |
+
+- Tingkat yang kamu pilih menjadi **tingkat awal** dan dikunci selama kampanye berjalan. Mulai hari 5, kesulitan naik satu tingkat (Mudah jadi Sedang, Sedang jadi Sulit; Sulit tetap Sulit).
+- Hari yang berakhir lebih awal (game over) harus diulang. Hari yang selesai membuka hari berikutnya. Di rekap tersedia **Lanjut ke Hari n** atau **Ulangi Hari n**.
+- **Mulai Kampanye Baru** mengganti progres yang ada setelah kamu menekan **Ya, mulai baru**.
+- **Menyimpan progres** hanya untuk pemain yang sudah masuk akun: tekan **Simpan progres** di rekap atau **Simpan sekarang** di aplikasi Simpan di HP, atau nyalakan **Simpan otomatis tiap hari selesai**. Yang disimpan adalah hari yang sudah selesai; hari yang sedang berjalan diulang dari awal saat kamu kembali. Saat masuk di perangkat lain, progres diambil dari server.
+- Tamu tetap bisa bermain kampanye, tetapi progresnya hilang saat halaman ditutup.
 
 ## 4. Kontrol
 ### 4.1 Keyboard dan mouse
@@ -50,6 +73,7 @@ Game ini untuk edukasi dan hiburan. Takaran dan resep di dalam game **bukan nasi
 | Esc atau P | jeda (Esc juga menutup jendela yang terbuka) |
 | H | buka atau tutup Buku Cara Main |
 | M | bisukan atau nyalakan suara |
+| Q | buka atau tutup HP |
 | R (di Lab Racik) | buka atau tutup buku resep saku |
 
 ### 4.2 Layar sentuh
@@ -59,6 +83,7 @@ Game ini untuk edukasi dan hiburan. Takaran dan resep di dalam game **bukan nasi
 | Ketuk stasiun atau pasien | berjalan otomatis ke sana |
 | Tombol **Aksi** | berinteraksi |
 | Tombol **Jeda**, **Cara main**, **Resep** | jeda, buka panduan, buka buku resep |
+| Tombol **HP** di HUD | buka HP |
 
 Joystick dan tombol bisa dipakai bersamaan dengan dua jari. Ukuran joystick (Kecil, Sedang, Besar), transparansinya, dan posisinya (kiri atau kanan) bisa diatur di pengaturan kontrol sentuh.
 
@@ -72,12 +97,19 @@ Joystick dan tombol bisa dipakai bersamaan dengan dua jari. Ukuran joystick (Kec
 - **Pantri** memulihkan tenaga tetapi memakan waktu.
 - **Event dan telepon** bisa muncul di tengah shift; jawab sesuai pilihan di layar. Rekan kerja di ruangan yang sama akan berjalan menghampirimu ("{nama} menghampirimu"). Rekan dari unit lain menelepon telepon di ruanganmu ("Telepon dari {nama} · {unit}"), atau datang lewat pintu bila ruanganmu tidak punya telepon.
 - **Rekan kerja (NPC)** bekerja sesuai tugasnya masing-masing. Pasien hanya menunggu di ruang tunggu Kasir. Saat antrean Kasir ramai (3 pasien di Mudah, 4 di Sedang dan Sulit), Doc Towa membuka **LOKET 2** untuk membantu. Pasien yang dilayani Towa tidak menambah atau mengurangi skormu. Di unit lain, keluhan pasien disampaikan oleh rekan kerja, misalnya Kurir Ezra di Unit VAS dan Ruang Packing atau Suster Sooda di Rawat Inap.
-- **Kurir Ezra** terlihat membawa paket: di Unit VAS dari rak ke meja MAIL RX lalu ke jendela drive-thru, dan di Gudang dari kendaraan ke meja RECEIVING DOCK.
+- **Kurir Ezra dan rekannya Edmin** bekerja di Unit VAS. Di Unit VAS paket dibawa dari rak ke meja MAIL RX lalu ke jendela drive-thru. Kiriman untuk Gudang diambil dari rak Unit VAS, dibawa lewat pintu ke meja RECEIVING DOCK di Gudang, lalu kurir pulang ke mejanya. Biasanya Edmin yang mengantar dan Ezra tetap di Unit VAS; bila gambar Edmin gagal dimuat, Ezra sendiri yang mengantar. Kiriman baru bisa diperiksa setelah paketnya ada di dock. Setiap rekan kerja hanya ada satu di seluruh peta.
+- **Tembok dan pintu:** ruangan dipisah tembok, dan pintu kayu terbuka sendiri saat kamu atau rekan kerja mendekat, lalu menutup lagi.
+- **Suasana ruangan** berubah saat event tertentu: listrik padam membuat ruangan gelap dan karaktermu memakai senter (lemari pendingin tetap menyala), alarm lemari pendingin membuat lampu merah berkedip, komputer lambat membuat layar berkedip, dan pasien marah, rombongan pasien, atau KLB membuat tepi layar merona merah. Suasana kembali normal beberapa saat setelah kamu memutuskan.
+- **Kahoca**, salah satu pasien, selalu ceria. Pada event pasien marah atau resep tanpa tanda tangan, Kahoca bertanya dengan penasaran dan senang; pilihan dan akibatnya sama.
+- **HP:** tekan tombol **HP** di HUD atau **Q**. Karaktermu mengangkat HP dan game berhenti selama HP terbuka. Aplikasinya:
+  - **Hubungi Unit**: minta bantuan staf unit lain sekali pakai. Doc Towa menurunkan KACAU, Kurir Ezra menambah stamina dan TENAGA, Suster Ciel menurunkan KACAU dan menambah stamina, Suster Sooda menambah MORAL dan TENAGA, Doc Don menambah MORAL dan menurunkan KACAU. Setelah menelepon, tunggu 75 detik sebelum bisa menelepon lagi.
+  - **Catatan** (tersimpan di perangkat, paling banyak 600 karakter), **Resep Aktif**, **Buku Racik**, **Agenda 7 Hari**, **Simpan**, **Peringkat**, **Panduan**, **Tutorial**, **Lencana**, **Akun**, **Status**.
+  - Bilah bawah: **Pengaturan**, **Jeda**, **Keluar** ke menu. Bagian atas HP menampilkan nama dan **ID pemain** 9 digit yang bisa disalin.
 - Game otomatis **dijeda** saat kamu berpindah tab.
 
 ### Kapan shift berakhir
-- Normal: saat jam game mencapai 17:00. Layar **Rekap** menampilkan skor, bintang (0–3), akurasi, dan lencana baru.
-- Lebih awal (game over): jika TENAGA habis, MORAL habis, atau KACAU penuh (100). Skor dipotong.
+- Normal: saat jam game mencapai 17:00. Layar **Rekap** menampilkan skor, bintang (0–3), akurasi, dan lencana baru. Di mode 7 Hari, rekap juga menampilkan hasil hari dan tombol simpan progres.
+- Lebih awal (game over): jika TENAGA habis, MORAL habis, atau KACAU penuh (100). Skor dipotong, dan potret karaktermu di rekap tampil dengan wajah kesal.
 - Bonus **Zero Error** (+180) didapat jika melayani minimal 3 pasien tanpa salah.
 
 ## 6. Lab Racik
@@ -95,7 +127,7 @@ Di **Ruang Packing**, pesanan racikan lebih sering muncul dan bisa berupa **raci
 ## 7. Akun (pilihan)
 Tanpa akun, kamu bermain sebagai **tamu**: skor dan progres hanya tersimpan di browser ini.
 
-Dengan akun, skor masuk papan peringkat online dan progres resep ikut ke perangkat lain.
+Dengan akun, skor masuk papan peringkat online, dan progres resep serta progres Mode 7 Hari ikut ke perangkat lain. Akun bisa dibuat dari ikon akun di menu atau langsung di langkah **Siapa Namamu?** saat atur shift.
 
 - **Daftar**: username 3–20 karakter (huruf kecil, angka, garis bawah) dan password minimal 10 karakter. Email tidak diminta.
 - Password yang terlalu umum, berulang, berurutan, atau memuat username ditolak.
@@ -103,7 +135,7 @@ Dengan akun, skor masuk papan peringkat online dan progres resep ikut ke perangk
 - **Lupa password tidak bisa dipulihkan** karena tidak ada email. Simpan password di pengelola password.
 - Ganti password di panel Akun. Setelah diganti, semua sesi lain otomatis keluar.
 - Jika muncul "Akun ini diblokir oleh admin", hubungi pengelola game.
-- **Hapus akun:** buka panel Akun, bagian **Hapus akun**. Isi **Password sekarang**, ketik `HAPUS` di kolom **Ketik HAPUS untuk konfirmasi**, lalu tekan **Hapus akun permanen**. Akun, progres resep, dan semua skormu di papan peringkat dihapus dan tidak bisa dibatalkan. Akun admin tidak bisa dihapus dari sini.
+- **Hapus akun:** buka panel Akun, bagian **Hapus akun**. Isi **Password sekarang**, ketik `HAPUS` di kolom **Ketik HAPUS untuk konfirmasi**, lalu tekan **Hapus akun permanen**. Akun, progres resep, progres Mode 7 Hari, dan semua skormu di papan peringkat dihapus dan tidak bisa dibatalkan. Akun admin tidak bisa dihapus dari sini.
 - Skor yang dikirim ke papan online diperiksa ulang oleh server dari catatan permainan. Skor yang tidak cocok dengan catatan itu ditolak.
 
 ## 8. Mode admin (khusus pengelola)
@@ -130,3 +162,6 @@ Mode admin hanya untuk akun yang sudah dijadikan admin di database oleh pemilik 
 | Pemuatan pertama lambat di ponsel | lihat hasil kinerja di [05-STD.md §6.5](05-STD.md#65-kinerja); setelah pemuatan pertama, sebagian aset disimpan oleh aplikasi (PWA) di perangkat |
 | Gambar barang atau tokoh sempat tidak muncul | game mencoba memuat ulang gambar itu dua kali dan sekali lagi saat internet tersambung kembali; sementara itu gambar pengganti dipakai. Jika tetap kosong, muat ulang halaman |
 | Stasiun di ruangan lain tidak bisa dipakai | itu bukan tugas unitmu; pesan di layar menyebut unit pemiliknya |
+| Kiriman di Gudang belum bisa diperiksa | tunggu kurir menaruh paketnya di meja RECEIVING DOCK |
+| Progres 7 Hari tidak tersimpan | pastikan sudah masuk akun; tamu tidak bisa menyimpan. Jika muncul "Gagal menyimpan", coba lagi sebentar lagi |
+| Tidak bisa menelepon lewat Hubungi Unit | tunggu jeda 75 detik setelah panggilan sebelumnya |

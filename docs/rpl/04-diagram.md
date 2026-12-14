@@ -1,6 +1,6 @@
 # 04. Diagram UML, ERD, DFD, Flowchart, dan User Flow
 
-Semua diagram ditulis dalam Mermaid supaya tampil langsung di GitHub dan ikut berubah bersama kode. Sumber setiap diagram adalah kode pada commit `e8c03e0` (14 Desember 2026 WITA); nama berkas disebut di bawah tiap diagram.
+Semua diagram ditulis dalam Mermaid supaya tampil langsung di GitHub dan ikut berubah bersama kode. Sumber setiap diagram adalah kode pada commit `cdcb38c` (15 Desember 2026 WITA); nama berkas disebut di bawah tiap diagram.
 
 Mermaid tidak punya jenis diagram khusus untuk Use Case dan DFD, jadi keduanya digambar dengan `flowchart` memakai notasi yang setara (lihat keterangan di bagian masing-masing).
 
@@ -21,7 +21,7 @@ Daftar isi:
 
 ## 1. ERD
 
-Sumber: `supabase/migrations/0001_scores.sql`, `0002_auth_progress.sql`, `0003_admin.sql`, `0004_admin_lanjutan.sql`. Tabel `auth.users` milik Supabase Auth; aplikasi hanya merujuknya.
+Sumber: `supabase/migrations/0001_scores.sql`, `0002_auth_progress.sql`, `0003_admin.sql`, `0004_admin_lanjutan.sql`, `0005_kampanye.sql`. Tabel `auth.users` milik Supabase Auth; aplikasi hanya merujuknya.
 
 ```mermaid
 erDiagram
@@ -74,12 +74,19 @@ erDiagram
         timestamptz jendela_mulai
         integer jumlah
     }
+    CAMPAIGN_SAVES {
+        uuid user_id PK, FK "ke auth.users, on delete cascade"
+        jsonb data "null atau maks 4096 byte"
+        boolean auto_save "bawaan false"
+        timestamptz updated_at
+    }
 
     AUTH_USERS ||--|| PROFILES : "punya"
     AUTH_USERS ||--o| PLAYER_PROGRESS : "punya"
     AUTH_USERS |o--o{ SCORES : "mengirim"
     AUTH_USERS ||--o| ADMIN_USERS : "bisa menjadi"
     AUTH_USERS |o--o{ ADMIN_AUDIT_LOG : "melakukan"
+    AUTH_USERS ||--o| CAMPAIGN_SAVES : "menyimpan kampanye"
 ```
 
 `AUTH_RATE_LIMITS` berdiri sendiri: kuncinya hash dari jenis batas + username/IP/ID akun, bukan kunci asing. Skor lama dari sebelum akun ada boleh tanpa `user_id`.
@@ -127,10 +134,15 @@ flowchart LR
         UC24(["Mengganti username pemain"])
         UC25(["Mereset password pemain"])
         UC26(["Mengekspor skor ke CSV"])
+        UC27(["Mengisi nama, opsional membuat akun"])
+        UC28(["Bermain kampanye 7 Hari di Apotek"])
+        UC29(["Membuka HP dalam game"])
+        UC30(["Menghubungi unit lewat HP"])
+        UC31(["Menyimpan progres kampanye"])
     end
 
-    Tamu --- UC1 & UC2 & UC9 & UC10 & UC11 & UC12 & UC13
-    Pemain --- UC14 & UC15 & UC16 & UC23
+    Tamu --- UC1 & UC2 & UC9 & UC10 & UC11 & UC12 & UC13 & UC28 & UC29
+    Pemain --- UC14 & UC15 & UC16 & UC23 & UC31
     Admin --- UC17 & UC18 & UC19 & UC20 & UC21 & UC24 & UC25 & UC26
 
     UC2 -. "include" .-> UC3
@@ -148,8 +160,14 @@ flowchart LR
     UC25 -. "include" .-> UC17
     UC26 -. "include" .-> UC17
     UC22 -. "extend" .-> UC2
+    UC1 -. "include" .-> UC27
+    UC12 -. "extend" .-> UC27
+    UC28 -. "include" .-> UC2
+    UC29 -. "extend" .-> UC2
+    UC30 -. "extend" .-> UC29
+    UC31 -. "extend" .-> UC28
 
-    UC12 & UC13 & UC14 & UC15 & UC16 & UC17 & UC23 & UC25 --- Supabase
+    UC12 & UC13 & UC14 & UC15 & UC16 & UC17 & UC23 & UC25 & UC31 --- Supabase
 ```
 
 ---
@@ -157,23 +175,31 @@ flowchart LR
 ## 3. Activity Diagram
 
 ### 3.1 Satu shift dari menu sampai rekap
-Sumber: `lib/store/game-store.ts`, `components/GameStage.tsx`, `lib/game/engine.ts`.
+Sumber: `lib/store/game-store.ts`, `components/ShiftSetup.tsx`, `components/GameStage.tsx`, `lib/game/engine.ts`, `lib/store/kampanye-store.ts`.
 
 ```mermaid
 flowchart TD
     Mulai(("●")) --> Muat["Muat aset bertahap"]
     Muat --> Siap{"Tekan SAYA SUDAH SIAP?"}
     Siap -- ya --> Menu["Menu utama"]
-    Menu --> Atur["Pilih karakter, unit, kesulitan, durasi"]
-    Atur --> Tut{"Pilih tutorial?"}
+    Menu --> Atur["Langkah 1: isi nama (opsional buat akun)"]
+    Atur --> Kar["Langkah 2: pilih Doc Susi atau Doc Sensei"]
+    Kar --> Tmp["Langkah 3: pilih tempat kerja (menentukan seragam)"]
+    Tmp --> Kes["Langkah 4: pilih mode, kesulitan, durasi"]
+    Kes --> Tut{"Pilih tutorial?"}
     Tut -- ya --> MainTut["Shift tutorial Kasir (jam berhenti)"]
-    Tut -- tidak --> Akun{"Sudah masuk akun?"}
+    Tut -- tidak --> Mode{"Mode 7 Hari di Apotek?"}
+    Mode -- ya --> Hari["Pakai aturan hari kampanye: event khusus, jeda event, tingkat efektif"] --> Bersiap
+    Mode -- tidak --> Bersiap["Layar Bersiap: karakter berseragam, tugas unit, bilah muat"]
+    Bersiap --> Akun{"Sudah masuk akun?"}
     Akun -- ya --> Token["Minta token shift ke server"]
     Akun -- tidak --> Main
     Token --> Main["Bermain: bergerak, interaksi, layani tugas"]
     Main --> Event{"Ada event / telepon?"}
-    Event -- ya --> Hub["Staf datang, menelepon, atau pasien bicara langsung"] --> Pilih["Pilih keputusan event"] --> Main
-    Event -- tidak --> Racik{"Ada pesanan racikan?"}
+    Event -- ya --> Hub["Staf datang, menelepon, atau pasien bicara langsung; suasana ruangan bisa berubah"] --> Pilih["Pilih keputusan event"] --> Main
+    Event -- tidak --> HP{"Buka HP (tombol HP / Q)?"}
+    HP -- ya --> AppHP["Game berhenti; pakai aplikasi HP, misalnya Hubungi Unit"] --> Main
+    HP -- tidak --> Racik{"Ada pesanan racikan?"}
     Racik -- ya --> Lab["Lab Racik: ambil, takar, campur, kemas"] --> Main
     Racik -- tidak --> Cek{"Tenaga 0, Moral 0, atau Kacau 100?"}
     Cek -- ya --> Selesai["Shift berakhir dini (skor x 0,55)"]
@@ -182,7 +208,9 @@ flowchart TD
     Jam -- ya --> Selesai2["Shift selesai"]
     Selesai --> Rekap
     Selesai2 --> Rekap["Rekap: skor, bintang, lencana baru"]
-    Rekap --> Simpan{"Simpan skor?"}
+    Rekap --> Kamp{"Hari kampanye selesai tanpa game over dini?"}
+    Kamp -- ya --> CatatHari["Catat hari, buka hari berikutnya; akun: simpan manual atau otomatis"] --> Simpan
+    Kamp -- "tidak / shift bebas" --> Simpan{"Simpan skor?"}
     Simpan -- "tamu" --> Lokal["Papan lokal (localStorage)"]
     Simpan -- "akun" --> Global["POST /api/scores dengan token dan rincian"]
     Lokal --> Akhir(("◉"))
@@ -397,23 +425,76 @@ sequenceDiagram
     end
 ```
 
+### 4.6 Menyimpan progres kampanye
+Sumber: `lib/store/kampanye-store.ts`, `lib/auth/klien.ts`, `app/api/kampanye/route.ts`, `lib/auth/rute.ts`, `lib/game/kampanye.ts`, `supabase/migrations/0005_kampanye.sql`.
+
+```mermaid
+sequenceDiagram
+    actor P as Pemain (akun)
+    participant KS as kampanye-store
+    participant KL as lib/auth/klien.ts
+    participant API as PUT /api/kampanye
+    participant Rute as lib/auth/rute.ts
+    participant DB as Postgres (campaign_saves)
+
+    Note over KS: hari kampanye selesai tanpa game over dini
+    alt Simpan Otomatis menyala
+        KS->>KL: simpanKampanyeAkun(kampanye, autoSimpan)
+    else simpan manual dari rekap atau HP
+        P->>KS: tekan Simpan
+        KS->>KL: simpanKampanyeAkun(kampanye, autoSimpan)
+    end
+    KL->>API: fetch JSON + cookie sesi
+    API->>Rute: tanganiSimpanKampanye(req)
+    Rute->>Rute: cek Origin, Content-Type, ukuran, sesi
+    alt tamu
+        Rute-->>KL: 401
+    else akun
+        Rute->>DB: batas laju 20 per akun per menit
+        alt melewati batas
+            Rute-->>KL: 429
+        else di dalam batas
+            Rute->>Rute: zod strict lalu normalisasiKampanye (maks 7 hari, nomor hari ditulis ulang)
+            alt data tidak sah
+                Rute-->>KL: 400
+            else sah
+                Rute->>DB: upsert baris milik user_id sesi
+                Rute-->>KL: 200 + kampanye, autoSimpan, diperbarui, idPemain
+                KL-->>KS: status tersimpan
+            end
+        end
+    end
+```
+
 ---
 
 ## 5. State Machine Diagram
 
 ### 5.1 Layar aplikasi (`AppScreen`)
-Sumber: `lib/store/game-store.ts`.
+Sumber: `lib/store/game-store.ts`, `components/ShiftSetup.tsx`.
 
 ```mermaid
 stateDiagram-v2
     [*] --> loading
     loading --> menu: aset termuat dan pemain siap
     menu --> setup: MULAI MAIN
+    state setup {
+        [*] --> nama
+        nama --> karakter: Lanjut (nama 1 sampai 20 karakter)
+        karakter --> tempat: Lanjut
+        tempat --> kesulitan: Lanjut
+        kesulitan --> bersiap: Mulai Shift / Mulai Hari n
+        tempat --> karakter: Kembali
+        karakter --> nama: Kembali
+        kesulitan --> tempat: Kembali
+    }
     setup --> menu: kembali
-    setup --> playing: mulai shift / tutorial
+    setup --> playing: bilah muat selesai / tutorial
     playing --> setup: rekap ditutup / keluar shift
     playing --> playing: ulangi shift
 ```
+
+Langkah di dalam `setup` diatur di `components/ShiftSetup.tsx`; `AppScreen` sendiri tetap empat nilai.
 
 ### 5.2 Tahap racik (`TahapRacik`)
 Sumber: `lib/game/racik.ts` (`reduksiRacik`).
@@ -560,6 +641,26 @@ flowchart TD
     T4 -- tidak --> LANG
 ```
 
+### 6.5 Kiriman Gudang dibawa kurir lintas ruangan
+Sumber: `lib/game/pasangan-kerja.ts` (`rekanSiap`, `pilihPengantar`), `lib/game/kesadaran-npc.ts`.
+
+```mermaid
+flowchart TD
+    A(["Kiriman baru untuk Gudang"]) --> B{"Semua sprite Edmin termuat?"}
+    B -- ya --> C["Pengantar: Edmin (Ezra tetap bekerja di Unit VAS)"]
+    B -- tidak --> D["Pengantar: Ezra (Edmin tidak muncul)"]
+    C --> E["Ambil paket di rak Unit VAS"]
+    D --> E
+    E --> F["Jalan lewat pintu antar ruangan ke Gudang"]
+    F --> G["Taruh paket di RECEIVING DOCK"]
+    G --> H["Kiriman bisa diperiksa pemain"]
+    G --> I["Pengantar pulang ke mejanya di Unit VAS"]
+    H --> J(["Selesai"])
+    I --> J
+```
+
+Setiap staf tepat satu di seluruh peta; kiriman pagi sudah ada di dock saat shift dimulai.
+
 ---
 
 ## 7. Class Diagram
@@ -620,6 +721,23 @@ classDiagram
     }
     PharmacyGameEngine ..> GameStore : snapshot HUD tiap 0,15 s
 
+    class KampanyeStore {
+        <<Zustand>>
+        +kampanye: SimpananKampanye
+        +autoSimpan: boolean
+        +belumDisimpan: boolean
+        +simpanSekarang() bool
+    }
+    class AturanHariKampanye {
+        +hari: number
+        +pengaliJedaEvent: number
+        +pengaliWaktuPilih: number
+        +eventTema
+        +bobotTema
+    }
+    PharmacyGameEngine o-- AturanHariKampanye : opsi kampanye (null = shift bebas)
+    KampanyeStore ..> AturanHariKampanye : membentuk aturan hari
+
     class PetaDunia {
         +aktif: RoleId
         +ruang: RuangDunia[]
@@ -636,6 +754,17 @@ classDiagram
     PharmacyGameEngine *-- PetaDunia : bangunPetaDunia()
     PharmacyGameEngine *-- PengaturStaf
     PengaturStaf o-- StafHidup
+    class PasanganKerja {
+        +staf: ezra
+        +rekan: edmin
+        +unit: vas
+    }
+    PengaturStaf ..> PasanganKerja : pilihPengantar()
+    class PintuRuang {
+        +buka(aktorDekat)
+        +sudutDaun()
+    }
+    PharmacyGameEngine *-- PintuRuang : satu per sambungan denah
 
     class LayananAkun {
         +auth: PenyediaAuth
@@ -653,6 +782,8 @@ classDiagram
         +gantiPassword()
         +muatProgres()
         +simpanProgres()
+        +muatKampanye(userId)
+        +simpanKampanye(userId, data, autoSimpan)
         +hapusAkun()
     }
     class PenyimpanBatasLaju {
@@ -709,11 +840,15 @@ flowchart LR
         GCA --> Stage["GameStage + GameHud + GameplayModals"]
         Stage --> Lab["LabRacikModal, BukuResep"]
         Stage --> Touch["TouchControls, TouchSettingsPanel"]
+        Stage --> HP["PonselGame (HP dalam game)"]
+        Screens --> KStore["lib/store/kampanye-store.ts"]
+        HP --> KStore
+        KStore --> KlienAuth
         GCA --> Akun["AkunPanel"]
         GCA --> Tirai["TiraiTransisi, MotionHost"]
         AdminPage["app/admin/page.tsx"] --> AdminPanel["AdminPanel"]
         Stage --> Engine["lib/game/engine.ts"]
-        Engine --> Domain["roles, racik, scoring, stats, pathfinding, peta-dunia, kesadaran-npc, cahaya, shadows, kamera, pemandu, events, phone"]
+        Engine --> Domain["roles, racik, scoring, stats, pathfinding, peta-dunia, kesadaran-npc, pasangan-kerja, pintu-ruang, tembok-ruang, suasana, kampanye, potret, kahoca, cahaya, shadows, kamera, pemandu, events, phone"]
         Engine --> Store["lib/store (Zustand)"]
         Screens --> Store
         Akun --> KlienAuth["lib/auth/klien.ts"]
@@ -728,6 +863,7 @@ flowchart LR
         RAuth["app/api/auth/*"] --> LAuth["lib/auth (rute, http, sesi, aturan, skema)"]
         RSkor["app/api/scores"] --> LSkor["lib/skor (rute, token-shift, validasi-shift)"]
         RProg["app/api/progress"] --> LAuth
+        RKamp["app/api/kampanye"] --> LAuth
         RAdmin["app/api/admin/*"] --> LAdmin["lib/admin (rute, token-admin, csv)"]
         LAuth --> Layanan["LayananAkun"]
         LSkor --> Layanan
@@ -742,6 +878,7 @@ flowchart LR
 
     KlienAuth -- "HTTPS JSON" --> RAuth
     KlienAuth --> RProg
+    KlienAuth --> RKamp
     KlienSkor --> RSkor
     KlienAdmin --> RAdmin
     PSup --> SAuth
@@ -801,16 +938,20 @@ flowchart TD
     AKP -- sudah, ingin berhenti --> HA(["Hapus akun: password + ketik HAPUS"]) --> M
     AKP -- belum --> DF(["Form Daftar"]) --> M
     AKP -- sudah --> MS(["Form Masuk"]) --> M
-    M -->|MULAI MAIN| ST(["Atur shift"])
-    ST --> TQ{"Tutorial?"}
+    M -->|MULAI MAIN| ST(["Atur shift: Nama"])
+    ST -->|Lanjut| SK(["Karakter"]) -->|Lanjut| STP(["Tempat Kerja"]) -->|Lanjut| SKS(["Kesulitan: Shift Bebas / 7 Hari di Apotek"])
+    SKS --> TQ{"Tutorial?"}
     TQ -- ya --> TU(["Shift tutorial"]) -->|tirai transisi| ST
-    TQ -- tidak --> PL(["Bermain"])
+    TQ -- tidak --> BS(["Bersiap"]) -->|bilah muat selesai| PL(["Bermain"])
+    PL -->|HP / Q| HPL(["HP: Hubungi Unit, Catatan, Agenda, Simpan, dll."]) --> PL
     PL -->|Esc / P / Jeda| JD(["Jeda"]) --> PL
     PL -->|R| BR(["Buku resep"]) --> PL
     PL -->|stasiun Lab| LB(["Lab Racik"]) --> PL
     PL -->|lewat pintu| RL(["Ruangan unit lain"]) --> PL
     PL -->|shift berakhir| RK(["Rekap shift"])
     RK -->|Simpan skor| RK
+    RK -->|"Simpan progres (kampanye, akun)"| RK
+    RK -->|Lanjut ke Hari n / Ulangi Hari n| SKS
     RK -->|Main lagi| ST
     RK -->|Menu| M
     AD(["/admin"]) --> ADQ{"Admin?"}
@@ -836,8 +977,8 @@ flowchart LR
 
     T -- "input gerak, aksi, pengaturan" --> Sys
     Sys -- "tampilan game, rekap, papan peringkat" --> T
-    P -- "username, password, skor dan rincian, progres resep, permintaan hapus akun" --> Sys
-    Sys -- "status sesi, papan global, progres" --> P
+    P -- "username, password, skor dan rincian, progres resep, progres kampanye, permintaan hapus akun" --> Sys
+    Sys -- "status sesi, papan global, progres, simpanan kampanye, ID pemain" --> P
     A -- "konfirmasi password, perintah blokir, ganti username, reset password, hapus skor, ekspor" --> Sys
     Sys -- "ringkasan, daftar akun, daftar skor, log, berkas CSV, password sementara" --> A
     Sys -- "kredensial, permintaan token" --> S
@@ -866,6 +1007,7 @@ flowchart TB
     D5[("D5 auth_rate_limits")]
     D6[("D6 admin_users")]
     D7[("D7 admin_audit_log")]
+    D8[("D8 campaign_saves")]
 
     T -- "input, pilihan shift" --> P1
     P1 -- "tampilan, modal" --> T
@@ -886,7 +1028,11 @@ flowchart TB
     P4 <-- "hitungan batas" --> D5
     P4 <-- "username, blokir" --> D3
     P4 <-- "progres" --> D4
+    P1 -- "hari kampanye selesai" --> P4
+    P4 <-- "simpanan kampanye, simpan otomatis" --> D8
+    P1 -- "catatan HP" --> D1
     P4 -- "hapus akun (cascade)" --> D2
+    P4 -- "hapus akun (cascade)" --> D8
     P4 -- "identitas sesi" --> P5
     P5 <-- "skor akun, Top 20" --> D2
     P5 -- "papan peringkat" --> T

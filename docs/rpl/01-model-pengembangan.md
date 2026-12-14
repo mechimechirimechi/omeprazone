@@ -5,8 +5,8 @@ Dokumen ini menjelaskan model pengembangan yang dipakai OmepraZone dan bukti yan
 | Butir | Isi |
 |---|---|
 | Produk | OmepraZone, game web simulasi pelayanan farmasi rumah sakit |
-| Versi kode acuan | commit `e8c03e0` (14 Desember 2026 WITA) |
-| Disusun | 13 Desember 2026, diperbarui 14 Desember 2026 |
+| Versi kode acuan | commit `cdcb38c` (15 Desember 2026 WITA) |
+| Disusun | 13 Desember 2026, diperbarui 14 dan 15 Desember 2026 |
 | Sumber bukti | `README.md` bagian 2, riwayat git, `.github/workflows/ci.yml` |
 
 ## 1. Model yang dipakai
@@ -43,6 +43,7 @@ Setelah rilis, pengembangan dilanjutkan dengan fase perbaikan A sampai G. Tiap f
 | Lanjutan (12–13 Des 2026) | `a5eccdb`, `2c8c67c`, `529df71`, `88621ef`, `0fec624`, `b5d4982` | perbaikan admin, HUD ponsel satu baris, kamera mengikuti pemain, garis bantu cahaya, pencahayaan per ruangan, pengaturan lokal dibaca per kunci, perbaikan tata letak sampai uji tata letak lulus |
 | Peta gabungan dan NPC (13 Des 2026) | `68c024a`, `c8612ca`, `b324a70`, `bb362ba`, `3e58cb2`, `4366de0`, `0b8004d`, `6326fe7`, `957f752`, `32b7d58`, `443cee9`, `52b0d89` | peta gabungan dengan notifikasi tupoksi, cahaya dinamis dan animasi Lab, gerak halus, hapus akun, admin lanjutan, NPC bekerja sesuai tupoksi, validasi skor dari rincian, racikan grosir, perbaikan kinerja menu |
 | Perbaikan lanjutan (14 Des 2026 WITA) | `b61adf9`, `2664ce9`, `148da17`, `c0c9640`, `f166d9f`, `f0229b7`, `7ac4cfa`, `e8c03e0` | pasien hanya di ruang tunggu dan loket 2, Ezra membawa paket, bayangan barang dan aset coba ulang, tirai transisi tutorial, bantuan Mudah setengah waktu, render menu dikurangi, keluhan pasien dibawa staf |
+| Mode 7 Hari dan HP (14–15 Des 2026 WITA) | `e44189b`, `0b30523`, `49e1f0d`, `654ea28`, `0a0fe10`, `79517fd`, `43f11cd`, `8a7f0ea`, `6b50e29`, `914b8de`, `19bf060`, `308eb9b`, `325a1a7`, `acfc4c5`, `3aadba4`, `eca38d4`, `cdcb38c` | kampanye 7 Hari di Apotek dengan event khusus harian dan kesulitan yang naik, simpan progres kampanye untuk akun (migrasi `0005`), HP dalam game (tombol Q, Hubungi Unit, Catatan, Agenda), suasana ruangan saat event, tembok 3/4 dan pintu kayu, kurir lintas ruangan dan kerja berpasangan Ezra–Edmin tanpa staf kembar, atur shift 4 langkah dengan karakter Doc Sensei, seragam per tempat kerja, layar Bersiap, potret berekspresi, Kahoca selalu ceria, aset dikompres sampai sekitar 2.000 KB |
 
 Setiap inkremen disertai tes otomatis di commit yang sama atau sesudahnya (`test(...)`), dan CI GitHub Actions (`.github/workflows/ci.yml`) menjalankan `npm run test:all` pada setiap push ke `main` dan `audit/**` serta setiap pull request.
 
