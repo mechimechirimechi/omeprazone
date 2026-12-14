@@ -41,6 +41,7 @@ import {
   type ShiftLengthId,
   STAT_BALANCE,
   TUTORIAL_BALANCE,
+  PERABOT_MELEBAR,
 } from "./balance";
 import {
   PEMBICARA_EVENT,
@@ -3371,6 +3372,58 @@ export class PharmacyGameEngine {
     );
   }
 
+  /**
+   * Perabot memanjang (meja, konter, meja pantri): ujung kiri & kanan sprite digambar dengan
+   * skala yang sama dengan tingginya, bagian tengah diulang/direntang. Kaki meja tidak ikut
+   * melebar dan sprite tidak tampak terpotong saat perabot dibuat 2–4 tile.
+   */
+  private drawAtlasMelebar(
+    ctx: CanvasRenderingContext2D,
+    key: AtlasSpriteKey,
+    dx: number,
+    dy: number,
+    dw: number,
+    dh: number,
+  ): void {
+    const reg = OWNER_SPRITE_ATLAS[key];
+    const entri = this.assets.get(reg.assetId);
+    const skala = dh / reg.sh;
+    const ujungSumber = Math.floor(reg.sw * PERABOT_MELEBAR.rasioUjung);
+    const ujung = Math.round(ujungSumber * skala);
+    if (!entri?.image || dw <= reg.sw * skala * 1.05 || dw < ujung * 2 + 4) {
+      this.drawAtlas(ctx, key, dx, dy, dw, dh);
+      return;
+    }
+    const img = entri.image;
+    const tengahSumber = reg.sw - ujungSumber * 2;
+    // Ujung kiri
+    ctx.drawImage(img, reg.sx, reg.sy, ujungSumber, reg.sh, snapPiksel(dx), snapPiksel(dy), ujung, snapPiksel(dh));
+    // Tengah: direntang (tekstur meja polos sehingga tidak ada pola yang patah)
+    ctx.drawImage(
+      img,
+      reg.sx + ujungSumber,
+      reg.sy,
+      tengahSumber,
+      reg.sh,
+      snapPiksel(dx + ujung),
+      snapPiksel(dy),
+      snapPiksel(dw - ujung * 2) + 0.5,
+      snapPiksel(dh),
+    );
+    // Ujung kanan
+    ctx.drawImage(
+      img,
+      reg.sx + reg.sw - ujungSumber,
+      reg.sy,
+      ujungSumber,
+      reg.sh,
+      snapPiksel(dx + dw - ujung),
+      snapPiksel(dy),
+      ujung,
+      snapPiksel(dh),
+    );
+  }
+
   /** Barang atlas yang berdiri di atas meja/perabot: bayangan kontak di permukaan lalu barangnya. */
   private drawAtlasDiAtas(
     ctx: CanvasRenderingContext2D,
@@ -3402,6 +3455,64 @@ export class PharmacyGameEngine {
     return phase === "sitting" || phase === "seated" || phase === "standing";
   }
 
+  /**
+   * Bayangan perabot sebuah ruangan (stasiun, props, kursi). Meja/konter/rak memakai satu
+   * bayangan kapsul selebar alasnya yang jatuh sedikit ke kanan-bawah (arah cahaya),
+   * sehingga tidak ada lagi deretan elips kecil yang tampak melayang di sudut meja.
+   */
+  private bayanganPerabot(
+    layout: RoleRoomLayout,
+    seats: readonly WaitingSeat[],
+  ): ShadowSpec[] {
+    const { tileSize, gridOffsetY } = CANVAS_BALANCE;
+    const { lightOffsetX, lightOffsetY, radii, perabot } = SHADOW_BALANCE;
+    const list: ShadowSpec[] = [];
+    const push = (ax: number, ay: number, rx: number, ry: number, tag: string, inti = 0): void => {
+      list.push({
+        x: Math.round(ax + lightOffsetX),
+        y: Math.round(ay + lightOffsetY),
+        rx,
+        ry,
+        anchorX: Math.round(ax),
+        anchorY: Math.round(ay),
+        tag,
+        inti,
+      });
+    };
+    for (const st of layout.stations) {
+      const x = st.col * tileSize;
+      const w = st.widthTiles * tileSize;
+      const alasY = gridOffsetY + (st.row + st.heightTiles) * tileSize - perabot.naikDariAlas;
+      if (st.kind === "trolley") {
+        const count = Math.max(1, Math.floor(w / 52));
+        for (let i = 0; i < count; i += 1) {
+          push(x + 6 + i * 50 + 21, alasY, radii.trolley.rx, radii.trolley.ry, `st:${st.id}:${i}`);
+        }
+        continue;
+      }
+      const inti = Math.max(0, w / 2 - perabot.rx - perabot.insetSisi);
+      push(x + w / 2, alasY, perabot.rx, perabot.ry, `st:${st.id}`, inti);
+    }
+    for (const prop of layout.props) {
+      const px = prop.col * tileSize;
+      const py = gridOffsetY + prop.row * tileSize + (prop.offsetY ?? 0);
+      const pw = prop.widthTiles * tileSize;
+      const ph = prop.heightTiles * tileSize;
+      const rx = Math.max(8, Math.min(perabot.rx, Math.round(pw * 0.3)));
+      const inti = Math.max(0, pw * 0.36 - rx);
+      push(px + pw / 2, py + ph - perabot.naikDariAlas, rx, radii.propUnit.ry, `prop:${prop.id}`, inti);
+    }
+    for (const seat of seats) {
+      const cx = (seat.tile.col + 0.5) * tileSize;
+      const footY = gridOffsetY + seat.tile.row * tileSize + 40;
+      const isBenchHalf =
+        seat.style === "hospitalBenchRed" || seat.style === "hospitalBenchBlue";
+      const rad = isBenchHalf ? radii.benchHalf : radii.chairSingle;
+      push(cx, footY, rad.rx, rad.ry, `seat:${seat.id}`);
+    }
+    return list;
+  }
+
   private collectAllShadows(
     visualNpcs: readonly QueuedVisualNpc[],
   ): ShadowSpec[] {
@@ -3427,38 +3538,8 @@ export class PharmacyGameEngine {
       });
     };
 
-    // 1. Stasiun kerja per-unit tile agar proporsional di dasar perabot
-    for (const st of this.layout.stations) {
-      const baseFootY =
-        gridOffsetY + (st.row + st.heightTiles) * tileSize - 4;
-      const unitRad =
-        st.kind === "trolley" ? radii.trolley : radii.propUnit;
-      for (let dc = 0; dc < st.widthTiles; dc += 1) {
-        const cx = (st.col + dc + 0.5) * tileSize;
-        pushShadow(cx, baseFootY, unitRad.rx, unitRad.ry, `st:${st.id}`);
-      }
-    }
-
-    // 2. Perabot statis (props)
-    for (const prop of this.layout.props) {
-      const px = prop.col * tileSize;
-      const py = gridOffsetY + prop.row * tileSize + (prop.offsetY ?? 0);
-      const pw = prop.widthTiles * tileSize;
-      const ph = prop.heightTiles * tileSize;
-      const rx = Math.max(8, Math.min(34, Math.round(pw * 0.34)));
-      const ry = radii.propUnit.ry;
-      pushShadow(px + pw / 2, py + ph - 4, rx, ry, `prop:${prop.id}`);
-    }
-
-    // 3. Kursi tunggu (dudukan & bangku) — bayangan kontak berada tepat di bawah kaki kursi
-    for (const seat of this.seats) {
-      const cx = (seat.tile.col + 0.5) * tileSize;
-      const footY = gridOffsetY + seat.tile.row * tileSize + 40;
-      const isBenchHalf =
-        seat.style === "hospitalBenchRed" || seat.style === "hospitalBenchBlue";
-      const rad = isBenchHalf ? radii.benchHalf : radii.chairSingle;
-      pushShadow(cx, footY, rad.rx, rad.ry, `seat:${seat.id}`);
-    }
+    // 1–3. Perabot statis: stasiun, props, & kursi tunggu
+    list.push(...this.bayanganPerabot(this.layout, this.seats));
 
     // 4. Staf (bergerak sesuai rutinitas) & mobil drive-thru
     const { gridCols, gridRows } = CANVAS_BALANCE;
@@ -3949,6 +4030,35 @@ export class PharmacyGameEngine {
     for (const it of isi) it.gambar();
   }
 
+  private lapisanBayanganTetangga: HTMLCanvasElement | null = null;
+
+  /** Bayangan perabot ruangan tetangga ikut dipanggang ke cache-nya (sama seperti ruangan aktif). */
+  private gambarBayanganPerabotTetangga(c: CanvasRenderingContext2D, layout: RoleRoomLayout): void {
+    const { tileSize, gridOffsetY, gridCols, gridRows, logicalWidth, logicalHeight } = CANVAS_BALANCE;
+    const lapisan = (this.lapisanBayanganTetangga ??= document.createElement("canvas"));
+    if (lapisan.width !== logicalWidth || lapisan.height !== logicalHeight) {
+      lapisan.width = logicalWidth;
+      lapisan.height = logicalHeight;
+    }
+    const kursi: WaitingSeat[] = (layout.seats ?? []).map((cfg) => ({
+      ...cfg,
+      state: "free" as const,
+      occupantId: undefined,
+    }));
+    renderShadows(
+      c,
+      lapisan,
+      this.bayanganPerabot(layout, kursi),
+      {
+        x: tileSize,
+        y: gridOffsetY + 2 * tileSize,
+        width: (gridCols - 2) * tileSize,
+        height: (gridRows - 3) * tileSize,
+      },
+      SHADOW_BALANCE.globalAlpha,
+    );
+  }
+
   private bangunKanvasTetangga(r: RuangDunia, skala: number): HTMLCanvasElement {
     const { tileSize, gridOffsetY, gridRows, logicalWidth } = CANVAS_BALANCE;
     const tinggi = gridOffsetY + gridRows * tileSize;
@@ -3967,6 +4077,7 @@ export class PharmacyGameEngine {
       this.renderRoomInteriorFloors(c);
       this.renderRoomWallsAndBorders(c);
       this.gambarSekatRuang(c, r.role);
+      this.gambarBayanganPerabotTetangga(c, r.layout);
       const isi: Array<{ y: number; gambar: () => void }> = [];
       for (const st of r.layout.stations) {
         isi.push({ y: (st.row + st.heightTiles) * tileSize, gambar: () => this.renderStationSpriteOnly(c, st) });
@@ -5099,7 +5210,7 @@ export class PharmacyGameEngine {
     if (st.kind === "counter" || st.kind === "window") {
       const counterKey: AtlasSpriteKey =
         st.id === "counter2" ? "counterWood" : "counterWhiteBlue";
-      this.drawAtlas(ctx, counterKey, x, y + 4, w, h - 2);
+      this.drawAtlasMelebar(ctx, counterKey, x, y + 4, w, h - 2);
       this.drawAtlasDiAtas(ctx, "monitorDesktop", x + 16, y - 10, 32, 26);
       if (w >= 140) {
         this.drawAtlasDiAtas(ctx, "phoneHospital", x + w - 44, y - 6, 26, 26);
@@ -5131,7 +5242,7 @@ export class PharmacyGameEngine {
     }
 
     if (st.kind === "pantry") {
-      this.drawAtlas(ctx, "tablePantryWood", x, y, w, h);
+      this.drawAtlasMelebar(ctx, "tablePantryWood", x, y, w, h);
       this.drawAtlasDiAtas(ctx, "pantryCoffee", x + 14, y - 10, 32, 32);
       this.drawAtlasDiAtas(ctx, "pantrySnack", x + 56, y - 10, 32, 32);
       if (w >= 130) {
@@ -5143,7 +5254,7 @@ export class PharmacyGameEngine {
     if (st.kind === "desk" || st.kind === "phone") {
       const deskKey: AtlasSpriteKey =
         st.kind === "phone" ? "deskWoodWarm" : "deskBlueClinical";
-      this.drawAtlas(ctx, deskKey, x, y + 4, w, h - 4);
+      this.drawAtlasMelebar(ctx, deskKey, x, y + 4, w, h - 4);
       if (st.kind === "phone") {
         // Getar kecil ±1–2 px saat berdering (dibulatkan ke piksel logis)
         this.drawAtlasDiAtas(
@@ -5185,7 +5296,7 @@ export class PharmacyGameEngine {
     }
 
     if (st.kind === "sink") {
-      this.drawAtlas(ctx, "deskBlueClinical", x, y + 8, w, h - 8);
+      this.drawAtlasMelebar(ctx, "deskBlueClinical", x, y + 8, w, h - 8);
       this.drawAtlasDiAtas(ctx, "sinkHospital", x + 10, y - 8, 36, 36);
       for (let i = 0; i < 3; i += 1) {
         this.drawItemDiAtas(
@@ -5202,7 +5313,7 @@ export class PharmacyGameEngine {
     }
 
     if (st.kind === "dock" || st.kind === "pallets") {
-      this.drawAtlas(ctx, "tablePantryWood", x, y + 6, w, h - 6);
+      this.drawAtlasMelebar(ctx, "tablePantryWood", x, y + 6, w, h - 6);
       const count = Math.max(1, Math.floor(w / 46));
       for (let i = 0; i < count; i += 1) {
         this.drawAtlasDiAtas(ctx, "crateWood", x + 6 + i * 44, y - 8, 36, 36);
@@ -5213,7 +5324,7 @@ export class PharmacyGameEngine {
     if (st.kind === "lab") {
       // Lab Racik: rak bahan di belakang, meja klinis dengan wadah racikan di depan (sprite atlas pemilik)
       this.drawAtlas(ctx, "rackPharmacySingle", x + 2, y - 26, 42, 52);
-      this.drawAtlas(ctx, "deskBlueClinical", x, y + 6, w, h - 6);
+      this.drawAtlasMelebar(ctx, "deskBlueClinical", x, y + 6, w, h - 6);
       this.drawItemDiAtas(
         ctx,
         "item-drug-boxes",

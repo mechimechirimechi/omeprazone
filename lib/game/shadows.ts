@@ -10,6 +10,11 @@ export interface ShadowSpec {
   anchorX: number;
   anchorY: number;
   tag?: string;
+  /**
+   * Setengah lebar bagian lurus (piksel) untuk bayangan perabot berbentuk kapsul: satu bayangan
+   * menyatu selebar alas meja/rak, bukan deretan elips kecil per tile.
+   */
+  inti?: number;
 }
 
 export interface FloorClipBounds {
@@ -32,14 +37,17 @@ function fillPixelCrispEllipse(
   cyFloat: number,
   rxFloat: number,
   ryFloat: number,
+  intiFloat = 0,
 ): void {
   const cx = Math.round(cxFloat);
   const cy = Math.round(cyFloat);
-  const rx = Math.max(2, Math.round(rxFloat));
+  const inti = Math.max(0, Math.round(intiFloat));
+  const rx = Math.max(2, Math.round(rxFloat)) + inti;
   const ry = Math.max(1, Math.round(ryFloat));
+  const rxUjung = rx - inti;
 
   if (typeof document !== "undefined") {
-    const kunci = `${rx}x${ry}`;
+    const kunci = `${rx}x${ry}:${inti}`;
     let stamp = stampElipsCache.get(kunci);
     if (!stamp) {
       stamp = document.createElement("canvas");
@@ -52,7 +60,7 @@ function fillPixelCrispEllipse(
         for (let dy = -ry; dy <= ry; dy += 1) {
           const norm = (dy * dy) / (ryDenom * ryDenom);
           if (norm >= 1) continue;
-          const halfSpan = Math.max(1, Math.round(rx * Math.sqrt(1 - norm)));
+          const halfSpan = inti + Math.max(1, Math.round(rxUjung * Math.sqrt(1 - norm)));
           sctx.fillRect(rx - halfSpan, ry + dy, halfSpan * 2, 1);
         }
         stampElipsCache.set(kunci, stamp);
@@ -68,7 +76,7 @@ function fillPixelCrispEllipse(
   for (let dy = -ry; dy <= ry; dy += 1) {
     const norm = (dy * dy) / (ryDenom * ryDenom);
     if (norm >= 1) continue;
-    const halfSpan = Math.max(1, Math.round(rx * Math.sqrt(1 - norm)));
+    const halfSpan = inti + Math.max(1, Math.round(rxUjung * Math.sqrt(1 - norm)));
     lctx.fillRect(cx - halfSpan, cy + dy, halfSpan * 2, 1);
   }
 }
@@ -133,7 +141,7 @@ export function renderShadows(
   lctx.fillStyle = "#000000";
 
   for (const s of shadows) {
-    fillPixelCrispEllipse(lctx, s.x, s.y, s.rx, s.ry);
+    fillPixelCrispEllipse(lctx, s.x, s.y, s.rx, s.ry, s.inti);
   }
 
   ctx.save();
@@ -186,7 +194,7 @@ export function kotakBayangan(
   let x1 = -Infinity;
   let y1 = -Infinity;
   for (const s of shadows) {
-    const rx = Math.max(2, Math.round(s.rx)) + 2;
+    const rx = Math.max(2, Math.round(s.rx)) + Math.round(s.inti ?? 0) + 2;
     const ry = Math.max(1, Math.round(s.ry)) + 2;
     const cx = Math.round(s.x);
     const cy = Math.round(s.y);

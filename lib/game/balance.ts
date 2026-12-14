@@ -368,6 +368,9 @@ export const PHONE_BALANCE = {
   },
 } as const;
 
+/** Perabot memanjang (meja/konter): lebar ujung kiri & kanan sprite yang tidak direntang (rasio lebar sumber). */
+export const PERABOT_MELEBAR = { rasioUjung: 0.3 } as const;
+
 export const SHADOW_BALANCE = {
   globalAlpha: 0.28,
   // Cahaya global dari kiri-atas -> bayangan jatuh sedikit ke kanan-bawah
@@ -387,6 +390,8 @@ export const SHADOW_BALANCE = {
    * Lapisan bayangan lantai tertutup oleh perabot, jadi barang di atasnya digambari bayangan sendiri.
    */
   permukaan: { alpha: 0.24, ry: 3, rasioLebar: 0.4, rxMin: 5 },
+  /** Bayangan kapsul perabot: ujung membulat (rx, ry), jarak dari tepi sprite, & naik dari alas tile. */
+  perabot: { rx: 12, ry: 6, insetSisi: 4, naikDariAlas: 3 },
 } as const;
 
 export const SEAT_ANIM_BALANCE = {
