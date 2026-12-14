@@ -49,6 +49,7 @@ import {
   type SpritePemainId,
 } from "./balance";
 import { teksEventUntukPembicara } from "./kahoca";
+import { NAMA_POTRET_TAMU, POTRET_EVENT } from "./potret";
 import {
   PEMBICARA_EVENT,
   cariEventKampanye,
@@ -78,6 +79,7 @@ import {
   GameKeyboardInput,
   isConfirmCode,
   isPauseCode,
+  TOMBOL_PONSEL,
 } from "./input";
 import { jenisSumberCahaya, type JenisSumberCahaya, warnaSiklusHari } from "./cahaya";
 import { InputGerakTerpadu } from "./input-terpadu";
@@ -214,6 +216,8 @@ export interface EngineInitOptions {
   isExternalOverlayOpen?: () => boolean;
   onToggleHowToPlay?: () => void;
   onToggleMute?: () => boolean;
+  /** Pintasan Q: buka/tutup HP. `bolehBuka` false = hanya boleh menutup. Mengembalikan true bila ditangani. */
+  onTogglePonsel?: (bolehBuka: boolean) => boolean;
   onModalKeyCode?: (code: string, event: KeyboardEvent) => boolean;
   /** Dipanggil sekali saat tutorial selesai (`true`) atau dilewati (`false`). */
   onTutorialFinished?: (completed: boolean) => void;
@@ -377,6 +381,7 @@ export class PharmacyGameEngine {
   private isExternalOverlayOpen: () => boolean;
   private onToggleHowToPlay?: () => void;
   private onToggleMute?: () => boolean;
+  private onTogglePonsel?: (bolehBuka: boolean) => boolean;
   private onModalKeyCode?: (code: string, event: KeyboardEvent) => boolean;
   private onTutorialFinished?: (completed: boolean) => void;
   private onPersistOutcome: EngineInitOptions["onPersistOutcome"];
@@ -454,6 +459,8 @@ export class PharmacyGameEngine {
   private suasana: KeadaanSuasana | null = null;
   private suasanaSelesaiDiumumkan = false;
   private activeEventSpeaker: ChibiCharacterId = "towa";
+  /** Potret tamu (mis. Edmin) yang menyuarakan event aktif; null = pembicara biasa. */
+  private potretEventAktif: (typeof POTRET_EVENT)[string] | null = null;
   private lastRandomEventId: string | null = null;
   private eventSpawnTimerSeconds: number = EVENT_BALANCE.initialDelaySeconds;
   private eventDecisionRemainingSeconds = 0;
@@ -578,6 +585,7 @@ export class PharmacyGameEngine {
     this.getVisualHintsEnabled = options.getVisualHintsEnabled ?? (() => true);
     this.isExternalOverlayOpen = options.isExternalOverlayOpen ?? (() => false);
     this.onToggleHowToPlay = options.onToggleHowToPlay;
+    this.onTogglePonsel = options.onTogglePonsel;
     this.onToggleMute = options.onToggleMute;
     this.onModalKeyCode = options.onModalKeyCode;
     this.onTutorialFinished = options.onTutorialFinished;
@@ -921,7 +929,14 @@ export class PharmacyGameEngine {
     this.picuSuasana(ev);
     this.activeEventSpeaker = opsi.pembicara ?? this.resolveEventSpeaker(ev);
     this.activeRandomEvent = teksEventUntukPembicara(ev, this.activeEventSpeaker);
-    this.keteranganEvent = opsi.keterangan ?? null;
+    this.potretEventAktif = POTRET_EVENT[ev.id] ?? null;
+    this.keteranganEvent =
+      opsi.keterangan ??
+      (this.potretEventAktif
+        ? formatTeks(ambilTeks(this.locale).gameplay.npcPotretTamu, {
+            nama: NAMA_POTRET_TAMU[this.potretEventAktif.id],
+          })
+        : null);
     const limit =
       EVENT_BALANCE.choiceTimeoutSeconds[this.difficulty] *
       (this.kampanye?.pengaliWaktuPilih ?? 1);
@@ -1864,6 +1879,13 @@ export class PharmacyGameEngine {
     if (code === "KeyH" && this.onToggleHowToPlay) {
       this.onToggleHowToPlay();
       return true;
+    }
+
+    // 2b. Pintasan Q: buka / tutup HP (tidak di tutorial; membuka hanya saat tidak ada jeda/modal)
+    if (code === TOMBOL_PONSEL && this.onTogglePonsel && !this.tutorial) {
+      const bolehBuka =
+        !this.paused && !this.shiftEnded && this.resolveTopActiveModal().kind === "none";
+      if (this.onTogglePonsel(bolehBuka)) return true;
     }
 
     // 3. Jika buku Cara Main / Pengaturan terbuka di atas kanvas, Esc menutup overlay tersebut
@@ -3547,8 +3569,11 @@ export class PharmacyGameEngine {
       return {
         kind: "random_event",
         event: this.activeRandomEvent,
-        speakerId: this.activeEventSpeaker,
-        speakerName: this.speakerDisplayName(this.activeEventSpeaker),
+        speakerId: this.potretEventAktif?.id ?? this.activeEventSpeaker,
+        speakerName: this.potretEventAktif
+          ? NAMA_POTRET_TAMU[this.potretEventAktif.id]
+          : this.speakerDisplayName(this.activeEventSpeaker),
+        speakerEkspresi: this.potretEventAktif?.ekspresi ?? "biasa",
         keterangan: this.keteranganEvent,
         remainingSeconds: Math.ceil(this.eventDecisionRemainingSeconds),
         totalSeconds: this.eventDecisionTotalSeconds,

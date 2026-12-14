@@ -442,7 +442,8 @@ export function PonselGame(props: PonselGameProps) {
               type="button"
               data-ui="ponsel-tutup"
               onClick={tutup}
-              aria-label={t.tutup}
+              aria-label={t.tutupAria}
+              title={t.tutupAria}
               className="rounded-full border-2 border-[var(--px-paper)] px-3 py-1 text-[11px] font-bold text-[var(--px-paper)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--px-gold)]"
             >
               {t.tutup}

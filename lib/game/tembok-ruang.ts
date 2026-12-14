@@ -31,6 +31,9 @@ export const WARNA_TEMBOK = {
   alas: "#232B40",
   sisi: "#28324A",
   garis: "#171D2C",
+  /** Bintik piksel terang/gelap untuk tekstur ala pixel art. */
+  bintikTerang: "#5A6B8F",
+  bintikGelap: "#2E3A52",
 } as const;
 
 export const WARNA_PINTU = {
@@ -40,7 +43,39 @@ export const WARNA_PINTU = {
   panel: "#8A5C33",
   garis: "#4E321A",
   gagang: "#F2C94C",
+  /** Serat kayu & sorot tepi (tekstur piksel). */
+  serat: "#7B4F2A",
+  sorot: "#BD8A55",
 } as const;
+
+/** Hash bilangan bulat deterministik (tanpa Math.random) untuk bintik tekstur yang stabil. */
+export function hashPiksel(x: number, y: number): number {
+  let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+/** Taburkan bintik 2×2 piksel pada kotak secara deterministik (grid 4 px). */
+function taburBintik(
+  c: CanvasRenderingContext2D,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  terang: string,
+  gelap: string,
+  peluang = 0.07,
+): void {
+  for (let y = Math.ceil(y0 / 4) * 4; y + 2 <= y1; y += 4) {
+    for (let x = Math.ceil(x0 / 4) * 4; x + 2 <= x1; x += 4) {
+      const h = hashPiksel(x, y);
+      if (h < peluang) {
+        c.fillStyle = h < peluang / 2 ? terang : gelap;
+        c.fillRect(x, y, 2, 2);
+      }
+    }
+  }
+}
 
 export interface SegmenTembok {
   /** Tapak tembok di lantai (piksel global denah). */
@@ -193,6 +228,7 @@ function gambarKotakTembok(c: CanvasRenderingContext2D, s: SegmenTembok): void {
   c.fillRect(s.x0, atasY, 2, mukaY - atasY);
   c.fillStyle = W.garis;
   c.fillRect(kananTutup - 1, atasY, 1, mukaY - atasY);
+  taburBintik(c, s.x0 + 2, atasY + 2, kananTutup - 1, mukaY, W.tepiAtas, W.bintikGelap, 0.06);
   // Muka selatan + plint
   c.fillStyle = W.depan;
   c.fillRect(s.x0, mukaY, kananTutup - s.x0, tinggi);
@@ -200,9 +236,25 @@ function gambarKotakTembok(c: CanvasRenderingContext2D, s: SegmenTembok): void {
   c.fillRect(s.x0, mukaY, kananTutup - s.x0, 1);
   c.fillStyle = W.alas;
   c.fillRect(s.x0, s.y1 - 5, kananTutup - s.x0, 5);
-  // Garis nat bata halus di muka selatan
-  c.fillStyle = "rgba(255, 255, 255, 0.05)";
-  for (let y = mukaY + 9; y < s.y1 - 6; y += 9) c.fillRect(s.x0, y, kananTutup - s.x0, 1);
+  // Bata piksel: nat datar tiap 9 px + nat tegak berselang-seling
+  const lebarMuka = kananTutup - s.x0;
+  for (let y = mukaY + 9; y < s.y1 - 6; y += 9) {
+    c.fillStyle = W.bintikGelap;
+    c.fillRect(s.x0, y, lebarMuka, 1);
+    c.fillStyle = "rgba(255, 255, 255, 0.06)";
+    c.fillRect(s.x0, y + 1, lebarMuka, 1);
+  }
+  c.fillStyle = W.bintikGelap;
+  let r = 0;
+  for (let y = mukaY + 1; y < s.y1 - 6; y += 9) {
+    const geser = r % 2 === 0 ? 0 : 8;
+    const tinggiBata = Math.min(8, s.y1 - 6 - y);
+    for (let x = Math.ceil((s.x0 + geser) / 16) * 16 - geser; x < kananTutup - 1; x += 16) {
+      if (x > s.x0) c.fillRect(x, y, 1, tinggiBata);
+    }
+    r += 1;
+  }
+  taburBintik(c, s.x0, mukaY + 2, kananTutup - 1, s.y1 - 6, W.bintikTerang, W.alas, 0.05);
 }
 
 export interface Titik {
@@ -264,10 +316,27 @@ export function gambarDaunPintu(
       c.lineTo(a.x, a.y - tinggi * 0.86);
       c.closePath();
       c.fill();
+      // Serat kayu piksel: garis tegak 1 px pada panel + sorot di bibir atas panel
+      c.fillStyle = P.serat;
+      for (const f of [0.3, 0.55, 0.78]) {
+        const gx = Math.round(a.x + (b.x - a.x) * f);
+        const gy = a.y + (b.y - a.y) * f;
+        const atas = Math.round(gy - tinggi * 0.82);
+        const bawah = Math.round(gy - tinggi * (f === 0.55 ? 0.4 : 0.2));
+        c.fillRect(gx, atas, 1, bawah - atas);
+      }
+      c.fillStyle = P.sorot;
+      for (let f = 0; f <= 1; f += 0.25) {
+        const sx = Math.round(a.x + (b.x - a.x) * f);
+        const sy = Math.round(a.y + (b.y - a.y) * f - tinggi * 0.86);
+        c.fillRect(sx, sy, 2, 1);
+      }
       // Gagang di ujung jauh dari engsel
       const jauh = Math.hypot(p.x - engsel.x, p.y - engsel.y) > Math.hypot(q.x - engsel.x, q.y - engsel.y) ? p : q;
       const dekat = jauh === p ? q : p;
       const g = { x: jauh.x + (dekat.x - jauh.x) * 0.12, y: jauh.y + (dekat.y - jauh.y) * 0.12 };
+      c.fillStyle = P.garis;
+      c.fillRect(Math.round(g.x) - 2, Math.round(g.y - tinggi * 0.5) - 2, 5, 5);
       c.fillStyle = P.gagang;
       c.fillRect(Math.round(g.x) - 1, Math.round(g.y - tinggi * 0.5) - 1, 3, 3);
     }

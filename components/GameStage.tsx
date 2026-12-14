@@ -85,6 +85,18 @@ export function GameStage({ assetRegistry }: GameStageProps) {
         );
       },
       onToggleMute: () => useGameStore.getState().toggleMute(),
+      onTogglePonsel: (bolehBuka) => {
+        const s = useGameStore.getState();
+        if (s.activeModal === "ponsel") {
+          s.setActiveModal("none");
+          return true;
+        }
+        if (bolehBuka && s.activeModal === "none") {
+          s.setActiveModal("ponsel");
+          return true;
+        }
+        return false;
+      },
       onModalKeyCode: (code, event) =>
         modalKeyHandlerRef.current
           ? modalKeyHandlerRef.current(code, event)
