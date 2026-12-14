@@ -17,6 +17,7 @@ import {
   CANVAS_BALANCE,
   GUIDE_BALANCE,
   DYNAMIC_LIGHT_BALANCE,
+  SUASANA_BALANCE,
   LAB_ANIM_BALANCE,
   LIGHTING_BALANCE,
   type CharacterId,
@@ -92,6 +93,15 @@ import {
   titikSepanjangJalur,
   type TitikPemandu,
 } from "./pemandu";
+import {
+  denyut,
+  majukanSuasana,
+  mulaiSuasana,
+  pengaliSumberCahaya,
+  suasanaMasihBerlaku,
+  tandaiEventSelesai,
+  type KeadaanSuasana,
+} from "./suasana";
 import {
   adaTetangga,
   bangunPetaDunia,
@@ -399,6 +409,9 @@ export class PharmacyGameEngine {
   private pantryCooldownSeconds = 0;
 
   private activeRandomEvent: RandomGameEvent | null = null;
+  /** Suasana ruangan karena event (gelap saat listrik padam, alarm merah, dst.). */
+  private suasana: KeadaanSuasana | null = null;
+  private suasanaSelesaiDiumumkan = false;
   private activeEventSpeaker: ChibiCharacterId = "towa";
   private lastRandomEventId: string | null = null;
   private eventSpawnTimerSeconds: number = EVENT_BALANCE.initialDelaySeconds;
@@ -849,6 +862,7 @@ export class PharmacyGameEngine {
     ev: RandomGameEvent,
     opsi: { pembicara?: ChibiCharacterId; keterangan?: string | null } = {},
   ): void {
+    this.picuSuasana(ev);
     this.activeRandomEvent = ev;
     this.activeEventSpeaker = opsi.pembicara ?? this.resolveEventSpeaker(ev);
     this.keteranganEvent = opsi.keterangan ?? null;
@@ -1256,6 +1270,7 @@ export class PharmacyGameEngine {
     kamera: { x: number; y: number; skala: number; lebar: number; tinggi: number };
     pemandu: number;
     ruang: string;
+    suasana: string;
   } {
     return {
       x: this.player.x,
@@ -1282,6 +1297,7 @@ export class PharmacyGameEngine {
       },
       pemandu: this.pemandu.titik.length,
       ruang: this.ruangPemain ?? "",
+      suasana: this.suasana?.jenis ?? "",
     };
   }
 
@@ -1373,6 +1389,7 @@ export class PharmacyGameEngine {
         applyStatDelta(this.stats, picked.delta);
         this.showToast(picked.outcomeToast);
       }
+      this.suasana = tandaiEventSelesai(this.suasana, this.activeRandomEvent.id, this.clockMinutes);
       this.activeRandomEvent = null;
       this.eventSpawnTimerSeconds = this.tutorial
         ? Number.POSITIVE_INFINITY
@@ -2053,6 +2070,7 @@ export class PharmacyGameEngine {
     // 5. Update Event Random (hanya muncul bila tidak sedang membuka modal lain)
     this.updateStaf(dt);
     this.updateRandomEvents(dt);
+    this.updateSuasana(dt);
     if (this.shiftEnded) return;
 
     // 6. Stat pasif & cek Game Over dini (Tenaga = 0 | Moral = 0 | Kacau = 100)
@@ -2176,6 +2194,28 @@ export class PharmacyGameEngine {
     return { ok: true, pesan };
   }
 
+  /** Event yang mengubah suasana ruangan memulai suasananya (sekali per event). */
+  private picuSuasana(ev: RandomGameEvent): void {
+    if (this.isTutorial) return;
+    const lama = this.suasana;
+    const baru = mulaiSuasana(lama, ev.id, this.clockMinutes);
+    if (!baru || baru === lama) return;
+    this.suasana = baru;
+    this.suasanaSelesaiDiumumkan = false;
+    this.showToast(ambilTeks(this.locale).suasana.mulai[baru.jenis]);
+  }
+
+  private updateSuasana(dt: number): void {
+    const k = this.suasana;
+    if (!k) return;
+    if (!this.suasanaSelesaiDiumumkan && k.selesaiMenit !== null && !suasanaMasihBerlaku(k, this.clockMinutes)) {
+      this.suasanaSelesaiDiumumkan = true;
+      const pesan: string | null = ambilTeks(this.locale).suasana.selesai[k.jenis];
+      if (pesan) this.showToast(pesan);
+    }
+    this.suasana = majukanSuasana(k, dt, this.clockMinutes);
+  }
+
   private updateRandomEvents(dt: number): void {
     const dict = ambilTeks(this.locale);
 
@@ -2189,6 +2229,7 @@ export class PharmacyGameEngine {
       if (this.eventDecisionRemainingSeconds <= 0) {
         // Timeout tidak memilih keputusan event
         applyStatDelta(this.stats, EVENT_BALANCE.timeoutPenalty);
+        this.suasana = tandaiEventSelesai(this.suasana, this.activeRandomEvent.id, this.clockMinutes);
         this.activeRandomEvent = null;
         this.eventSpawnTimerSeconds =
           this.jedaEventDetik();
@@ -2239,6 +2280,8 @@ export class PharmacyGameEngine {
    * Di Gudang & Packing (tanpa loket pasien), keluhan pasien juga dibawa oleh staf unit terdekat.
    */
   private sampaikanEvent(ev: RandomGameEvent): void {
+    // Kejadiannya terjadi sekarang (mis. listrik padam), sebelum staf sempat datang menyampaikan
+    this.picuSuasana(ev);
     const pembicaraAsli = PEMBICARA_EVENT[ev.id] ?? "towa";
     // Pasien hanya ada di ruang tunggu Kasir (D-41): di tempat lain keluhannya dibawa staf (D-48).
     const perantara =
@@ -2685,6 +2728,7 @@ export class PharmacyGameEngine {
     this.setCanvasCursor(false);
     this.pantryModalOpen = false;
     this.activeRandomEvent = null;
+    this.suasana = null;
 
     const finalStatsSnapshot: ShiftStats = {
       tenaga: Math.round(this.stats.tenaga),
@@ -4523,26 +4567,31 @@ export class PharmacyGameEngine {
     const siklus = this.siklusSaatIni();
     const penguat = 1 + DYNAMIC_LIGHT_BALANCE.penguatSore * siklus.faktorSore;
     const t = this.worldAnimSeconds * DYNAMIC_LIGHT_BALANCE.kecepatanKedip;
+    const suasana = this.suasana;
+
+    // Hanya area yang tampak di layar (bukan seluruh dunia) agar ringan di ponsel
+    const b = this.batasDunia;
+    const x0 = Math.max(b.x0, -this.viewOffsetX - 1);
+    const y0 = Math.max(b.y0, -this.viewOffsetY - 1);
+    const x1 = Math.min(b.x1, -this.viewOffsetX + this.pandang.lebar + 1);
+    const y1 = Math.min(b.y1, -this.viewOffsetY + this.pandang.tinggi + 1);
+    const adaArea = x1 > x0 && y1 > y0;
 
     // 1) Siklus hari: satu lapisan multiply di atas seluruh area dunia yang tampak
-    if (siklus.alpha > 0) {
-      // Hanya area yang tampak di layar (bukan seluruh dunia) agar ringan di ponsel
-      const b = this.batasDunia;
-      const x0 = Math.max(b.x0, -this.viewOffsetX - 1);
-      const y0 = Math.max(b.y0, -this.viewOffsetY - 1);
-      const x1 = Math.min(b.x1, -this.viewOffsetX + this.pandang.lebar + 1);
-      const y1 = Math.min(b.y1, -this.viewOffsetY + this.pandang.tinggi + 1);
-      if (x1 > x0 && y1 > y0) {
-        ctx.save();
-        ctx.globalCompositeOperation = "multiply";
-        ctx.globalAlpha = siklus.alpha;
-        ctx.fillStyle = siklus.gaya;
-        ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
-        ctx.restore();
-      }
+    if (siklus.alpha > 0 && adaArea) {
+      ctx.save();
+      ctx.globalCompositeOperation = "multiply";
+      ctx.globalAlpha = siklus.alpha;
+      ctx.fillStyle = siklus.gaya;
+      ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+      ctx.restore();
     }
 
-    // 2) Pendar sumber cahaya stasiun (layar berkedip halus, lampu meja menguat saat sore)
+    // 2) Suasana event yang menutupi ruangan (gelap + senter, rona waspada, terang inspeksi)
+    if (suasana && adaArea) this.gambarSuasanaRuang(ctx, suasana, x0, y0, x1, y1);
+
+    // 3) Pendar sumber cahaya stasiun (layar berkedip halus, lampu meja menguat saat sore)
+    const diam = this.hintSystem.isReducedMotion();
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
     const stasiun = this.layout.stations;
@@ -4551,15 +4600,190 @@ export class PharmacyGameEngine {
       if (!st) continue;
       const jenis = jenisSumberCahaya(st.labelKey);
       if (!jenis) continue;
-      const sprite = this.ambilSpriteCahaya(jenis);
-      if (!sprite) continue;
-      const cfg = DYNAMIC_LIGHT_BALANCE.sumber[jenis];
-      const kedip = cfg.kedip > 0 ? cfg.kedip * Math.sin(t + i * 1.7) : 0;
-      ctx.globalAlpha = Math.min(0.5, (cfg.alpha + kedip) * penguat);
       const cx = (st.col + st.widthTiles / 2) * tileSize;
       const cy = gridOffsetY + (st.row + st.heightTiles * 0.4) * tileSize;
-      const r = cfg.radius;
-      ctx.drawImage(sprite, cx - r, cy - r, r * 2, r * 2);
+      const pengali = pengaliSumberCahaya(suasana, jenis);
+      const sprite = this.ambilSpriteCahaya(jenis);
+      if (sprite && pengali > 0.01) {
+        const cfg = DYNAMIC_LIGHT_BALANCE.sumber[jenis];
+        const kedip = cfg.kedip > 0 ? cfg.kedip * Math.sin(t + i * 1.7) : 0;
+        ctx.globalAlpha = Math.min(0.5, (cfg.alpha + kedip) * penguat * pengali);
+        const r = cfg.radius;
+        ctx.drawImage(sprite, cx - r, cy - r, r * 2, r * 2);
+      }
+      if (!suasana) continue;
+      if (suasana.jenis === "layar_gangguan" && jenis === "layar") {
+        // Layar yang macet berkedip kuning-jingga tidak teratur
+        const L = SUASANA_BALANCE.layarGangguan;
+        const g = this.ambilSpriteWarna("gangguan", L.warna);
+        const kedip = diam ? 0.6 : Math.abs(Math.sin(this.worldAnimSeconds * L.kecepatan + i * 2.3) * Math.sin(this.worldAnimSeconds * 3.1 + i));
+        if (g) {
+          ctx.globalAlpha = L.alpha * suasana.kekuatan * (0.25 + 0.75 * kedip);
+          ctx.drawImage(g, cx - L.radius, cy - L.radius, L.radius * 2, L.radius * 2);
+        }
+      } else if (suasana.jenis === "alarm_dingin" && jenis === "dingin") {
+        const L = SUASANA_BALANCE.alarmDingin;
+        const g = this.ambilSpriteWarna("alarm", L.warna);
+        if (g) {
+          ctx.globalAlpha = L.alpha * suasana.kekuatan * denyut(this.worldAnimSeconds, L.kecepatan, diam);
+          ctx.drawImage(g, cx - L.radius, cy - L.radius, L.radius * 2, L.radius * 2);
+        }
+      }
+    }
+    ctx.restore();
+  }
+
+  private readonly spriteSuasana = new Map<string, HTMLCanvasElement>();
+
+  /** Sprite pendar radial berwarna untuk suasana (dibuat sekali per warna). */
+  private ambilSpriteWarna(kunci: string, rgb: readonly number[]): HTMLCanvasElement | null {
+    const ada = this.spriteSuasana.get(kunci);
+    if (ada) return ada;
+    if (typeof document === "undefined") return null;
+    const k = document.createElement("canvas");
+    k.width = 64;
+    k.height = 64;
+    const c = k.getContext("2d");
+    if (!c) return null;
+    const [r, g, bl] = rgb;
+    const grad = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grad.addColorStop(0, `rgba(${r}, ${g}, ${bl}, 1)`);
+    grad.addColorStop(0.45, `rgba(${r}, ${g}, ${bl}, 0.45)`);
+    grad.addColorStop(1, `rgba(${r}, ${g}, ${bl}, 0)`);
+    c.fillStyle = grad;
+    c.fillRect(0, 0, 64, 64);
+    this.spriteSuasana.set(kunci, k);
+    return k;
+  }
+
+  /**
+   * Lubang sorot senter: tengah bening, makin ke tepi makin gelap sampai sama pekat dengan
+   * lapisan gelap di sekitarnya, sehingga sambungannya tidak terlihat.
+   */
+  private ambilSpriteSenter(): HTMLCanvasElement | null {
+    const ada = this.spriteSuasana.get("senter");
+    if (ada) return ada;
+    if (typeof document === "undefined") return null;
+    const P = SUASANA_BALANCE.padam;
+    const k = document.createElement("canvas");
+    k.width = 128;
+    k.height = 128;
+    const c = k.getContext("2d");
+    if (!c) return null;
+    const [r, g, bl] = P.warnaGelap;
+    const grad = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+    grad.addColorStop(0, `rgba(${r}, ${g}, ${bl}, 0)`);
+    grad.addColorStop(P.intiTerang, `rgba(${r}, ${g}, ${bl}, 0)`);
+    grad.addColorStop(0.75, `rgba(${r}, ${g}, ${bl}, 0.7)`);
+    grad.addColorStop(1, `rgba(${r}, ${g}, ${bl}, 1)`);
+    c.fillStyle = grad;
+    c.fillRect(0, 0, 128, 128);
+    this.spriteSuasana.set("senter", k);
+    return k;
+  }
+
+  /** Vinyet waspada: tengah bening, tepi layar berwarna (dibuat sekali per warna). */
+  private ambilSpriteVinyet(kunci: string, rgb: readonly number[]): HTMLCanvasElement | null {
+    const nama = `vinyet-${kunci}`;
+    const ada = this.spriteSuasana.get(nama);
+    if (ada) return ada;
+    if (typeof document === "undefined") return null;
+    const k = document.createElement("canvas");
+    k.width = 128;
+    k.height = 128;
+    const c = k.getContext("2d");
+    if (!c) return null;
+    const [r, g, bl] = rgb;
+    const grad = c.createRadialGradient(64, 64, 20, 64, 64, 92);
+    grad.addColorStop(0, `rgba(${r}, ${g}, ${bl}, 0)`);
+    grad.addColorStop(0.55, `rgba(${r}, ${g}, ${bl}, 0.25)`);
+    grad.addColorStop(1, `rgba(${r}, ${g}, ${bl}, 1)`);
+    c.fillStyle = grad;
+    c.fillRect(0, 0, 128, 128);
+    this.spriteSuasana.set(nama, k);
+    return k;
+  }
+
+  private gambarSuasanaRuang(
+    ctx: CanvasRenderingContext2D,
+    k: KeadaanSuasana,
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+  ): void {
+    const diam = this.hintSystem.isReducedMotion();
+    const waktu = this.worldAnimSeconds;
+    const lebar = x1 - x0;
+    const tinggi = y1 - y0;
+    ctx.save();
+    switch (k.jenis) {
+      case "padam": {
+        const P = SUASANA_BALANCE.padam;
+        const { tileSize, gridOffsetY } = CANVAS_BALANCE;
+        const arah = this.player.facing;
+        const maju = P.majuSorotTile * tileSize;
+        const dx = arah === "left" ? -maju : arah === "right" ? maju : 0;
+        const dy = arah === "up" ? -maju : arah === "down" ? maju : 0;
+        const pusatX = (this.player.x + 0.5) * tileSize + dx;
+        const pusatY = gridOffsetY + (this.player.y + 0.5) * tileSize - 10 + dy;
+        const kedip = diam ? 0 : P.kedipSenter * Math.sin(waktu * P.kecepatanKedipSenter);
+        const r = Math.round(P.radiusSenterTile * tileSize * (1 + kedip));
+        const lx = Math.round(pusatX - r);
+        const ly = Math.round(pusatY - r);
+        const sisi = r * 2;
+        const [gr, gg, gb] = P.warnaGelap;
+        ctx.globalAlpha = P.kegelapan * k.kekuatan;
+        ctx.fillStyle = `rgb(${gr}, ${gg}, ${gb})`;
+        // Empat persegi gelap di sekitar lubang sorot, lalu lubangnya sendiri
+        const atasB = Math.min(Math.max(ly, y0), y1);
+        const bawahA = Math.max(Math.min(ly + sisi, y1), y0);
+        if (atasB > y0) ctx.fillRect(x0, y0, lebar, atasB - y0);
+        if (y1 > bawahA) ctx.fillRect(x0, bawahA, lebar, y1 - bawahA);
+        if (bawahA > atasB) {
+          const kiriB = Math.min(Math.max(lx, x0), x1);
+          const kananA = Math.max(Math.min(lx + sisi, x1), x0);
+          if (kiriB > x0) ctx.fillRect(x0, atasB, kiriB - x0, bawahA - atasB);
+          if (x1 > kananA) ctx.fillRect(kananA, atasB, x1 - kananA, bawahA - atasB);
+        }
+        const lubang = this.ambilSpriteSenter();
+        if (lubang) ctx.drawImage(lubang, lx, ly, sisi, sisi);
+        // Cahaya hangat senter
+        const sorot = this.ambilSpriteWarna("sorot", P.warnaSorot);
+        if (sorot) {
+          ctx.globalCompositeOperation = "lighter";
+          ctx.globalAlpha = P.alphaSorot * k.kekuatan;
+          ctx.drawImage(sorot, lx, ly, sisi, sisi);
+        }
+        break;
+      }
+      case "tegang":
+      case "darurat":
+      case "alarm_dingin": {
+        const V =
+          k.jenis === "alarm_dingin"
+            ? { warna: SUASANA_BALANCE.alarmDingin.warna, alphaMaks: SUASANA_BALANCE.alarmDingin.vinyet, kecepatan: SUASANA_BALANCE.alarmDingin.kecepatan }
+            : SUASANA_BALANCE[k.jenis];
+        const v = this.ambilSpriteVinyet(k.jenis, V.warna);
+        if (v) {
+          ctx.globalAlpha = V.alphaMaks * k.kekuatan * (0.4 + 0.6 * denyut(waktu, V.kecepatan, diam));
+          ctx.drawImage(v, -this.viewOffsetX, -this.viewOffsetY, this.pandang.lebar, this.pandang.tinggi);
+        }
+        break;
+      }
+      case "inspeksi":
+      case "sambutan": {
+        const W = SUASANA_BALANCE[k.jenis];
+        const [r, g, bl] = W.warna;
+        ctx.globalCompositeOperation = "screen";
+        ctx.globalAlpha = W.alpha * k.kekuatan;
+        ctx.fillStyle = `rgb(${r}, ${g}, ${bl})`;
+        ctx.fillRect(x0, y0, lebar, tinggi);
+        break;
+      }
+      case "layar_gangguan":
+        // Efeknya ada pada layar stasiun (lihat pendar sumber cahaya)
+        break;
     }
     ctx.restore();
   }
