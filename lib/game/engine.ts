@@ -546,7 +546,7 @@ export class PharmacyGameEngine {
   /** Kurir yang sedang membawa kiriman dari ruangan lain ke ruangan aktif (null bila tidak ada). */
   private pengantar: PengantarKiriman | null = null;
   private jedaPengantar = 0;
-  /** Rekan kerja (mis. kurir rekan Ezra) yang sprite-nya sudah ada sehingga ikut bekerja. */
+  /** Rekan kerja (mis. Edmin, rekan Ezra) yang sprite-nya sudah ada sehingga ikut bekerja. */
   private readonly rekanAktif: RekanKerjaId[];
   private readonly penempatanStafGabungan: StaffOrVehiclePlacement[] = [];
   /** Keterangan cara staf menghubungi karakter untuk cutscene yang sedang tampil. */

@@ -12,6 +12,7 @@ beforeAll(() => {
 });
 
 interface Dalam {
+  stafDigambar(): readonly { assetId: string }[];
   pengantar: { staf: StafHidup; fase: string } | null;
   stafTetangga: Map<RoleId, { staf: StafHidup[] }>;
   petaDunia: PetaDunia;
@@ -110,7 +111,7 @@ describe("kurir berjalan sungguhan antar ruangan (tidak kembar, tidak menghilang
     expect(d.roleController.getCurrentTaskText()).not.toContain("RECEIVING DOCK");
   });
 
-  it("bila sprite kurir sudah ada, kurir yang mengantar dan Ezra tetap bekerja di Unit VAS", async () => {
+  it("bila sprite Edmin sudah ada, Edmin yang mengantar dan Ezra tetap bekerja di Unit VAS", async () => {
     const h = await buatEngineHeadless({
       role: "gudang",
       difficulty: "mudah",
@@ -119,34 +120,85 @@ describe("kurir berjalan sungguhan antar ruangan (tidak kembar, tidak menghilang
     });
     const d = h.engine as unknown as Dalam;
     const vas = d.stafTetangga.get("vas")!;
-    expect(vas.staf.some((s) => s.tokoh === "kurir")).toBe(true);
+    expect(vas.staf.some((s) => s.tokoh === "edmin")).toBe(true);
     let kurirMengantar = false;
     for (let i = 0; i < 20 * 120; i += 1) {
       h.advance(0.05);
-      if (d.pengantar?.staf.tokoh === "kurir") kurirMengantar = true;
+      if (d.pengantar?.staf.tokoh === "edmin") kurirMengantar = true;
       expect(vas.staf.find((s) => s.tokoh === "ezra")!.dipinjamLuar).toBe(false);
-      expect(lacak(d, "kurir").tempat).toBe(1);
+      expect(lacak(d, "edmin").tempat).toBe(1);
       expect(lacak(d, "ezra").tempat).toBe(1);
     }
     expect(kurirMengantar).toBe(true);
   });
 });
 
+/** Berapa kali setiap staf bernama terlihat di seluruh peta (ruangan aktif, tetangga, tamu, pengantar). */
+function hitungTerlihat(d: Dalam): Map<string, number> {
+  const jumlah = new Map<string, number>();
+  const tambah = (k: string) => jumlah.set(k, (jumlah.get(k) ?? 0) + 1);
+  for (const sv of d.stafDigambar()) {
+    if (sv.assetId.startsWith("npc-")) tambah(sv.assetId.slice(4));
+  }
+  for (const pengatur of d.stafTetangga.values()) {
+    for (const s of pengatur.staf) if (!s.dipinjamLuar) tambah(s.tokoh);
+  }
+  for (const n of d.roleController.getVisualNpcs()) {
+    for (const t of TOKOH) if (n.patientId.includes(t)) tambah(t);
+  }
+  return jumlah;
+}
+
+const TOKOH = ["don", "towa", "ciel", "sooda", "ezra", "edmin"] as const;
+const SEMUA_RUANG: RoleId[] = ["gudang", "kasir", "rawat_inap", "packing", "vas"];
+
+describe("Ezra dan Edmin tidak pernah kembar", () => {
+  for (const role of SEMUA_RUANG) {
+    it(`dari ruangan ${role}: Ezra dan Edmin masing-masing tepat satu, staf lain paling banyak satu`, async () => {
+      const h = await buatEngineHeadless({
+        role,
+        difficulty: "mudah",
+        shiftLength: "penuh",
+        assets: asetRekanTermuat(),
+      });
+      const d = h.engine as unknown as Dalam;
+      for (let i = 0; i < 20 * 45; i += 1) {
+        h.advance(0.05);
+        const n = hitungTerlihat(d);
+        expect(n.get("ezra") ?? 0).toBe(1);
+        expect(n.get("edmin") ?? 0).toBe(1);
+        for (const t of TOKOH) expect(n.get(t) ?? 0).toBeLessThanOrEqual(1);
+      }
+    });
+  }
+
+  it("tanpa sprite Edmin, Edmin tidak muncul sama sekali dan Ezra tetap satu", async () => {
+    const h = await buatEngineHeadless({ role: "vas", difficulty: "mudah", shiftLength: "penuh" });
+    const d = h.engine as unknown as Dalam;
+    for (let i = 0; i < 20 * 30; i += 1) {
+      h.advance(0.05);
+      const n = hitungTerlihat(d);
+      expect(n.get("edmin") ?? 0).toBe(0);
+      expect(n.get("ezra") ?? 0).toBe(1);
+    }
+  });
+});
+
 describe("kerja berpasangan", () => {
-  it("rekan kurir hanya ikut bila semua sprite-nya termuat", () => {
+  it("Edmin hanya ikut bila semua sprite-nya termuat", () => {
     const p = PASANGAN_KERJA[0]!;
     expect(rekanSiap(p.rekan, () => false)).toBe(false);
     expect(rekanSiap(p.rekan, () => true)).toBe(true);
     expect(pilihPengantar(p, false)).toBe("ezra");
-    expect(pilihPengantar(p, true)).toBe("kurir");
+    expect(pilihPengantar(p, true)).toBe("edmin");
   });
 
   it("rekan ditambahkan ke denah ruangannya dengan rutinitas yang sama dengan Ezra", () => {
     expect(denahDenganRekan(VAS_ROOM_LAYOUT, "vas", [])).toBe(VAS_ROOM_LAYOUT);
-    const denah = denahDenganRekan(VAS_ROOM_LAYOUT, "vas", ["kurir"]);
-    expect(denah.staffAndVehicles.some((sv) => sv.assetId === "npc-kurir")).toBe(true);
-    expect(denah.rutinitasStaf?.kurir).toEqual(VAS_ROOM_LAYOUT.rutinitasStaf?.ezra);
+    const denah = denahDenganRekan(VAS_ROOM_LAYOUT, "vas", ["edmin"]);
+    expect(denah.staffAndVehicles.some((sv) => sv.assetId === "npc-edmin")).toBe(true);
+    expect(denah.rutinitasStaf?.edmin).toEqual(VAS_ROOM_LAYOUT.rutinitasStaf?.ezra);
     // Ruangan lain tidak berubah
-    expect(denahDenganRekan(VAS_ROOM_LAYOUT, "gudang", ["kurir"])).toBe(VAS_ROOM_LAYOUT);
+    expect(denahDenganRekan(VAS_ROOM_LAYOUT, "gudang", ["edmin"])).toBe(VAS_ROOM_LAYOUT);
   });
 });

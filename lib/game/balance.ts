@@ -19,10 +19,10 @@ export const STAFF_CHARACTER_IDS: readonly StaffCharacterId[] = [
   "ezra",
 ];
 /**
- * Rekan kerja tambahan yang berpasangan dengan staf bernama (mis. kurir rekan Ezra).
+ * Rekan kerja tambahan yang berpasangan dengan staf bernama (mis. Edmin, rekan Ezra).
  * Baru aktif bila sprite-nya sudah dimasukkan pemilik ke folder aset.
  */
-export type RekanKerjaId = "kurir";
+export type RekanKerjaId = "edmin";
 /** Siapa pun yang berjalan sebagai staf hidup di ruangan: staf bernama atau rekan kerjanya. */
 export type TokohStaf = StaffCharacterId | RekanKerjaId;
 /** Semua karakter chibi yang dapat digambar sebagai NPC di kanvas. */

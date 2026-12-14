@@ -219,7 +219,7 @@ export const ID_ASET_KE_TOKOH: Readonly<Record<string, TokohStaf>> = {
   "npc-sooda": "sooda",
   "npc-ezra": "ezra",
   // Rekan kerja (aktif bila sprite-nya ada di folder aset)
-  "npc-kurir": "kurir",
+  "npc-edmin": "edmin",
 };
 
 /** Staf bernama yang bisa bicara di cutscene (rekan kerja tambahan belum punya potret/dialog). */
