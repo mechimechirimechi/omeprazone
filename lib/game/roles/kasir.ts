@@ -1734,9 +1734,12 @@ export class KasirRoleController implements RoleSessionController {
       kacau: KASIR_BALANCE.penalties.patientWalkoutKacau,
     });
     callbacks.showToast(
-      formatTemplate(dict.gameplay.toastPatientWalkout, {
-        patient: pt.patientName,
-      }),
+      formatTemplate(
+        pt.spriteId === "kahoca"
+          ? dict.gameplay.toastPatientWalkoutKahoca
+          : dict.gameplay.toastPatientWalkout,
+        { patient: pt.patientName },
+      ),
     );
 
     const wasActive = this.activePatientId === pt.id;
@@ -1855,10 +1858,15 @@ export class KasirRoleController implements RoleSessionController {
       stamina: efek.stamina,
     });
     callbacks.showToast(
-      formatTemplate(dict.lab.toastDiserahkan[bintang], {
-        pemesan: pt.patientName,
-        nama: ambilResep(pt.racikanId ?? "")?.nama ?? "",
-      }),
+      formatTemplate(
+        bintang === 1 && pt.spriteId === "kahoca"
+          ? dict.lab.toastDiserahkanKahoca1
+          : dict.lab.toastDiserahkan[bintang],
+        {
+          pemesan: pt.patientName,
+          nama: ambilResep(pt.racikanId ?? "")?.nama ?? "",
+        },
+      ),
     );
     this.removeAndSendPatientToExit(pt, this.lastWalkable, this.lastSeats);
     this.resetActiveWorkflow();

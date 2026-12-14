@@ -7,8 +7,10 @@ import { ASSET_MANIFEST, isCriticalAsset } from "@/lib/game/assets";
  * (piksel identik dengan PNG asli). Tahap 1 (sebelum tombol SAYA SUDAH SIAP) harus tetap kecil.
  * Angka sebelum Fase G: tahap 1 = 376,1 KB (21 berkas), tahap 2 = 3.891,5 KB (106 berkas).
  * Backlog kecepatan (D-28): sprite tokoh & strip ikon pindah ke tahap 2, tahap 1 tinggal ±20 KB.
+ * Skin pemain (Doc Sensei, VAS Susi, VAS Sensei) menambah 15 strip & 3 potret di tahap 2 (±800 KB),
+ * jadi anggaran total naik ke 4.800 KB. Tahap 1 tetap 40 KB.
  */
-const ANGGARAN_KB = { tahap1: 40, total: 3600 } as const;
+const ANGGARAN_KB = { tahap1: 40, total: 4800 } as const;
 
 const ukuran = (src: string) => statSync(`public${src}`).size;
 

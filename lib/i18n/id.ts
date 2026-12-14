@@ -91,18 +91,19 @@ export const idDictionary = {
     },
   },
   setup: {
-    stepCharacter: "1. Karakter",
-    stepRole: "2. Unit Farmasi",
-    stepShift: "3. Kesulitan & Shift",
-    chooseCharacterTitle: "Pegawai Farmasi Bertugas",
-    chooseCharacterHint:
-      "Saat ini karakter aktif adalah Doc Susi. Karakter lainnya hadir sebagai pasien dinamis di ruang tunggu dan loket.",
-    chooseRoleTitle: "Pilih Unit Bertugas",
-    chooseRoleHint:
-      "Setiap unit memiliki tata ruang dan alur pelayanan klinis yang berbeda.",
-    chooseShiftTitle: "Atur Tingkat Kesulitan & Durasi Shift",
-    chooseShiftHint:
-      "Seluruh shift berjalan pukul 08:00–17:00 waktu game dengan laju jam mengikuti pilihanmu.",
+    langkah: ["Karakter", "Tempat Kerja", "Kesulitan"],
+    langkahLabel: "Langkah {n} dari {total}",
+    lanjut: "Lanjut",
+    kembali: "Kembali",
+    pilihKarakterJudul: "Pilih Karakter",
+    pilihKarakterHint: "Siapa apoteker yang bertugas hari ini?",
+    jenisKelamin: { P: "Perempuan", L: "Laki-laki" },
+    pilihTempatJudul: "Pilih Tempat Bekerja",
+    pilihTempatHint:
+      "Seragam mengikuti tempat kerja: jas putih di Kasir & Rawat Inap, seragam VAS di Gudang, Unit VAS, dan Ruang Packing.",
+    seragam: { doc: "Jas putih", vas: "Seragam VAS" },
+    pilihKesulitanJudul: "Pilih Tingkat Kesulitan",
+    chooseRoleTitle: "Pilih Tempat Bekerja",
     difficultyLabel: "Tingkat Kesulitan",
     durationLabel: "Durasi Shift (08:00–17:00)",
     estimatedRealTime: "~{minutes} menit nyata",
@@ -111,12 +112,52 @@ export const idDictionary = {
     preparingSprites: "Menyiapkan sprite…",
     phaseNoticeKasir: "Mode Lengkap",
     phaseNoticeSimple: "Mode Ringkas Playable",
+    ringkasanUnit: "Tempat",
+    ringkasanKarakter: "Karakter",
+    ringkasanEstimasi: "Estimasi",
+    bersiapJudul: "Bersiap, {nama}!",
+    bersiapSub: "Hari ini kamu bertugas di {unit}.",
+    bersiapTugasJudul: "Tugasmu:",
+    bersiapMemuat: "Menyiapkan ruangan…",
+    bersiapSiap: "Siap bertugas!",
+    tugasPeran: {
+      kasir: [
+        "Panggil pasien di loket dan baca resepnya",
+        "Ambil obat yang tepat di rak, awas obat mirip (LASA)",
+        "Serahkan obat dan jawab pertanyaan pasien",
+      ],
+      gudang: [
+        "Terima kardus kiriman di Receiving Dock",
+        "Pilih batch dengan kedaluwarsa terdekat (FEFO)",
+        "Antar troli ke Unit Dispatch",
+      ],
+      rawat_inap: [
+        "Terima order dari perawat dan dokter, dahulukan STAT Order",
+        "Ambil obat Unit Dose di rak",
+        "Susun obat ke Ward Trolley",
+      ],
+      vas: [
+        "Siapkan obat untuk antrean Drive-Thru",
+        "Cocokkan nama pasien di jendela Drive-Thru",
+        "Kirim Mail Rx dan jaga obat Cold Chain",
+      ],
+      packing: [
+        "Cuci tangan dan pakai PPE di Handwash Station",
+        "Hitung tablet dengan tepat di Packing Table",
+        "Kirim kemasan ke Ready Tray",
+      ],
+    },
   },
   characters: {
     susi: {
       name: "Doc Susi",
       title: "Clinical Pharmacist",
       bio: "Teliti melakukan Prescription (Rx) Screening, akurat dalam Medication Dispensing, dan ramah saat Patient Counseling.",
+    },
+    sensei: {
+      name: "Doc Sensei",
+      title: "Clinical Pharmacist",
+      bio: "Tenang di jam sibuk, cekatan menyiapkan obat, dan sabar menjelaskan aturan pakai kepada pasien.",
     },
   },
   roles: {
@@ -302,6 +343,8 @@ export const idDictionary = {
       "Waktu habis! Pasien bingung karena tidak mendapat penjelasan tepat waktu.",
     toastPatientWalkout:
       "{patient} kecewa menunggu terlalu lama dan meninggalkan antrean!",
+    toastPatientWalkoutKahoca:
+      "{patient} pamit sambil tersenyum, \"Aku penasaran obatku, nanti aku balik lagi ya!\" Antrean terlalu lama.",
     toastLoket2Dibuka:
       "Antrean ramai: Doc Towa membuka loket DISPENSING 2 untuk membantu.",
     toastLoket2Selesai: "Doc Towa selesai melayani {patient} di loket 2.",
@@ -370,6 +413,8 @@ export const idDictionary = {
       "Belum ada permintaan aktif — tunggu sebentar hingga order berikutnya masuk.",
     toastOrderExpired:
       "Permintaan {code} ({target}) terlambat diproses dan memicu komplain unit!",
+    toastOrderExpiredKahoca:
+      "Permintaan {code} untuk {target} terlambat diproses. {target} riang bertanya kapan siap, tapi unit tetap mencatat keterlambatannya.",
     gudangTaskReceiveDock:
       "Kurir Ezra tiba! Periksa kiriman kardus obat di RECEIVING DOCK ({code})",
     gudangTaskPickFefo:
@@ -1103,6 +1148,8 @@ export const idDictionary = {
       2: "{pemesan} menerima racikan {nama} (2★).",
       3: "Racikan sempurna! {pemesan} senang dengan {nama} (3★).",
     },
+    toastDiserahkanKahoca1:
+      "{pemesan} mengamati racikan {nama} dengan penasaran, \"Kok bentuknya beda ya? Seru!\" (1★).",
     tujuanLoket: "loket",
     tujuanTray: "Ready Tray",
     taskRacik: "Racik {nama} di Lab Racik untuk {pemesan}",

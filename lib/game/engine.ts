@@ -42,7 +42,10 @@ import {
   STAT_BALANCE,
   TUTORIAL_BALANCE,
   PERABOT_MELEBAR,
+  spritePemain,
+  type SpritePemainId,
 } from "./balance";
+import { teksEventUntukPembicara } from "./kahoca";
 import {
   PEMBICARA_EVENT,
   cariEventKampanye,
@@ -329,6 +332,8 @@ export class PharmacyGameEngine {
   private assets: AssetRegistry;
 
   private character: CharacterId;
+  /** Sprite pemain sesuai seragam tempat kerja (doc / VAS). */
+  private spriteKarakter: SpritePemainId = "susi";
   private role: RoleId;
   private difficulty: DifficultyId;
   private shiftLength: ShiftLengthId;
@@ -523,6 +528,7 @@ export class PharmacyGameEngine {
     this.assets = options.assets;
     this.character = options.character;
     this.role = options.role;
+    this.spriteKarakter = spritePemain(options.character, options.role);
     this.difficulty = options.difficulty;
     this.shiftLength = options.shiftLength;
     this.locale = options.locale;
@@ -868,8 +874,8 @@ export class PharmacyGameEngine {
     ev: RandomGameEvent,
     opsi: { pembicara?: ChibiCharacterId; keterangan?: string | null } = {},
   ): void {
-    this.activeRandomEvent = ev;
     this.activeEventSpeaker = opsi.pembicara ?? this.resolveEventSpeaker(ev);
+    this.activeRandomEvent = teksEventUntukPembicara(ev, this.activeEventSpeaker);
     this.keteranganEvent = opsi.keterangan ?? null;
     const limit =
       EVENT_BALANCE.choiceTimeoutSeconds[this.difficulty] *
@@ -5746,7 +5752,7 @@ export class PharmacyGameEngine {
     const py = gridOffsetY + this.player.y * tileSize;
 
     const assetId = getCharacterAssetId(
-      this.character,
+      this.spriteKarakter,
       this.player.facing,
       this.player.moving,
     );
