@@ -1,15 +1,18 @@
 "use client";
 
+import { AnimatePresence } from "framer-motion";
 import { useCallback, useEffect, useRef } from "react";
 import type { AssetRegistry } from "@/lib/game/assets";
-import { TUTORIAL_BALANCE } from "@/lib/game/balance";
-import { PharmacyGameEngine } from "@/lib/game/engine";
+import { STAFF_CHARACTER_IDS, type StaffCharacterId, TUTORIAL_BALANCE } from "@/lib/game/balance";
+import { type HasilBantuanUnit, PharmacyGameEngine } from "@/lib/game/engine";
 import type { GameplayModalAction } from "@/lib/game/gameplay-types";
 import { fetchShiftSessionToken } from "@/lib/game/leaderboard-client";
 import { useGameStore } from "@/lib/store/game-store";
+import { useKampanyeStore } from "@/lib/store/kampanye-store";
 import { siapkanFontKanvas } from "@/lib/game/font-kanvas";
 import { lepasWakeLock, mintaWakeLock } from "@/lib/game/perangkat";
 import { GameHud } from "./GameHud";
+import { PonselGame } from "./PonselGame";
 import { TouchControls } from "./TouchControls";
 
 export type ModalKeyCodeHandler = (
@@ -45,14 +48,19 @@ export function GameStage({ assetRegistry }: GameStageProps) {
     if (!canvas) return;
 
     const storeSnapshot = useGameStore.getState();
+    // Mode "7 Hari di Apotek": kesulitan efektif & aturan hari berjalan (null = shift bebas).
+    const aturanHari = tutorialMode ? null : useKampanyeStore.getState().aturanHariIni();
+    useKampanyeStore.setState({ hasilTerakhir: null });
+    const tingkatShift = aturanHari?.tingkat ?? selectedDifficulty;
     const engine = new PharmacyGameEngine({
       canvas,
       assets: assetRegistry,
       character: selectedCharacter,
       role: tutorialMode ? TUTORIAL_BALANCE.role : selectedRole,
-      difficulty: tutorialMode
-        ? TUTORIAL_BALANCE.difficulty
-        : selectedDifficulty,
+      difficulty: tutorialMode ? TUTORIAL_BALANCE.difficulty : tingkatShift,
+      kampanye: aturanHari,
+      onHariKampanyeSelesai: (hasil) =>
+        useKampanyeStore.getState().catatHari({ role: selectedRole, ...hasil }),
       shiftLength: tutorialMode
         ? TUTORIAL_BALANCE.shiftLength
         : selectedShiftLength,
@@ -95,7 +103,7 @@ export function GameStage({ assetRegistry }: GameStageProps) {
     if (!tutorialMode) {
       void fetchShiftSessionToken(
         selectedRole,
-        selectedDifficulty,
+        tingkatShift,
         selectedShiftLength,
       );
     }
@@ -147,6 +155,25 @@ export function GameStage({ assetRegistry }: GameStageProps) {
     if (!engine) return;
     engine.setPaused(!engine.isPaused());
   }, []);
+
+  const ponselTerbuka = useGameStore((s) => s.activeModal === "ponsel");
+  const ponselAngkat = useCallback(() => engineRef.current?.angkatPonsel(), []);
+  const ponselTurunkan = useCallback(() => engineRef.current?.turunkanPonsel(), []);
+  const ponselHubungi = useCallback(
+    (staf: StaffCharacterId): HasilBantuanUnit =>
+      engineRef.current?.hubungiUnit(staf) ?? { ok: false, alasan: "selesai", sisaDetik: 0 },
+    [],
+  );
+  const ponselJeda = useCallback(
+    () =>
+      engineRef.current?.sisaJedaBantuan() ??
+      (Object.fromEntries(STAFF_CHARACTER_IDS.map((id) => [id, 0])) as Record<StaffCharacterId, number>),
+    [],
+  );
+  const ponselBukaBuku = useCallback(() => {
+    engineRef.current?.dispatchModalAction({ type: "buka_buku_resep" });
+  }, []);
+  const ponselKeluar = useCallback(() => setScreen("menu"), [setScreen]);
 
   const handleModalAction = useCallback((action: GameplayModalAction) => {
     engineRef.current?.dispatchModalAction(action);
@@ -257,6 +284,22 @@ export function GameStage({ assetRegistry }: GameStageProps) {
         onRecipeBook={adaLabRacik ? handleRecipeBook : undefined}
         recipeGlow={resepBaru}
       />
+
+      <AnimatePresence>
+        {ponselTerbuka ? (
+          <PonselGame
+            key="ponsel"
+            onAngkat={ponselAngkat}
+            onTurunkan={ponselTurunkan}
+            hubungiUnit={ponselHubungi}
+            sisaJedaBantuan={ponselJeda}
+            onBukaBukuResep={ponselBukaBuku}
+            onJeda={handleTogglePause}
+            onKeluar={ponselKeluar}
+            onTutorial={startTutorial}
+          />
+        ) : null}
+      </AnimatePresence>
     </div>
   );
 }

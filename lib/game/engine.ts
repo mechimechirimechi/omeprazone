@@ -22,11 +22,13 @@ import {
   type CharacterId,
   type DifficultyId,
   EVENT_BALANCE,
+  PONSEL_BALANCE,
   getGameMinutesPerRealSecond,
   MOVEMENT_BALANCE,
   NPC_SADAR_BALANCE,
   type ChibiCharacterId,
   type StaffCharacterId,
+  STAFF_CHARACTER_IDS,
   PATIENT_CHARACTER_IDS,
   type PatientCharacterId,
   PHONE_BALANCE,
@@ -42,6 +44,7 @@ import {
 } from "./balance";
 import {
   PEMBICARA_EVENT,
+  cariEventKampanye,
   pickNextRandomEvent,
   RANDOM_EVENTS,
   type RandomGameEvent,
@@ -167,6 +170,7 @@ import {
 } from "./tutorial";
 import { ambilTeks, formatTeks, type Locale } from "@/lib/teks";
 import type { HudSnapshot } from "@/lib/store/game-store";
+import type { AturanHariKampanye } from "./kampanye";
 
 export interface EngineInitOptions {
   canvas: HTMLCanvasElement;
@@ -198,7 +202,16 @@ export interface EngineInitOptions {
   progresResep?: ProgresResep;
   /** Dipanggil setiap kali progres buku resep berubah (pencapaian baru). */
   onProgresResep?: (progres: ProgresResep) => void;
+  /** Aturan hari kampanye "7 Hari di Apotek" (null/absen = shift bebas). */
+  kampanye?: AturanHariKampanye | null;
+  /** Dipanggil sekali ketika hari kampanye berakhir (tamat jam atau akhir dini). */
+  onHariKampanyeSelesai?: (hasil: { skor: number; bintang: 0 | 1 | 2 | 3; akhirDini: boolean }) => void;
 }
+
+/** Hasil meminta bantuan unit lewat HP. */
+export type HasilBantuanUnit =
+  | { ok: true; pesan: string }
+  | { ok: false; alasan: "jeda" | "selesai"; sisaDetik: number };
 
 interface MutablePlayer {
   x: number;
@@ -371,6 +384,15 @@ export class PharmacyGameEngine {
   private resepBaruBelumDilihat = false;
   /** Detik permainan berjalan (tanpa jeda), dipakai mengukur lama meracik. */
   private detikBermain = 0;
+  /** Kampanye 7 hari: aturan hari ini & status event khusus. */
+  private readonly kampanye: AturanHariKampanye | null;
+  private readonly onHariKampanyeSelesai: EngineInitOptions["onHariKampanyeSelesai"];
+  private eventKhususTerjadi = false;
+  /** HP dalam game: waktu mulai animasi angkat/turun (ms performa) & arahnya. */
+  private ponselDiangkat = false;
+  private ponselAnimMulaiMs: number | null = null;
+  /** Detik bermain saat tiap unit terakhir dimintai bantuan lewat HP. */
+  private readonly bantuanTerakhir = new Map<StaffCharacterId, number>();
   /** Detik bermain saat tiap pasien dilayani / tiap kesalahan (log aksi untuk validasi skor server). */
   private readonly waktuLayani: number[] = [];
   private readonly waktuSalah: number[] = [];
@@ -500,6 +522,8 @@ export class PharmacyGameEngine {
     this.onHudSnapshot = options.onHudSnapshot;
     this.progresResep = options.progresResep ?? progresKosong();
     this.onProgresResep = options.onProgresResep;
+    this.kampanye = this.isTutorial ? null : (options.kampanye ?? null);
+    this.onHariKampanyeSelesai = options.onHariKampanyeSelesai;
 
     this.layout = getRoleRoomLayout(this.role);
     this.walkable = buildWalkableMatrix(this.layout);
@@ -828,7 +852,9 @@ export class PharmacyGameEngine {
     this.activeRandomEvent = ev;
     this.activeEventSpeaker = opsi.pembicara ?? this.resolveEventSpeaker(ev);
     this.keteranganEvent = opsi.keterangan ?? null;
-    const limit = EVENT_BALANCE.choiceTimeoutSeconds[this.difficulty];
+    const limit =
+      EVENT_BALANCE.choiceTimeoutSeconds[this.difficulty] *
+      (this.kampanye?.pengaliWaktuPilih ?? 1);
     this.eventDecisionTotalSeconds = limit;
     this.eventDecisionRemainingSeconds = limit;
     this.keyboardInput.clearAll();
@@ -940,7 +966,7 @@ export class PharmacyGameEngine {
         this.pendingPhoneEvent = null;
         this.peneleponTertunda = null;
         this.eventSpawnTimerSeconds =
-          EVENT_BALANCE.minIntervalSeconds[this.difficulty];
+          this.jedaEventDetik();
       } else if (sumber === "peran") {
         this.roleController.onPhoneCallMissed?.(this.controllerCallbacks);
       }
@@ -1350,7 +1376,7 @@ export class PharmacyGameEngine {
       this.activeRandomEvent = null;
       this.eventSpawnTimerSeconds = this.tutorial
         ? Number.POSITIVE_INFINITY
-        : EVENT_BALANCE.minIntervalSeconds[this.difficulty];
+        : this.jedaEventDetik();
       if (picked) {
         this.emitTutorialEvent("pilih-event", picked.id);
       }
@@ -2064,6 +2090,92 @@ export class PharmacyGameEngine {
     }
   }
 
+  /** Jeda antarevent acak; kampanye memakai pengali hari. */
+  private jedaEventDetik(): number {
+    return (
+      EVENT_BALANCE.minIntervalSeconds[this.difficulty] *
+      (this.kampanye?.pengaliJedaEvent ?? 1)
+    );
+  }
+
+  private temaEvent(): { ids: readonly string[]; bobot: number } | undefined {
+    if (!this.kampanye) return undefined;
+    return { ids: this.kampanye.eventTema, bobot: this.kampanye.bobotTema };
+  }
+
+  /** Hari kampanye yang sedang dimainkan (null = shift bebas). */
+  public hariKampanye(): number | null {
+    return this.kampanye?.hari ?? null;
+  }
+
+  // ===========================================================================
+  // HP DALAM GAME
+  // ===========================================================================
+
+  /** Karakter berhenti dan mengangkat HP ke depan wajah (animasi di kanvas). */
+  public angkatPonsel(): void {
+    if (this.shiftEnded) return;
+    this.player.path = [];
+    this.player.pendingStation = null;
+    this.player.pendingCustomAction = null;
+    this.player.moving = false;
+    this.targetMarker = null;
+    this.keyboardInput.clearAll();
+    this.inputGerak.bersihkan();
+    this.player.facing = "down";
+    this.ponselDiangkat = true;
+    this.ponselAnimMulaiMs = performance.now();
+  }
+
+  /** HP diturunkan kembali (animasi kebalikan). */
+  public turunkanPonsel(): void {
+    if (!this.ponselDiangkat) return;
+    this.ponselDiangkat = false;
+    this.ponselAnimMulaiMs = performance.now();
+  }
+
+  /** 0 = HP di saku, 1 = HP di depan wajah. Dihitung dari jam nyata (kanvas tetap digambar saat jeda). */
+  public progresPonsel(nowMs: number = performance.now()): number {
+    if (this.ponselAnimMulaiMs === null) return 0;
+    const dur = this.ponselDiangkat ? PONSEL_BALANCE.angkatMs : PONSEL_BALANCE.turunMs;
+    const t = Math.min(1, Math.max(0, (nowMs - this.ponselAnimMulaiMs) / dur));
+    if (!this.ponselDiangkat && t >= 1) {
+      this.ponselAnimMulaiMs = null;
+      return 0;
+    }
+    return this.ponselDiangkat ? t : 1 - t;
+  }
+
+  /** Sisa jeda (detik) sebelum tiap unit bisa dimintai bantuan lagi. */
+  public sisaJedaBantuan(): Record<StaffCharacterId, number> {
+    const hasil = {} as Record<StaffCharacterId, number>;
+    for (const id of STAFF_CHARACTER_IDS) {
+      const t = this.bantuanTerakhir.get(id);
+      hasil[id] =
+        t === undefined
+          ? 0
+          : Math.max(0, Math.ceil(PONSEL_BALANCE.jedaBantuanDetik - (this.detikBermain - t)));
+    }
+    return hasil;
+  }
+
+  /** Minta bantuan unit lain lewat HP: efek stat kecil, sekali per jeda untuk tiap unit. */
+  public hubungiUnit(staf: StaffCharacterId): HasilBantuanUnit {
+    if (this.shiftEnded) return { ok: false, alasan: "selesai", sisaDetik: 0 };
+    const sisa = this.sisaJedaBantuan()[staf];
+    if (sisa > 0) return { ok: false, alasan: "jeda", sisaDetik: sisa };
+    this.bantuanTerakhir.set(staf, this.detikBermain);
+    applyStatDelta(this.stats, PONSEL_BALANCE.bantuan[staf]);
+    const d = ambilTeks(this.locale);
+    const pesan = d.ponsel.kontak.hasil[staf];
+    this.showToast(pesan);
+    playGameSfx("counseling_ok", this.getSfxVolume());
+    this.checkAndHandleGameOver();
+    this.forceNextHudSync = true;
+    this.emitHudSnapshot();
+    return { ok: true, pesan };
+  }
+
   private updateRandomEvents(dt: number): void {
     const dict = ambilTeks(this.locale);
 
@@ -2079,7 +2191,7 @@ export class PharmacyGameEngine {
         applyStatDelta(this.stats, EVENT_BALANCE.timeoutPenalty);
         this.activeRandomEvent = null;
         this.eventSpawnTimerSeconds =
-          EVENT_BALANCE.minIntervalSeconds[this.difficulty];
+          this.jedaEventDetik();
         this.showToast(dict.gameplay.toastEventTimeout);
         this.checkAndHandleGameOver();
         this.forceNextHudSync = true;
@@ -2097,9 +2209,24 @@ export class PharmacyGameEngine {
     // Staf sedang berjalan menyampaikan kebutuhan / masih bicara: tunda event berikutnya
     if (this.pengaturStaf?.adaTugasPesan() || this.adaTugasPesanJauh()) return;
 
+    // Kampanye: event khusus hari ini pasti terjadi begitu jamnya tiba
+    if (
+      this.kampanye &&
+      !this.eventKhususTerjadi &&
+      this.clockMinutes >= this.kampanye.jamEventKhusus
+    ) {
+      const khusus = cariEventKampanye(this.kampanye.eventKhususId);
+      this.eventKhususTerjadi = true;
+      if (khusus) {
+        this.lastRandomEventId = khusus.id;
+        this.sampaikanEvent(khusus);
+        return;
+      }
+    }
+
     this.eventSpawnTimerSeconds -= dt;
     if (this.eventSpawnTimerSeconds <= 0) {
-      const ev = pickNextRandomEvent(this.lastRandomEventId);
+      const ev = pickNextRandomEvent(this.lastRandomEventId, Math.random, this.temaEvent());
       this.lastRandomEventId = ev.id;
       this.sampaikanEvent(ev);
     }
@@ -2623,6 +2750,14 @@ export class PharmacyGameEngine {
         waktuSalah: [...this.waktuSalah],
       },
     };
+
+    if (this.kampanye) {
+      this.onHariKampanyeSelesai?.({
+        skor: scoreBreakdown.finalScore,
+        bintang: scoreBreakdown.stars,
+        akhirDini: earlyReason !== null,
+      });
+    }
 
     this.emitHudSnapshot();
   }
@@ -5370,6 +5505,35 @@ export class PharmacyGameEngine {
     return this.paketStafSementara;
   }
 
+  /** HP piksel kecil di tangan karakter; `p` 0..1 = tangan → depan wajah. */
+  private gambarPonselDiTangan(
+    ctx: CanvasRenderingContext2D,
+    drawX: number,
+    drawY: number,
+    renderSize: number,
+    p: number,
+  ): void {
+    const { lebar, tinggi, tangan, wajah } = PONSEL_BALANCE.gambar;
+    const ax = tangan.x + (wajah.x - tangan.x) * p;
+    const ay = tangan.y + (wajah.y - tangan.y) * p;
+    const x = Math.round(drawX + renderSize * ax - lebar / 2);
+    const y = Math.round(drawY + renderSize * ay - tinggi / 2);
+    ctx.save();
+    ctx.fillStyle = "#121526";
+    ctx.fillRect(x, y, lebar, tinggi);
+    ctx.fillStyle = p > 0.6 ? "#B9F3E4" : "#5E6B8C";
+    ctx.fillRect(x + 2, y + 2, lebar - 4, tinggi - 5);
+    ctx.fillStyle = "#F2C94C";
+    ctx.fillRect(x + Math.floor(lebar / 2) - 1, y + tinggi - 2, 2, 1);
+    if (p > 0.6) {
+      // Pendar layar ke wajah
+      ctx.globalAlpha = 0.18 * p;
+      ctx.fillStyle = "#B9F3E4";
+      ctx.fillRect(x - 3, y - 5, lebar + 6, 5);
+    }
+    ctx.restore();
+  }
+
   private renderPlayer(ctx: CanvasRenderingContext2D): void {
     const { tileSize, gridOffsetY, playerWalkAnimFps, playerIdleAnimFps } =
       CANVAS_BALANCE;
@@ -5428,6 +5592,10 @@ export class PharmacyGameEngine {
         "tel",
       );
     }
+
+    // HP dalam game: dari tangan naik ke depan wajah, layar menyala biru muda
+    const pPonsel = this.progresPonsel();
+    if (pPonsel > 0) this.gambarPonselDiTangan(ctx, drawX, drawY, renderSize, pPonsel);
 
     // Indikator kotak obat yang sedang dibawa Doc Susi
     const carried = this.roleController.getCarriedItemBadge();

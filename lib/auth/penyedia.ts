@@ -3,7 +3,15 @@
  * Produksi: Supabase Auth + tabel Supabase (lihat `supabase/migrations/0002_auth_progress.sql`).
  * Tes/e2e lokal tanpa Supabase: penyedia memori (hanya bila `E2E_ALLOW=1` atau di Vitest), TIDAK PERNAH di produksi.
  */
+import type { SimpananKampanye } from "@/lib/game/kampanye";
 import type { ProgresResep } from "@/lib/game/resep-progress";
+
+/** Baris simpanan kampanye. `data` mentah: selalu dinormalisasi sebelum dipakai. */
+export interface BarisKampanye {
+  data: unknown;
+  autoSimpan: boolean;
+  diperbarui: string;
+}
 
 export interface SesiToken {
   akses: string;
@@ -32,6 +40,9 @@ export interface PenyediaAuth {
   simpanProgres(userId: string, progres: ProgresResep, resepTerbuka: readonly string[]): Promise<boolean>;
   /** Hapus akun beserta profil & progres (cascade). Semua sesi ikut tidak berlaku. */
   hapusAkun(userId: string): Promise<boolean>;
+  /** Simpanan kampanye 7 hari milik akun (null = belum pernah disimpan). */
+  muatKampanye(userId: string): Promise<BarisKampanye | null>;
+  simpanKampanye(userId: string, data: SimpananKampanye | null, autoSimpan: boolean): Promise<string | null>;
 }
 
 export interface PenyimpanBatasLaju {

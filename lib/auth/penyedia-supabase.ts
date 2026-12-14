@@ -5,6 +5,7 @@
  * Tidak pernah mencatat password, hash, atau token ke log.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { SimpananKampanye } from "@/lib/game/kampanye";
 import type { ProgresResep } from "@/lib/game/resep-progress";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/server";
 import { emailSintetis } from "./aturan";
@@ -142,8 +143,27 @@ class AuthSupabase implements PenyediaAuth {
     return !error;
   }
 
+  async muatKampanye(userId: string) {
+    const { data, error } = await klien()
+      .from("campaign_saves")
+      .select("data, auto_save, updated_at")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (error || !data) return null;
+    const d = data as { data?: unknown; auto_save?: boolean; updated_at?: string };
+    return { data: d.data ?? null, autoSimpan: d.auto_save === true, diperbarui: String(d.updated_at ?? "") };
+  }
+
+  async simpanKampanye(userId: string, data: SimpananKampanye | null, autoSimpan: boolean) {
+    const diperbarui = new Date().toISOString();
+    const { error } = await klien()
+      .from("campaign_saves")
+      .upsert({ user_id: userId, data, auto_save: autoSimpan, updated_at: diperbarui }, { onConflict: "user_id" });
+    return error ? null : diperbarui;
+  }
+
   async hapusAkun(userId: string) {
-    // profiles, player_progress, admin_users ikut terhapus (on delete cascade di migrasi 0002/0003).
+    // profiles, player_progress, admin_users, campaign_saves ikut terhapus (on delete cascade di migrasi 0002/0003/0005).
     const { error } = await klien().auth.admin.deleteUser(userId);
     return !error;
   }

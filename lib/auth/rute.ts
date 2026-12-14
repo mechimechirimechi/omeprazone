@@ -7,6 +7,7 @@
  * sesi baru setiap login (sesi lama dicabut), cookie HttpOnly, semua jawaban no-store.
  */
 import type { NextRequest } from "next/server";
+import { normalisasiKampanye } from "@/lib/game/kampanye";
 import { gabungProgres, normalisasiProgres, resepTerbuka } from "@/lib/game/resep-progress";
 import { ambilTeks, formatTeks } from "@/lib/teks";
 import {
@@ -20,7 +21,8 @@ import { asalSama, bacaJsonAman, galat, hashKunci, ipKlien, jawabJson } from "./
 import { BATAS_AUTH, NAMA_COOKIE_AKSES } from "./konfigurasi";
 import { ambilLayananAkun } from "./layanan";
 import type { LayananAkun } from "./penyedia";
-import { skemaGantiPassword, skemaHapusAkun, skemaKredensial, skemaProgres } from "./skema";
+import { idPemainDari } from "./id-pemain";
+import { skemaGantiPassword, skemaHapusAkun, skemaKampanye, skemaKredensial, skemaProgres } from "./skema";
 import { ambilSesi, hapusCookieSesi, pasangCookieSesi } from "./sesi";
 
 const T = () => ambilTeks().akun;
@@ -244,6 +246,43 @@ export const tanganiSimpanProgres: Tangani = async (req, l) => {
   const gabung = gabungProgres(tersimpan, normalisasiProgres(p.data));
   if (!(await l.auth.simpanProgres(sesi.userId, gabung, resepTerbuka(gabung)))) return layananSibuk();
   const res = jawabJson({ progres: gabung, resepTerbuka: resepTerbuka(gabung) });
+  if (sesi.sesiBaru) pasangCookieSesi(res, sesi.sesiBaru);
+  return res;
+};
+
+/** GET /api/kampanye — simpanan kampanye 7 hari + preferensi simpan otomatis + ID pemain. */
+export const tanganiMuatKampanye: Tangani = async (req, l) => {
+  const sesi = await ambilSesi(req, l);
+  if (!sesi) return galat(T().galat.perluMasuk, 401);
+  const baris = await l.auth.muatKampanye(sesi.userId);
+  const res = jawabJson({
+    kampanye: baris ? normalisasiKampanye(baris.data) : null,
+    autoSimpan: baris?.autoSimpan ?? false,
+    diperbarui: baris?.diperbarui || null,
+    idPemain: idPemainDari(sesi.userId),
+  });
+  if (sesi.sesiBaru) pasangCookieSesi(res, sesi.sesiBaru);
+  return res;
+};
+
+/** PUT /api/kampanye — simpan manual/otomatis. Isi divalidasi ketat lalu dinormalisasi; bentuk aneh ditolak 400. */
+export const tanganiSimpanKampanye: Tangani = async (req, l) => {
+  const badan = await bacaJsonAman(req);
+  if (!badan.ok) return badan.respons;
+  const sesi = await ambilSesi(req, l);
+  if (!sesi) return galat(T().galat.perluMasuk, 401);
+  const p = skemaKampanye.safeParse(badan.data);
+  if (!p.success) return galat(T().galat.permintaan, 400);
+  const kampanye = p.data.kampanye === null ? null : normalisasiKampanye(p.data.kampanye);
+  if (p.data.kampanye !== null && !kampanye) return galat(T().galat.permintaan, 400);
+
+  const b = BATAS_AUTH.kampanyePerAkun;
+  const tunggu = await l.batas.periksa(`kampanye:user:${hashKunci(sesi.userId)}`, b.jendelaDetik, b.maks, true);
+  if (tunggu > 0) return terlaluBanyak(tunggu);
+
+  const diperbarui = await l.auth.simpanKampanye(sesi.userId, kampanye, p.data.autoSimpan);
+  if (!diperbarui) return layananSibuk();
+  const res = jawabJson({ kampanye, autoSimpan: p.data.autoSimpan, diperbarui, idPemain: idPemainDari(sesi.userId) });
   if (sesi.sesiBaru) pasangCookieSesi(res, sesi.sesiBaru);
   return res;
 };

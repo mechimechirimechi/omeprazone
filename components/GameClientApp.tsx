@@ -165,7 +165,7 @@ export function GameClientApp() {
         (screen === "playing" &&
           !paused &&
           !hasRecap &&
-          activeModal === "none"));
+          (activeModal === "none" || activeModal === "ponsel")));
     syncBackgroundMusic({
       active: bgmActive,
       musicVolumePercent: isMuted ? 0 : musicVolume,
@@ -206,7 +206,7 @@ export function GameClientApp() {
         <MotionHost>
           {screen === "setup" && <ShiftSetup />}
           {screen === "playing" && <GameStage assetRegistry={assetRegistry} />}
-          {activeModal !== "none" && <MenuModals />}
+          {activeModal !== "none" && activeModal !== "ponsel" && <MenuModals />}
         </MotionHost>
       ) : null}
       <TiraiTransisi />

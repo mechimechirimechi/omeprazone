@@ -5,9 +5,11 @@
  */
 import { randomBytes, randomUUID, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
+import type { SimpananKampanye } from "@/lib/game/kampanye";
 import type { ProgresResep } from "@/lib/game/resep-progress";
 import type {
   AksiAudit,
+  BarisKampanye,
   BarisAudit,
   BarisSkor,
   BarisSkorAdmin,
@@ -38,6 +40,7 @@ class AuthMemori implements PenyediaAuth {
   private akses = new Map<string, { userId: string; berakhir: number }>();
   private segar = new Map<string, string>();
   private progres = new Map<string, { progres: ProgresResep; resep: readonly string[] }>();
+  private kampanye = new Map<string, BarisKampanye>();
   private garamPalsu = randomBytes(16);
   private hashPalsu: Promise<Buffer> = hashPassword("password-palsu-untuk-waktu-sama", this.garamPalsu);
 
@@ -137,6 +140,7 @@ class AuthMemori implements PenyediaAuth {
     this.penggunaId.delete(userId);
     this.akun.delete(p.username);
     this.progres.delete(userId);
+    this.kampanye.delete(userId);
     return true;
   }
 
@@ -147,6 +151,18 @@ class AuthMemori implements PenyediaAuth {
   async simpanProgres(userId: string, progres: ProgresResep, resep: readonly string[]) {
     this.progres.set(userId, { progres, resep });
     return true;
+  }
+
+  async muatKampanye(userId: string) {
+    const b = this.kampanye.get(userId);
+    return b ? { ...b, data: structuredClone(b.data) } : null;
+  }
+
+  async simpanKampanye(userId: string, data: SimpananKampanye | null, autoSimpan: boolean) {
+    if (!this.penggunaId.has(userId)) return null;
+    const diperbarui = new Date().toISOString();
+    this.kampanye.set(userId, { data: structuredClone(data), autoSimpan, diperbarui });
+    return diperbarui;
   }
 }
 

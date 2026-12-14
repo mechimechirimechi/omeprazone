@@ -10,10 +10,13 @@ import {
   tanganiHapusAkun,
   tanganiKeluar,
   tanganiMasuk,
+  tanganiMuatKampanye,
   tanganiMuatProgres,
   tanganiSaya,
+  tanganiSimpanKampanye,
   tanganiSimpanProgres,
 } from "@/lib/auth/rute";
+import { BATAS_AUTH } from "@/lib/auth/konfigurasi";
 import { BADAN_MAKS_BYTE } from "@/lib/auth/http";
 import { NAMA_COOKIE_AKSES, NAMA_COOKIE_SEGAR } from "@/lib/auth/konfigurasi";
 import type { LayananAkun } from "@/lib/auth/penyedia";
@@ -229,6 +232,71 @@ describe("progres akun", () => {
   });
 });
 
+describe("simpanan kampanye 7 hari (/api/kampanye)", () => {
+  const muat = (cookie: Record<string, string>) => denganLayanan(tanganiMuatKampanye, l)(permintaan("/api/kampanye", { cookie }));
+  const simpan = (cookie: Record<string, string>, badan: unknown, origin?: string | null) =>
+    denganLayanan(tanganiSimpanKampanye, l)(permintaan("/api/kampanye", { metode: "PUT", badan, cookie, origin }));
+  const kampanye = (n: number, tingkatDasar = "mudah") => ({
+    versi: 1,
+    tingkatDasar,
+    riwayat: Array.from({ length: n }, () => ({ role: "kasir", skor: 1200, bintang: 2 })),
+  });
+
+  it("tamu tidak bisa memuat atau menyimpan", async () => {
+    expect((await muat({})).status).toBe(401);
+    expect((await simpan({}, { kampanye: kampanye(1), autoSimpan: false })).status).toBe(401);
+  });
+
+  it("simpan lalu muat: data dinormalisasi server, preferensi otomatis ikut tersimpan, ID pemain 9 digit stabil", async () => {
+    const c = cookieDari(await daftar("apoteker_kamp"));
+    const kosong = await json(await muat(c));
+    expect(kosong.kampanye).toBeNull();
+    expect(kosong.autoSimpan).toBe(false);
+    expect(String(kosong.idPemain)).toMatch(/^[1-9]\d{8}$/);
+    const r = await simpan(c, { kampanye: { ...kampanye(2), riwayat: [{ hari: 7, role: "vas", skor: 1, bintang: 3 }, { role: "kasir", skor: 5, bintang: 0 }] }, autoSimpan: true });
+    expect(r.status).toBe(200);
+    const isi = await json(await muat(c));
+    expect(isi.autoSimpan).toBe(true);
+    expect(isi.idPemain).toBe(kosong.idPemain);
+    expect((isi.kampanye as { riwayat: { hari: number }[] }).riwayat.map((h) => h.hari)).toEqual([1, 2]);
+    expect((await simpan(c, { kampanye: null, autoSimpan: false })).status).toBe(200);
+    expect((await json(await muat(c))).kampanye).toBeNull();
+  });
+
+  it("skema ketat: kunci asing, hari > 7, role/tingkat asing, skor di luar batas ditolak", async () => {
+    const c = cookieDari(await daftar("apoteker_kamp2"));
+    expect((await simpan(c, { kampanye: kampanye(1), autoSimpan: false, admin: true })).status).toBe(400);
+    expect((await simpan(c, { kampanye: kampanye(8), autoSimpan: false })).status).toBe(400);
+    expect((await simpan(c, { kampanye: kampanye(1, "dewa"), autoSimpan: false })).status).toBe(400);
+    expect((await simpan(c, { kampanye: { ...kampanye(0), riwayat: [{ role: "admin", skor: 1, bintang: 1 }] }, autoSimpan: false })).status).toBe(400);
+    expect((await simpan(c, { kampanye: { ...kampanye(0), riwayat: [{ role: "kasir", skor: 2e6, bintang: 1 }] }, autoSimpan: false })).status).toBe(400);
+    expect((await simpan(c, { kampanye: { ...kampanye(0), riwayat: [{ role: "kasir", skor: 1, bintang: 4 }] }, autoSimpan: false })).status).toBe(400);
+    expect((await simpan(c, { kampanye: kampanye(1) })).status).toBe(400);
+  });
+
+  it("asal permintaan asing ditolak", async () => {
+    const c = cookieDari(await daftar("apoteker_kamp3"));
+    expect((await simpan(c, { kampanye: kampanye(1), autoSimpan: false }, "https://jahat.example")).status).toBe(403);
+  });
+
+  it("simpanan akun lain tidak terlihat dan tidak tertimpa", async () => {
+    const a = cookieDari(await daftar("apoteker_kamp4"));
+    const b = cookieDari(await daftar("apoteker_kamp5"));
+    await simpan(a, { kampanye: kampanye(3), autoSimpan: true });
+    const kb = await json(await muat(b));
+    expect(kb.kampanye).toBeNull();
+    expect(kb.idPemain).not.toBe((await json(await muat(a))).idPemain);
+    await simpan(b, { kampanye: kampanye(1), autoSimpan: false });
+    expect(((await json(await muat(a))).kampanye as { riwayat: unknown[] }).riwayat).toHaveLength(3);
+  });
+
+  it("dibatasi laju per akun", async () => {
+    const c = cookieDari(await daftar("apoteker_kamp6"));
+    const badan = { kampanye: kampanye(1), autoSimpan: false };
+    for (let i = 0; i < BATAS_AUTH.kampanyePerAkun.maks; i += 1) expect((await simpan(c, badan)).status).toBe(200);
+    expect((await simpan(c, badan)).status).toBe(429);
+  });
+});
 
 /** Rincian shift sah (log aksi + stat) dan skor yang dihitung dengan rumus server (D-35). */
 function shiftSah(served: number, mistakes: number, detik = 50) {

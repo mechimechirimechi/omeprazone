@@ -131,6 +131,27 @@ ERD di atas hanya tabel skor awal. Sejak migrasi `0002` dan `0003`, database jug
 - **Akun pemain** (username + password, tanpa email): daftar, masuk, ganti password, dan hapus akun sendiri (butuh password + ketik `HAPUS`; skor di papan peringkat ikut terhapus). Skor global dihitung ulang server dari rincian dan log aksi shift sebelum disimpan. Tamu tetap bisa bermain dengan papan peringkat lokal.
 - **Mode admin** di `/admin`: blokir dan buka blokir akun, ganti username, reset password sementara, hapus skor, ekspor CSV skor, dan log aksi admin. Hanya untuk akun yang terdaftar di tabel `admin_users`.
 - **Kontrol PC & Mobile**: Gerak `W/A/S/D` atau `Panah`, interaksi `E`/`Spasi`/`Enter`, navigasi modal `1–9`/`Panah`, jeda `Esc`/`P`, buku panduan `H`, suara `M`, serta ketuk layar sentuh di mode *landscape*.
+- **Mode 7 Hari di Apotek (kampanye)**: pilih **Mode Kampanye** di layar pilih shift. Kamu bekerja 7 hari berturut-turut. Tiap hari punya satu event khusus yang pasti terjadi di jam tertentu, event acak datang makin rapat, dan waktu memilih jawaban makin singkat. Tingkat kesulitan di lobi menjadi titik awal: mulai hari ke-5, kesulitan naik satu tingkat (Mudah menjadi Sedang, Sedang menjadi Sulit; Sulit tetap Sulit tapi event makin padat). Hari yang gagal (game over dini) diulang; hari yang selesai membuka hari berikutnya. Skor papan peringkat dicatat dengan kesulitan yang benar-benar dihadapi hari itu.
+
+  | Hari | Tema dan event khusus | Kesulitan (mulai Mudah / Sedang / Sulit) |
+  |---|---|---|
+  | 1 | Hari Pertama Bertugas: event lebih jarang, waktu memilih lebih longgar | Mudah / Sedang / Sulit |
+  | 2 | Kiriman Distributor Datang: stok depan dan obat rantai dingin | Mudah / Sedang / Sulit |
+  | 3 | Inspeksi Mutu Mendadak: penandaan LASA, kartu stok, kelengkapan resep | Mudah / Sedang / Sulit |
+  | 4 | Listrik Padam Sebagian: jaga suhu kulkas obat | Mudah / Sedang / Sulit |
+  | 5 | Jumat Ramai: rombongan pasien kontrol rutin | Sedang / Sulit / Sulit |
+  | 6 | Rekan Izin Sakit: staf berkurang, event lebih sering | Sedang / Sulit / Sulit |
+  | 7 | Kejadian Luar Biasa: KLB diare, order cito bertubi-tubi | Sedang / Sulit / Sulit |
+
+- **Simpan progres kampanye**: khusus pemain yang sudah masuk akun. Setelah satu hari selesai, progres bisa disimpan manual (tombol di rekap hari atau di HP) atau otomatis bila **Simpan Otomatis** dinyalakan. Saat masuk lagi di perangkat lain, progres diambil dari server. Tamu tetap bisa memainkan kampanye, tetapi progresnya hilang saat halaman ditutup.
+- **HP dalam game**: tombol HP di HUD membuat karakter mengangkat HP (game berhenti sementara selama HP terbuka). Semua fitur ada di satu layar ikon:
+  - **Kontak**: telepon staf unit lain untuk bantuan (misalnya Doc Towa menenangkan keadaan, Kurir Ezra membantu tenaga). Ada jeda sebelum bisa menelepon lagi.
+  - **Catatan**: catatan bebas yang tersimpan di perangkat.
+  - **Resep**: resep atau pesanan yang sedang dikerjakan, dan **Buku Racik** bila unit punya meja racik.
+  - **Agenda**: peta 7 hari kampanye, kesulitan tiap hari, jam event khusus, dan bintang yang sudah didapat.
+  - **Simpan**: simpan manual dan saklar simpan otomatis.
+  - **Peringkat**, **Panduan**, **Tutorial**, **Lencana**, **Akun**, dan **Status** (indikator shift saat ini).
+  - Bilah bawah: **Pengaturan**, **Jeda**, **Keluar** ke menu, dan **Tutup**. Profil di atas menampilkan nama dan **ID pemain** yang bisa disalin.
 
 ---
 
@@ -217,8 +238,15 @@ Mode admin ada di `/admin`. Izin admin diperiksa di server pada setiap permintaa
 
 Isi mode admin: ringkasan (jumlah akun, akun diblokir, skor), daftar akun dengan pencarian serta blokir/buka blokir (akun diblokir langsung keluar dan tidak bisa masuk atau mengirim skor), papan peringkat dengan filter dan hapus skor, serta log aksi admin. Akun admin tidak bisa diblokir lewat UI dan admin tidak bisa memblokir dirinya sendiri. **Env Vercel tidak berubah.**
 
+### 6.0c Langkah manual pemilik untuk simpan kampanye
+
+Fitur simpan progres Mode 7 Hari memakai tabel baru. Jalankan sendiri:
+
+1. **Supabase Dashboard → SQL Editor**: tempel isi `supabase/migrations/0005_kampanye.sql`, jalankan (aman dijalankan ulang). Ia membuat tabel `campaign_saves` (satu baris per akun, ukuran data dibatasi) dengan RLS aktif: pemain hanya bisa membaca simpanannya sendiri, dan penulisan hanya lewat server.
+2. **Env Vercel tidak berubah.** Tanpa migrasi ini, kampanye tetap bisa dimainkan, tetapi tombol simpan menampilkan pesan gagal menyimpan.
+
 ### 6.1 Jalankan Migrasi SQL
-Buat proyek baru di [Supabase](https://supabase.com/), buka **SQL Editor**, lalu jalankan skrip dari `supabase/migrations/0001_scores.sql`, lalu `0002_auth_progress.sql` (Bagian 6.0), lalu `0003_admin.sql` dan `0004_admin_lanjutan.sql` (Bagian 6.0b):
+Buat proyek baru di [Supabase](https://supabase.com/), buka **SQL Editor**, lalu jalankan skrip dari `supabase/migrations/0001_scores.sql`, lalu `0002_auth_progress.sql` (Bagian 6.0), lalu `0003_admin.sql` dan `0004_admin_lanjutan.sql` (Bagian 6.0b), lalu `0005_kampanye.sql` (Bagian 6.0c):
 
 ```sql
 create table public.scores (

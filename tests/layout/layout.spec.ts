@@ -206,6 +206,10 @@ test("HUD, modal pertanyaan, event, telepon, rekap", async ({ page, isMobile }) 
 
   await page.evaluate(() => (window as unknown as { __omz: { paksaEvent: (t?: boolean) => void } }).__omz.paksaEvent(false));
   await expect.poll(async () => page.evaluate(() => (window as unknown as { __omz: { modal: () => { kind: string } } }).__omz.modal().kind)).toBe("random_event");
+  // Pilihan event baru muncul setelah kalimat selesai diketik (panjangnya beda tiap event),
+  // jadi tunggu tombol pilihan pertama tampil sebelum mengukur, agar tidak terukur saat masih memudar.
+  const labelPilihan = await page.evaluate(() => (window as unknown as { __omz: { modal: () => { event: { choices: { label: string }[] } } } }).__omz.modal().event.choices[0]!.label);
+  await expect(page.getByRole("button", { name: labelPilihan })).toBeVisible({ timeout: 10_000 });
   laporkan("event", await periksa(page, "09-event", isMobile));
   const ev = await page.evaluate(() => (window as unknown as { __omz: { modal: () => { event: { choices: { id: string }[] } } } }).__omz.modal().event.choices[0]!.id);
   await page.evaluate((id) => (window as unknown as { __omz: { modalAction: (a: unknown) => void } }).__omz.modalAction({ type: "choose_random_event", choiceId: id }), ev);

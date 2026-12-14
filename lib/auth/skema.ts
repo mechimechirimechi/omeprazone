@@ -32,3 +32,29 @@ export const skemaProgres = z
     tigaBintangTotal: z.number().int().min(0).max(1_000_000),
   })
   .strict();
+
+/** Simpanan kampanye 7 hari. Isi dinormalisasi lagi di server (`normalisasiKampanye`). */
+export const skemaKampanye = z
+  .object({
+    kampanye: z
+      .object({
+        versi: z.literal(1),
+        tingkatDasar: z.enum(["mudah", "sedang", "sulit"]),
+        riwayat: z
+          .array(
+            z
+              .object({
+                hari: z.number().int().min(1).max(7).optional(),
+                role: z.string().max(20),
+                skor: z.number().int().min(0).max(1_000_000),
+                bintang: z.number().int().min(0).max(3),
+              })
+              .strict(),
+          )
+          .max(7),
+      })
+      .strict()
+      .nullable(),
+    autoSimpan: z.boolean(),
+  })
+  .strict();
