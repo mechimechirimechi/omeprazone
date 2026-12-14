@@ -1,6 +1,6 @@
 /**
  * Kerja berpasangan (murni, tanpa DOM): staf bernama punya rekan kerja yang membagi tugas
- * di dua ruangan. Contoh: Ezra tetap di Unit VAS, rekan kurirnya mengantar kiriman ke Gudang.
+ * di dua ruangan. Contoh: Ezra tetap di Unit VAS, rekannya Edmin mengantar kiriman ke Gudang.
  * Selama sprite rekan belum ada di folder aset, Ezra sendiri yang mengantar.
  */
 import type { RekanKerjaId, RoleId, StaffCharacterId, TokohStaf } from "./balance";
@@ -16,7 +16,7 @@ export interface PasanganKerja {
 }
 
 export const PASANGAN_KERJA: readonly PasanganKerja[] = [
-  { utama: "ezra", rekan: "kurir", unit: "vas", mejaRekan: { col: 8, row: 8, facingRow: 0 } },
+  { utama: "ezra", rekan: "edmin", unit: "vas", mejaRekan: { col: 8, row: 8, facingRow: 0 } },
 ];
 
 /** Id aset sprite rekan (pola sama dengan staf bernama: `npc-<kode>-idle/down/up/left/right`). */

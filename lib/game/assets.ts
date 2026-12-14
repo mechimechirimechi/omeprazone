@@ -592,7 +592,7 @@ function pasangMuatUlangSaatOnline(registry: AssetRegistry): void {
 }
 
 /**
- * Aset opsional: sprite rekan kerja (mis. kurir rekan Ezra) yang baru dipakai bila pemilik sudah
+ * Aset opsional: sprite rekan kerja (mis. Edmin, rekan Ezra) yang baru dipakai bila pemilik sudah
  * menaruh berkasnya di `public/assets/characters/`. Dicoba sekali tanpa percobaan ulang; bila
  * berkasnya belum ada, game berjalan seperti biasa (Ezra sendiri yang mengantar).
  */

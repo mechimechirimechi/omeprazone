@@ -120,8 +120,8 @@ export interface StaffOrVehiclePlacement {
     | "npc-ciel"
     | "npc-sooda"
     | "npc-ezra"
-    // Rekan kerja Ezra; hanya dipakai bila sprite kurir sudah ada di folder aset
-    | "npc-kurir"
+    // Edmin, rekan kerja Ezra (dipakai bila sprite-nya termuat)
+    | "npc-edmin"
     | "npc-drive-thru-car";
   col: number;
   row: number;
