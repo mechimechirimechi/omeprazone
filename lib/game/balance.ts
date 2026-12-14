@@ -17,6 +17,13 @@ export const STAFF_CHARACTER_IDS: readonly StaffCharacterId[] = [
   "sooda",
   "ezra",
 ];
+/**
+ * Rekan kerja tambahan yang berpasangan dengan staf bernama (mis. kurir rekan Ezra).
+ * Baru aktif bila sprite-nya sudah dimasukkan pemilik ke folder aset.
+ */
+export type RekanKerjaId = "kurir";
+/** Siapa pun yang berjalan sebagai staf hidup di ruangan: staf bernama atau rekan kerjanya. */
+export type TokohStaf = StaffCharacterId | RekanKerjaId;
 /** Semua karakter chibi yang dapat digambar sebagai NPC di kanvas. */
 export type ChibiCharacterId = PatientCharacterId | StaffCharacterId;
 
@@ -829,4 +836,73 @@ export const PONSEL_BALANCE = {
   } satisfies Record<StaffCharacterId, Partial<Record<"tenaga" | "stamina" | "moral" | "uang" | "kacau", number>>>,
   /** Panjang catatan maksimum (karakter). */
   catatanMaks: 600,
+} as const;
+
+/**
+ * Suasana ruangan saat event: event tertentu benar-benar mengubah tampilan ruangan
+ * (listrik padam = gelap + senter, alarm cold chain = lampu merah berdenyut, dst.).
+ * Durasi dihitung dalam menit-game setelah pilihan event diambil.
+ */
+export const SUASANA_BALANCE = {
+  /** Lama masuk/keluar suasana (detik nyata) agar perubahan cahaya tidak patah. */
+  lamaTransisiDetik: { masuk: 1.2, keluar: 2.5 },
+  /** Menit-game suasana masih bertahan setelah event diputuskan. */
+  durasiSetelahPilihMenit: {
+    padam: 45,
+    layar_gangguan: 25,
+    alarm_dingin: 20,
+    tegang: 15,
+    darurat: 40,
+    inspeksi: 30,
+    sambutan: 20,
+  },
+  /** Batas aman bila pemain belum memutuskan (menit-game sejak suasana mulai). */
+  batasTanpaPilihanMenit: 120,
+  padam: {
+    /** Kepekatan gelap di luar sorot senter (0..1). */
+    kegelapan: 0.86,
+    warnaGelap: [6, 8, 20],
+    /** Jari-jari sorot senter (tile) dan bagian tengah yang terang penuh (0..1). */
+    radiusSenterTile: 2.3,
+    intiTerang: 0.35,
+    /** Sorot sedikit maju ke arah hadap karakter (tile). */
+    majuSorotTile: 0.6,
+    /** Kedip halus senter (bagian radius) dan kecepatannya (radian per detik). */
+    kedipSenter: 0.03,
+    kecepatanKedipSenter: 7,
+    warnaSorot: [255, 236, 190],
+    alphaSorot: 0.12,
+    /** Lemari pendingin tetap menyala dari genset; lampu & layar mati. */
+    pengaliSumber: { layar: 0, lampu: 0, dingin: 1.6 },
+  },
+  layarGangguan: {
+    warna: [255, 176, 72],
+    alpha: 0.34,
+    radius: 40,
+    /** Kedip cepat layar yang lambat/macet (radian per detik). */
+    kecepatan: 19,
+  },
+  alarmDingin: {
+    warna: [255, 64, 64],
+    alpha: 0.42,
+    radius: 70,
+    /** Denyut lampu alarm (radian per detik). */
+    kecepatan: 5,
+    /** Rona merah tipis di tepi layar agar terasa walau lemari pendingin di luar pandangan. */
+    vinyet: 0.1,
+  },
+  tegang: { warna: [214, 60, 60], alphaMaks: 0.16, kecepatan: 2.6 },
+  darurat: { warna: [230, 40, 40], alphaMaks: 0.28, kecepatan: 4.2 },
+  inspeksi: { warna: [214, 232, 255], alpha: 0.1 },
+  sambutan: { warna: [255, 214, 120], alpha: 0.1 },
+} as const;
+
+/** Kerja berpasangan dan antar barang lintas ruangan (kurir benar-benar berjalan lewat pintu). */
+export const PASANGAN_KERJA_BALANCE = {
+  /** Paket kiriman paling banyak yang menumpuk di RECEIVING DOCK Gudang. */
+  maksPaketDiDock: 3,
+  /** Jeda sebelum kurir berangkat lagi setelah pulang (detik), agar tidak bolak-balik terus. */
+  jedaBerangkatDetik: 2,
+  /** Batas aman perjalanan satu arah (detik); lewat dari ini kurir dipulangkan lewat jalur ulang. */
+  batasPerjalananDetik: 60,
 } as const;

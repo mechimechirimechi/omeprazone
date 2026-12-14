@@ -124,7 +124,7 @@ ERD di atas hanya tabel skor awal. Sejak migrasi `0002` dan `0003`, database jug
 - **Manajemen 5 Indikator & Game Over Dini**: `Tenaga`, `Stamina`, `Moral`, `Uang`, dan `Kacau` (*Game Over* dini aktif bila `Tenaga = 0`, `Moral = 0`, atau `Kacau = 100`).
 - **Racikan grosir di Ruang Packing**: pesanan racikan di Packing lebih sering dan resepnya lebih sulit daripada Kasir, dan bisa berupa batch grosir ×2/×3. Semua takaran dikali kelipatannya, sementara toleransinya tetap, jadi batch besar menuntut takaran lebih teliti; waktu ideal dan kesabaran pesanan ikut ditambah, serta ada bonus uang untuk hasil minimal 2★. Takaran tetap satuan "bagian" permainan, bukan dosis klinis.
 - **Staf NPC yang bekerja dan sadar**: Doc Towa, Doc Don, Suster Ciel & Sooda, dan Kurir Ezra bekerja sesuai tupoksi di ruangannya (melayani pasien, ambil stok, antar paket). Saat butuh karaktermu mereka datang lewat cutscene, menelepon dari ruangan tupoksinya, atau menitip pesan ke rekan yang sedang senggang. Di peta gabungan, staf ruangan tetangga juga terlihat bekerja.
-- **24 Data Obat Nyata (12 Pasangan LASA)** di `lib/game/drugs.ts` & **10 Event Random Rumah Sakit** di `lib/game/events.ts`.
+- **24 Data Obat Nyata (12 Pasangan LASA)** di `lib/game/drugs.ts` & **10 Event Random Rumah Sakit** di `lib/game/events.ts` (ditambah event khusus kampanye).
 - **8 Lencana Pencapaian**, **Rincian Skor & Bintang (0–3)**, **Tutorial Interaktif**, **Buku Panduan Cara Main**, serta **Papan Peringkat Top 20**.
 - **Lab Racik**: meracik obat dalam 4 tahap (ambil, takar, aduk, kemas) dengan 8 resep yang terbuka bertahap dan dinilai 1–3 bintang.
 - **Peta gabungan, kamera, dan garis bantu**: semua ruangan terhubung lewat pintu dalam satu peta, dengan notifikasi saat masuk ruangan di luar tupoksi unitmu. Kamera mengikuti karakter, titik cahaya menunjukkan jalan ke tujuan, dan HUD ponsel dirapatkan jadi satu baris di layar di bawah 1024 px.
@@ -143,6 +143,14 @@ ERD di atas hanya tabel skor awal. Sejak migrasi `0002` dan `0003`, database jug
   | 6 | Rekan Izin Sakit: staf berkurang, event lebih sering | Sedang / Sulit / Sulit |
   | 7 | Kejadian Luar Biasa: KLB diare, order cito bertubi-tubi | Sedang / Sulit / Sulit |
 
+- **Event mengubah suasana ruangan**: event tertentu benar-benar terasa di ruangan, lalu kembali normal beberapa saat setelah kamu memutuskan.
+  - **Listrik padam**: seluruh ruangan gelap, karaktermu memakai senter kecil dengan sorot pendek ke arah hadap. Lampu meja dan layar komputer mati, lemari pendingin tetap menyala dari genset.
+  - **Alarm lemari pendingin**: lampu merah berdenyut di lemari pendingin dan rona merah tipis di tepi layar.
+  - **Komputer lambat**: layar komputer berkedip jingga tidak teratur.
+  - **Pasien marah dan rombongan pasien**: rona waspada merah tipis di tepi layar. **KLB diare**: rona waspada lebih kuat.
+  - **Inspeksi mutu**: ruangan lebih terang dan dingin. **Hari pertama**: cahaya hangat.
+- **Staf tidak pernah kembar dan tidak menghilang**: satu staf hanya ada di satu tempat. Kiriman untuk Gudang dibawa Kurir Ezra yang benar-benar mengambil paket di rak Unit VAS, berjalan lewat pintu antar ruangan, menaruhnya di RECEIVING DOCK, lalu pulang ke mejanya. Kiriman baru bisa diperiksa setelah paketnya benar-benar ada di dock. Kiriman pagi sudah ada di dock saat shift dimulai.
+- **Kerja berpasangan (siap untuk kurir rekan Ezra)**: Ezra punya rekan kerja dengan kode `kurir`. Begitu sprite kurir dimasukkan ke `public/assets/characters/` dengan nama `kurir-idle.webp`, `kurir-walk-down.webp`, `kurir-walk-up.webp`, `kurir-walk-left.webp`, dan `kurir-walk-right.webp` (format sama dengan sprite Ezra: strip 8 frame 176×176 px), kurir otomatis ikut bekerja di Unit VAS dan dialah yang mengantar kiriman ke Gudang, sementara Ezra tetap bekerja di Unit VAS. Selama berkas itu belum ada, Ezra sendiri yang mengantar.
 - **Simpan progres kampanye**: khusus pemain yang sudah masuk akun. Setelah satu hari selesai, progres bisa disimpan manual (tombol di rekap hari atau di HP) atau otomatis bila **Simpan Otomatis** dinyalakan. Saat masuk lagi di perangkat lain, progres diambil dari server. Tamu tetap bisa memainkan kampanye, tetapi progresnya hilang saat halaman ditutup.
 - **HP dalam game**: tombol HP di HUD membuat karakter mengangkat HP (game berhenti sementara selama HP terbuka). Semua fitur ada di satu layar ikon:
   - **Kontak**: telepon staf unit lain untuk bantuan (misalnya Doc Towa menenangkan keadaan, Kurir Ezra membantu tenaga). Ada jeda sebelum bisa menelepon lagi.
