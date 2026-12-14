@@ -17,6 +17,13 @@ export const STAFF_CHARACTER_IDS: readonly StaffCharacterId[] = [
   "sooda",
   "ezra",
 ];
+/**
+ * Rekan kerja tambahan yang berpasangan dengan staf bernama (mis. kurir rekan Ezra).
+ * Baru aktif bila sprite-nya sudah dimasukkan pemilik ke folder aset.
+ */
+export type RekanKerjaId = "kurir";
+/** Siapa pun yang berjalan sebagai staf hidup di ruangan: staf bernama atau rekan kerjanya. */
+export type TokohStaf = StaffCharacterId | RekanKerjaId;
 /** Semua karakter chibi yang dapat digambar sebagai NPC di kanvas. */
 export type ChibiCharacterId = PatientCharacterId | StaffCharacterId;
 
@@ -888,4 +895,14 @@ export const SUASANA_BALANCE = {
   darurat: { warna: [230, 40, 40], alphaMaks: 0.28, kecepatan: 4.2 },
   inspeksi: { warna: [214, 232, 255], alpha: 0.1 },
   sambutan: { warna: [255, 214, 120], alpha: 0.1 },
+} as const;
+
+/** Kerja berpasangan dan antar barang lintas ruangan (kurir benar-benar berjalan lewat pintu). */
+export const PASANGAN_KERJA_BALANCE = {
+  /** Paket kiriman paling banyak yang menumpuk di RECEIVING DOCK Gudang. */
+  maksPaketDiDock: 3,
+  /** Jeda sebelum kurir berangkat lagi setelah pulang (detik), agar tidak bolak-balik terus. */
+  jedaBerangkatDetik: 2,
+  /** Batas aman perjalanan satu arah (detik); lewat dari ini kurir dipulangkan lewat jalur ulang. */
+  batasPerjalananDetik: 60,
 } as const;

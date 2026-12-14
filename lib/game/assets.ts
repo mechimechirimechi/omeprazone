@@ -1,4 +1,5 @@
 import { fontKanvas } from "./font-kanvas";
+import { berkasSpriteRekan, PASANGAN_KERJA } from "./pasangan-kerja";
 import {
   type CharacterId,
   type ChibiCharacterId,
@@ -622,6 +623,20 @@ function pasangMuatUlangSaatOnline(registry: AssetRegistry): void {
   );
 }
 
+/**
+ * Aset opsional: sprite rekan kerja (mis. kurir rekan Ezra) yang baru dipakai bila pemilik sudah
+ * menaruh berkasnya di `public/assets/characters/`. Dicoba sekali tanpa percobaan ulang; bila
+ * berkasnya belum ada, game berjalan seperti biasa (Ezra sendiri yang mengantar).
+ */
+export const ASET_OPSIONAL: readonly AssetDefinition[] = PASANGAN_KERJA.flatMap((p) =>
+  berkasSpriteRekan(p.rekan).map((b) => chibiStrip(b.id, b.src, "npc")),
+);
+
+async function muatAsetOpsional(def: AssetDefinition, registry: AssetRegistry): Promise<void> {
+  const img = await muatGambar(def.src);
+  if (img) registry.set(def.id, { def, image: img, status: "loaded" });
+}
+
 let asetTertunda: { selesai: Promise<void>; mulaiSekarang: () => void } | null = null;
 
 /**
@@ -666,9 +681,10 @@ export async function preloadAllAssets(
     const selesai = new Promise<void>((resolve) => {
       mulai = () => {
         mulai = null;
-        void Promise.all(
-          deferred.map((def) => loadAssetIntoRegistry(def, registry)),
-        ).then(() => resolve());
+        void Promise.all([
+          ...deferred.map((def) => loadAssetIntoRegistry(def, registry)),
+          ...ASET_OPSIONAL.map((def) => muatAsetOpsional(def, registry)),
+        ]).then(() => resolve());
       };
     });
     asetTertunda = {

@@ -376,6 +376,12 @@ export const idDictionary = {
       "Pilih batch valid sesuai FEFO di {storage} untuk {unit} ({drug})",
     gudangTaskDeliverExit:
       "Dorong troli indent {code} ({drug}) ke pintu UNIT DISPATCH",
+    gudangTaskTungguKurir:
+      "Kurir sedang membawa kiriman {code} dari Unit VAS ke RECEIVING DOCK. Tunggu sebentar.",
+    gudangTaskKirimanTiba:
+      "Kiriman sudah ditaruh kurir di RECEIVING DOCK. Periksa kardus obatnya ({code})",
+    gudangToastKirimanBelumTiba:
+      "Kiriman belum sampai di RECEIVING DOCK. Kurir masih dalam perjalanan dari Unit VAS.",
     gudangToastDockReceived:
       "Kiriman stok diterima di Receiving Dock! Lanjut pilih batch FEFO di rak penyimpanan.",
     gudangToastComputerStatus:

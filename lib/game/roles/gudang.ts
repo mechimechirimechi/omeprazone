@@ -3,6 +3,7 @@ import {
   type DifficultyId,
   MOVEMENT_BALANCE,
   NPC_SADAR_BALANCE,
+  PASANGAN_KERJA_BALANCE,
   ROLE_WORKFLOW_BALANCE,
 } from "@/lib/game/balance";
 import { findPathAStar, type GridPoint } from "@/lib/game/pathfinding";
@@ -12,12 +13,13 @@ import type {
   ActiveOrderHudChip,
   GameplayModalAction,
   GudangBatchOptionView,
+  KirimanLintasRuang,
   QueuedVisualNpc,
   RoleControllerCallbacks,
   RoleSessionController,
 } from "@/lib/game/gameplay-types";
 import { formatTemplate, getDictionary } from "@/lib/i18n";
-import type { PaketDibawa, RoleRoomLayout, StationLabelKey, TumpukanPaket } from "./types";
+import type { PaketDibawa, RoleRoomLayout, StationLabelKey, TitikKerjaStaf, TumpukanPaket } from "./types";
 
 export const GUDANG_ROOM_LAYOUT: RoleRoomLayout = {
   role: "gudang",
@@ -177,6 +179,16 @@ const COURIER_ENTRY: GridPoint = { col: 9, row: 9 };
 const COURIER_WAIT: GridPoint = { col: 18, row: 7 };
 /** Ujung kanan meja RECEIVING DOCK tempat kurir menaruh paket kiriman (D-42). */
 const DOCK_PAKET: GridPoint = { col: 17, row: 8 };
+/** Tempat kurir lintas ruangan berdiri saat menaruh paket di DOCK_PAKET (menghadap bawah). */
+const TITIK_TARUH_KIRIMAN: TitikKerjaStaf = {
+  col: 17,
+  row: 7,
+  hadap: 0,
+  aktivitas: "antar",
+  sibuk: false,
+  paket: "taruh",
+  simpanPaket: true,
+};
 
 type GudangStage = "receive_dock" | "pick_fefo" | "deliver_exit";
 
@@ -278,9 +290,43 @@ export class GudangRoleController implements RoleSessionController {
     paketDiDock: false,
   };
   private fefoErrorBanner: string | null = null;
+  /** Kiriman diantar kurir yang berjalan dari Unit VAS (peta gabungan), bukan kurir milik ruangan ini. */
+  private kurirLintasRuang = false;
+  /** Paket kiriman yang sudah ditaruh kurir lintas ruangan di RECEIVING DOCK. */
+  private kirimanDiDock = 0;
 
   constructor(difficulty: DifficultyId) {
     this.difficulty = difficulty;
+  }
+
+  public aktifkanKurirLintasRuang(): void {
+    this.kurirLintasRuang = true;
+    // Kiriman pagi sudah ditaruh sebelum shift mulai; kiriman berikutnya diantar kurir dari Unit VAS
+    this.kirimanDiDock = 1;
+    this.courier.phase = "absent";
+    this.courier.paket = { bawa: false, gerak: null };
+    this.courier.paketDiDock = false;
+  }
+
+  /** Order yang kirimannya belum diterima di dock (order aktif dihitung bila masih tahap dock). */
+  private kirimanBelumDiterima(): number {
+    if (this.orders.length === 0) return 0;
+    return this.stage === "receive_dock" ? this.orders.length : this.orders.length - 1;
+  }
+
+  public getKirimanLintasRuang(): KirimanLintasRuang | null {
+    if (!this.kurirLintasRuang) return null;
+    return {
+      butuh:
+        this.kirimanDiDock < PASANGAN_KERJA_BALANCE.maksPaketDiDock &&
+        this.kirimanDiDock < this.kirimanBelumDiterima(),
+      titikTaruh: TITIK_TARUH_KIRIMAN,
+      permukaan: DOCK_PAKET,
+    };
+  }
+
+  public terimaKirimanLintasRuang(): void {
+    this.kirimanDiDock = Math.min(PASANGAN_KERJA_BALANCE.maksPaketDiDock, this.kirimanDiDock + 1);
   }
 
   public update(
@@ -289,7 +335,7 @@ export class GudangRoleController implements RoleSessionController {
     callbacks: RoleControllerCallbacks,
   ): void {
     const dict = getDictionary();
-    this.updateCourier(dt, walkable);
+    if (!this.kurirLintasRuang) this.updateCourier(dt, walkable);
 
     // Spawn order indent baru secara berkala
     if (this.orders.length < ROLE_WORKFLOW_BALANCE.maxPendingOrders) {
@@ -366,7 +412,13 @@ export class GudangRoleController implements RoleSessionController {
     }
 
     if (this.stage === "receive_dock") {
+      if (stationId === "dock" && this.kurirLintasRuang && this.kirimanDiDock === 0) {
+        // Kiriman baru bisa diperiksa setelah kurir benar-benar menaruhnya di dock
+        callbacks.showToast(dict.gameplay.gudangToastKirimanBelumTiba);
+        return;
+      }
       if (stationId === "dock") {
+        if (this.kurirLintasRuang) this.kirimanDiDock -= 1;
         callbacks.applyStats({
           stamina: -ROLE_WORKFLOW_BALANCE.penalties.heavyStepStaminaCost,
         });
@@ -505,9 +557,12 @@ export class GudangRoleController implements RoleSessionController {
       return dict.roles.gudang.defaultTask;
     }
     if (this.stage === "receive_dock") {
-      return formatTemplate(dict.gameplay.gudangTaskReceiveDock, {
-        code: active.orderCode,
-      });
+      const teks = !this.kurirLintasRuang
+        ? dict.gameplay.gudangTaskReceiveDock
+        : this.kirimanDiDock > 0
+          ? dict.gameplay.gudangTaskKirimanTiba
+          : dict.gameplay.gudangTaskTungguKurir;
+      return formatTemplate(teks, { code: active.orderCode });
     }
     if (this.stage === "pick_fefo") {
       const storage = active.drug.requiresColdChain
@@ -585,7 +640,7 @@ export class GudangRoleController implements RoleSessionController {
 
   public getVisualNpcs(): readonly QueuedVisualNpc[] {
     const c = this.courier;
-    if (c.phase === "absent") return [];
+    if (this.kurirLintasRuang || c.phase === "absent") return [];
     return [
       {
         id: "courier-ezra",
@@ -605,6 +660,9 @@ export class GudangRoleController implements RoleSessionController {
   }
 
   public getTumpukanPaket(): readonly TumpukanPaket[] {
+    if (this.kurirLintasRuang) {
+      return this.kirimanDiDock > 0 ? [{ col: DOCK_PAKET.col, row: DOCK_PAKET.row, jumlah: this.kirimanDiDock }] : [];
+    }
     return this.courier.paketDiDock ? [{ col: DOCK_PAKET.col, row: DOCK_PAKET.row, jumlah: 1 }] : [];
   }
 
