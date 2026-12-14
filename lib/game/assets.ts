@@ -287,10 +287,19 @@ export const ASSET_MANIFEST: readonly AssetDefinition[] = [
     "sekai",
     "haru",
     "miko",
+    "edmin",
   ] as const).map((name): AssetDefinition =>
     chibiStrip(
       `portrait-${name}-talk`,
       `/assets/portraits/${name}-talk.webp`,
+      "ui",
+    ),
+  ),
+  // 3e. Potret ekspresi (wajah kesal/lelah) untuk karakter yang punya variannya (lihat potret.ts)
+  ...(["edmin", "vas-susi"] as const).map((name): AssetDefinition =>
+    chibiStrip(
+      `portrait-${name}-talk-emotion`,
+      `/assets/portraits/${name}-talk-emotion.webp`,
       "ui",
     ),
   ),

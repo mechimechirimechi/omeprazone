@@ -48,6 +48,9 @@ export function isConfirmCode(code: string): boolean {
   return code === "Space" || code === "Enter" || code === "NumpadEnter";
 }
 
+/** Pintasan keyboard PC untuk membuka/menutup HP (tidak bentrok dengan gerak, E, P, Esc, H, M, R). */
+export const TOMBOL_PONSEL = "KeyQ";
+
 export function isPauseCode(code: string): boolean {
   return code === "Escape" || code === "KeyP";
 }

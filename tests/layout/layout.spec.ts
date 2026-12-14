@@ -188,7 +188,12 @@ test("pilih peran, papan peringkat, pengaturan, buku cara main", async ({ page, 
   laporkan("buku-cara-main", await periksa(page, "05-buku-cara-main", isMobile));
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: /MULAI MAIN/i }).click();
-  laporkan("pilih-karakter", await periksa(page, "06-pilih-karakter", isMobile));
+  await page.locator('[data-ui="centang-buat-akun"]').check();
+  laporkan("isi-nama", await periksa(page, "06-isi-nama", isMobile));
+  await page.locator('[data-ui="centang-buat-akun"]').uncheck();
+  await page.locator('[data-ui="input-nama-pemain"]').fill("Tester");
+  await page.locator('[data-ui="tombol-lanjut-setup"]').click();
+  laporkan("pilih-karakter", await periksa(page, "06a-pilih-karakter", isMobile));
   await page.locator('[data-karakter="sensei"]').click();
   await page.locator('[data-ui="tombol-lanjut-setup"]').click();
   laporkan("pilih-tempat", await periksa(page, "06b-pilih-tempat", isMobile));

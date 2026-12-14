@@ -8,6 +8,7 @@ import type {
   StaffCharacterId,
 } from "./balance";
 import type { DrugEntry } from "./drugs";
+import type { EkspresiPotret, PotretTamuId } from "./potret";
 import type { RandomGameEvent } from "./events";
 import type { RingkasanRacik } from "./racik";
 import type { BentukSediaan } from "./recipes";
@@ -113,8 +114,10 @@ export type ActiveGameplayModal =
       kind: "random_event";
       event: RandomGameEvent;
       /** Pembicara cutscene (potret setengah badan) & namanya. */
-      speakerId: ChibiCharacterId;
+      speakerId: ChibiCharacterId | PotretTamuId;
       speakerName: string;
+      /** Ekspresi potret pembicara (wajah kesal hanya bila potretnya punya varian ekspresi). */
+      speakerEkspresi: EkspresiPotret;
       /** Cara staf menghubungi karakter (datang, titip pesan lewat rekan, atau telepon); null bila langsung. */
       keterangan: string | null;
       remainingSeconds: number;

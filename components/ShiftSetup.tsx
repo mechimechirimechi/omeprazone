@@ -14,12 +14,25 @@ import {
   SKIN_PER_PERAN,
   spritePemain,
 } from "@/lib/game/balance";
+import {
+  normalisasiUsername,
+  validasiPassword,
+  validasiUsername,
+  kekuatanPassword,
+} from "@/lib/auth/aturan";
+import { daftarAkun } from "@/lib/auth/klien";
 import { isE2eMode } from "@/lib/game/e2e";
+import {
+  getSavedPlayerName,
+  saveLastPlayerName,
+  sanitizeClientPlayerName,
+} from "@/lib/game/leaderboard-client";
 import { enterGameFullscreen } from "@/lib/game/fullscreen";
 import { aturanHari, hariBerjalan, totalBintang, totalSkor } from "@/lib/game/kampanye";
 import { useGameStore } from "@/lib/store/game-store";
 import { useKampanyeStore } from "@/lib/store/kampanye-store";
 import { ambilTeks, formatTeks } from "@/lib/teks";
+import { Kolom, MeterKekuatan, pesanPassword, pesanServer, pesanUsername } from "./AkunPanel";
 import { CharacterSpritePreview } from "./CharacterSpritePreview";
 import { TalkingBust } from "./TalkingBust";
 import {
@@ -30,14 +43,15 @@ import {
   RoleAssetSprite,
 } from "./ui/PixelUI";
 
-type LangkahSetup = 0 | 1 | 2;
-const JUMLAH_LANGKAH = 3;
+type LangkahSetup = 0 | 1 | 2 | 3;
+const JUMLAH_LANGKAH = 4;
 /** Lama minimum layar "Bersiap" (ms) agar daftar tugas sempat terbaca; dipersingkat saat uji e2e. */
 const DURASI_BERSIAP_MS = { normal: 1600, e2e: 150 } as const;
 
 /**
- * Alur sebelum shift: (1) pilih karakter P/L → (2) pilih tempat bekerja → (3) pilih kesulitan
- * & durasi (serta mode 7 hari) → layar "Bersiap" dengan daftar tugas & bilah muat → stage.
+ * Alur sebelum shift: (1) isi nama (opsional buat akun dengan password) → (2) pilih karakter
+ * perempuan/laki-laki → (3) pilih tempat bekerja → (4) pilih kesulitan & durasi (serta mode
+ * 7 hari) → layar "Bersiap" dengan daftar tugas & bilah muat → stage.
  */
 export function ShiftSetup() {
   const locale = useGameStore((s) => s.locale);
@@ -57,6 +71,14 @@ export function ShiftSetup() {
   const [bersiap, setBersiap] = useState(false);
   const [konfirmasiBaru, setKonfirmasiBaru] = useState(false);
   const statusAkun = useGameStore((s) => s.statusAkun);
+  const username = useGameStore((s) => s.username);
+  const setAkunMasuk = useGameStore((s) => s.setAkunMasuk);
+  const [namaPemain, setNamaPemain] = useState(() => getSavedPlayerName());
+  const [buatAkun, setBuatAkun] = useState(false);
+  const [pw, setPw] = useState("");
+  const [pw2, setPw2] = useState("");
+  const [galatNama, setGalatNama] = useState<string | null>(null);
+  const [sibuk, setSibuk] = useState(false);
   const modeMain = useKampanyeStore((s) => s.modeMain);
   const kampanye = useKampanyeStore((s) => s.kampanye);
   const setModeMain = useKampanyeStore((s) => s.setModeMain);
@@ -100,7 +122,7 @@ export function ShiftSetup() {
   if (bersiap) {
     return (
       <LayarBersiap
-        namaKarakter={infoKarakter.name}
+        namaPemain={sanitizeClientPlayerName(namaPemain) || infoKarakter.name}
         spriteId={spritePemain(selectedCharacter, selectedRole)}
         unit={activeRoleInfo.name}
         tugas={ds.tugasPeran[selectedRole]}
@@ -114,7 +136,46 @@ export function ShiftSetup() {
     if (langkah === 0) setScreen("menu");
     else setLangkah((langkah - 1) as LangkahSetup);
   };
-  const lanjut = () => setLangkah(Math.min(JUMLAH_LANGKAH - 1, langkah + 1) as LangkahSetup);
+  const majuLangkah = () => setLangkah(Math.min(JUMLAH_LANGKAH - 1, langkah + 1) as LangkahSetup);
+  const lanjut = async () => {
+    if (langkah !== 0) return majuLangkah();
+    if (sibuk) return;
+    setGalatNama(null);
+    if (statusAkun === "masuk" && username) {
+      setNamaPemain(username);
+      saveLastPlayerName(username);
+      return majuLangkah();
+    }
+    const nama = sanitizeClientPlayerName(namaPemain);
+    if (nama.length < 1) return setGalatNama(ds.namaKosong);
+    if (buatAkun) {
+      const g = dict.akun.galat;
+      const vu = validasiUsername(normalisasiUsername(nama));
+      if (!vu.ok) return setGalatNama(pesanUsername(vu.alasan, g));
+      const vp = validasiPassword(pw, vu.username);
+      if (!vp.ok) return setGalatNama(pesanPassword(vp.alasan, g));
+      if (pw !== pw2) return setGalatNama(g.passwordTidakSama);
+      setSibuk(true);
+      const h = await daftarAkun(vu.username, pw);
+      setSibuk(false);
+      if (!h.ok) {
+        setPw("");
+        setPw2("");
+        return setGalatNama(pesanServer(h, g));
+      }
+      const akhir = h.username ?? vu.username;
+      setPw("");
+      setPw2("");
+      setBuatAkun(false);
+      setNamaPemain(akhir);
+      saveLastPlayerName(akhir);
+      await setAkunMasuk(akhir);
+      return majuLangkah();
+    }
+    setNamaPemain(nama);
+    saveLastPlayerName(nama);
+    majuLangkah();
+  };
 
   return (
     <div className="px-safe-pad relative z-10 flex h-full w-full items-center justify-center overflow-y-auto p-2.5 sm:p-3">
@@ -161,6 +222,22 @@ export function ShiftSetup() {
         </header>
 
         {langkah === 0 ? (
+          <LangkahNama
+            teks={ds}
+            nama={namaPemain}
+            setNama={setNamaPemain}
+            buatAkun={buatAkun}
+            setBuatAkun={setBuatAkun}
+            pw={pw}
+            setPw={setPw}
+            pw2={pw2}
+            setPw2={setPw2}
+            galat={galatNama}
+            username={statusAkun === "masuk" ? username : null}
+          />
+        ) : null}
+
+        {langkah === 1 ? (
           <section data-ui="langkah-karakter" className="flex flex-col gap-2.5">
             <div>
               <h2 className="flex items-center gap-2 text-base font-bold text-[var(--px-ink)] sm:text-lg">
@@ -184,7 +261,7 @@ export function ShiftSetup() {
                   >
                     <span className="flex w-full flex-col items-center gap-1 py-1">
                       <span className="border-2 border-[var(--px-ink)] bg-[var(--px-paper)] px-1.5 text-xs font-bold text-[var(--px-ink)]">
-                        {jk} · {ds.jenisKelamin[jk]}
+                        {ds.jenisKelamin[jk]}
                       </span>
                       <CharacterSpritePreview spriteId={charId} sizePx={104} />
                       <span className="text-sm font-bold sm:text-base">{info.name}</span>
@@ -200,7 +277,7 @@ export function ShiftSetup() {
           </section>
         ) : null}
 
-        {langkah === 1 ? (
+        {langkah === 2 ? (
           <section data-ui="langkah-tempat" className="flex flex-col gap-2.5">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0">
@@ -259,7 +336,7 @@ export function ShiftSetup() {
           </section>
         ) : null}
 
-        {langkah === 2 ? (
+        {langkah === 3 ? (
           <section data-ui="langkah-kesulitan" className="flex flex-col gap-2.5">
             <h2 className="flex items-center gap-2 text-base font-bold text-[var(--px-ink)] sm:text-lg">
               <PixelIcon name="kacau" size={20} />
@@ -453,11 +530,12 @@ export function ShiftSetup() {
               variant="primary"
               sfxCue="confirm"
               align="between"
-              onClick={lanjut}
+              onClick={() => void lanjut()}
+              disabled={sibuk}
               data-ui="tombol-lanjut-setup"
               className="min-h-12 w-full text-base sm:w-72"
             >
-              <span>{ds.lanjut}</span>
+              <span>{sibuk ? dict.akun.memproses : ds.lanjut}</span>
               <PixelIcon name="arrow-right" size={20} />
             </PixelButton>
           ) : (
@@ -491,16 +569,124 @@ export function ShiftSetup() {
 
 type TeksSetup = ReturnType<typeof ambilTeks>["setup"];
 
+/** Langkah 1: nama pemain wajib; password opsional untuk sekalian membuat akun. */
+function LangkahNama({
+  teks,
+  nama,
+  setNama,
+  buatAkun,
+  setBuatAkun,
+  pw,
+  setPw,
+  pw2,
+  setPw2,
+  galat,
+  username,
+}: {
+  teks: TeksSetup;
+  nama: string;
+  setNama: (v: string) => void;
+  buatAkun: boolean;
+  setBuatAkun: (v: boolean) => void;
+  pw: string;
+  setPw: (v: string) => void;
+  pw2: string;
+  setPw2: (v: string) => void;
+  galat: string | null;
+  username: string | null;
+}) {
+  const ta = ambilTeks().akun;
+  return (
+    <section data-ui="langkah-nama" className="flex flex-col gap-2.5">
+      <div>
+        <h2 className="flex items-center gap-2 text-base font-bold text-[var(--px-ink)] sm:text-lg">
+          <PixelIcon name="star-full" size={20} />
+          <span>{teks.isiNamaJudul}</span>
+        </h2>
+        <p className="text-sm text-[var(--px-ink-muted)]">{teks.isiNamaHint}</p>
+      </div>
+      {username ? (
+        <p data-ui="nama-akun" className="px-inset p-2.5 text-sm font-bold text-[var(--px-ink)]">
+          {formatTeks(teks.namaMasuk, { username })}
+        </p>
+      ) : (
+        <form
+          className="px-inset flex flex-col gap-2 bg-[var(--px-sterile)] p-2.5"
+          onSubmit={(e) => e.preventDefault()}
+          noValidate
+        >
+          <Kolom
+            label={teks.namaLabel}
+            ui="input-nama-pemain"
+            type="text"
+            autoComplete={buatAkun ? "username" : "nickname"}
+            placeholder={teks.namaPlaceholder}
+            value={nama}
+            onChange={(e) => setNama(e.target.value)}
+            maxLength={20}
+            required
+          />
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-bold text-[var(--px-ink)]">
+            <input
+              type="checkbox"
+              data-ui="centang-buat-akun"
+              checked={buatAkun}
+              onChange={(e) => setBuatAkun(e.target.checked)}
+              className="size-5 accent-[var(--px-mint)]"
+            />
+            <span>{teks.buatAkunLabel}</span>
+          </label>
+          <p className="text-xs leading-snug text-[var(--px-ink-muted)]">
+            {buatAkun ? teks.buatAkunCatatan : teks.buatAkunHint}
+          </p>
+          {buatAkun ? (
+            <>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <Kolom
+                  label={ta.password}
+                  ui="input-password-setup"
+                  type="password"
+                  autoComplete="new-password"
+                  value={pw}
+                  onChange={(e) => setPw(e.target.value)}
+                  maxLength={200}
+                />
+                <Kolom
+                  label={ta.passwordUlang}
+                  ui="input-password-ulang-setup"
+                  type="password"
+                  autoComplete="new-password"
+                  value={pw2}
+                  onChange={(e) => setPw2(e.target.value)}
+                  maxLength={200}
+                />
+              </div>
+              <p className="text-xs leading-snug text-[var(--px-ink-muted)]">{ta.petunjukPassword}</p>
+              {pw ? <MeterKekuatan nilai={kekuatanPassword(pw, normalisasiUsername(nama))} /> : null}
+              <p className="text-xs leading-snug text-[#8E2620]">{ta.peringatanLupa}</p>
+            </>
+          ) : null}
+        </form>
+      )}
+      {galat ? (
+        <p role="alert" data-ui="galat-nama" className="text-sm font-bold text-[#8E2620]">
+          {galat}
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
 /** Layar "Bersiap" sebelum masuk stage: karakter berseragam, daftar tugas, dan bilah muat. */
 function LayarBersiap({
-  namaKarakter,
+  namaPemain,
   spriteId,
   unit,
   tugas,
   teks,
   onSelesai,
 }: {
-  namaKarakter: string;
+  namaPemain: string;
   spriteId: ReturnType<typeof spritePemain>;
   unit: string;
   tugas: readonly string[];
@@ -558,7 +744,7 @@ function LayarBersiap({
           <CharacterSpritePreview spriteId={spriteId} sizePx={96} motion="walk-down" />
         </div>
         <h2 className="text-lg font-bold text-[var(--px-gold)] sm:text-xl">
-          {formatTeks(teks.bersiapJudul, { nama: namaKarakter })}
+          {formatTeks(teks.bersiapJudul, { nama: namaPemain })}
         </h2>
         <p className="text-sm text-[var(--px-paper)]">{formatTeks(teks.bersiapSub, { unit })}</p>
         <div className="px-inset w-full p-2.5 text-left">

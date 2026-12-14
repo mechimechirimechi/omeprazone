@@ -146,12 +146,14 @@ export function EventCutscene({
         >
           <TalkingBust
             id={modal.speakerId}
+            ekspresi={modal.speakerEkspresi}
             size={200}
             talking={!done}
             className="hidden drop-shadow-[4px_0_0_var(--px-ink)] sm:inline-block"
           />
           <TalkingBust
             id={modal.speakerId}
+            ekspresi={modal.speakerEkspresi}
             size={120}
             talking={!done}
             className="sm:hidden"

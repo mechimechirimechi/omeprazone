@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { m } from "framer-motion";
 import { playUiSfx } from "@/lib/game/audio";
+import { spritePemain } from "@/lib/game/balance";
 import type { ShiftRecapData } from "@/lib/game/gameplay-types";
 import {
   getSavedPlayerName,
@@ -18,6 +19,7 @@ import {
   PixelButton,
   PixelIcon,
 } from "./ui/PixelUI";
+import { TalkingBust } from "./TalkingBust";
 
 interface ShiftRecapModalProps {
   recap: ShiftRecapData;
@@ -168,9 +170,18 @@ export function ShiftRecapModal({
               ) : null}
             </div>
 
-            <h2 className="text-lg font-bold leading-snug text-[var(--px-paper)] sm:text-xl">
-              {title}
-            </h2>
+            <div className="flex items-center gap-2">
+              <TalkingBust
+                id={spritePemain(selectedCharacter, recap.role)}
+                size={56}
+                talking={false}
+                ekspresi={isGameOver ? "kesal" : "biasa"}
+                className="max-sm:hidden"
+              />
+              <h2 className="min-w-0 text-lg font-bold leading-snug text-[var(--px-paper)] sm:text-xl">
+                {title}
+              </h2>
+            </div>
             <p className="text-sm font-bold text-[var(--px-mint-hi)]">
               {formatTemplate(dict.recap.subtitleSummary, {
                 role: dict.roles[recap.role].name,

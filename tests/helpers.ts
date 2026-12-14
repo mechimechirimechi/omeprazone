@@ -37,7 +37,10 @@ export async function mulaiShift(
   opsi: { karakter?: "susi" | "sensei"; peran?: RegExp; kesulitan?: RegExp; durasi?: RegExp } = {},
 ) {
   await page.getByRole("button", { name: /MULAI MAIN/i }).click();
-  // Langkah 1: karakter (P/L) → Lanjut; langkah 2: tempat bekerja → Lanjut; langkah 3: kesulitan & durasi
+  // Langkah 1: nama → Lanjut; 2: karakter → Lanjut; 3: tempat bekerja → Lanjut; 4: kesulitan & durasi
+  const nama = page.locator('[data-ui="input-nama-pemain"]');
+  if (await nama.count()) await nama.fill("Tester");
+  await page.locator('[data-ui="tombol-lanjut-setup"]').click();
   if (opsi.karakter) await page.locator(`[data-karakter="${opsi.karakter}"]`).click();
   await page.locator('[data-ui="tombol-lanjut-setup"]').click();
   if (opsi.peran) await page.getByRole("button", { name: opsi.peran }).first().click();

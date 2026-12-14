@@ -34,6 +34,8 @@ export const PEMBICARA_EVENT: Readonly<Record<string, PembicaraEvent>> = {
   micro_break_offer: "sooda",
   cold_chain_alarm: "ciel",
   incomplete_rx_signature: "pasien",
+  // Disuarakan Edmin (rekan kerja Ezra) lewat telepon; potretnya diatur di potret.ts
+  kurir_kiriman_menumpuk: "ezra",
   // Event khusus kampanye 7 hari
   kampanye_sambutan: "don",
   kampanye_kiriman_distributor: "ezra",
@@ -370,6 +372,44 @@ export const RANDOM_EVENTS: readonly RandomGameEvent[] = [
         outcomeToast: "Tindakan berisiko! Supervisor menegur pelanggaran SOP.",
         delta: {
           moral: D.largeCost,
+          kacau: D.chaosSpikeMedium,
+        },
+      },
+    ],
+  },
+  {
+    id: "kurir_kiriman_menumpuk",
+    badge: "KURIR",
+    title: "Kardus Kiriman Menumpuk",
+    description:
+      "Edmin, kurir rekan Ezra, menghela napas di telepon: \"Kardus kiriman untuk Gudang menumpuk di jalur antar ruangan. Bisa dibantu cek penerimaannya sekarang?\"",
+    viaTelepon: true,
+    choices: [
+      {
+        id: "terima_sekarang",
+        label: "Cek dan tanda terima kirimannya sekarang",
+        outcomeToast: "Edmin lega, kiriman langsung tercatat di stok.",
+        delta: {
+          stamina: D.smallCost,
+          moral: D.smallGain,
+          kacau: D.chaosReliefSmall,
+        },
+      },
+      {
+        id: "minta_tata_dulu",
+        label: "Minta Edmin menata kardus di RECEIVING DOCK dulu",
+        outcomeToast: "Kardus tertata rapi, pencatatan stok menyusul.",
+        delta: {
+          tenaga: D.smallCost,
+          kacau: D.chaosReliefSmall,
+        },
+      },
+      {
+        id: "tunda_kiriman",
+        label: "Tunda dulu, fokus ke antrean",
+        outcomeToast: "Kardus makin menumpuk dan Edmin harus kembali lagi nanti.",
+        delta: {
+          moral: D.mediumCost,
           kacau: D.chaosSpikeMedium,
         },
       },

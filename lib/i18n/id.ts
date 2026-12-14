@@ -91,10 +91,21 @@ export const idDictionary = {
     },
   },
   setup: {
-    langkah: ["Karakter", "Tempat Kerja", "Kesulitan"],
+    langkah: ["Nama", "Karakter", "Tempat Kerja", "Kesulitan"],
     langkahLabel: "Langkah {n} dari {total}",
     lanjut: "Lanjut",
     kembali: "Kembali",
+    isiNamaJudul: "Siapa Namamu?",
+    isiNamaHint: "Nama ini dipakai saat bertugas dan di papan skor. Wajib diisi.",
+    namaLabel: "Nama pemain",
+    namaPlaceholder: "1–20 karakter",
+    namaKosong: "Isi namamu dulu (1–20 karakter).",
+    namaMasuk: "Kamu sudah masuk sebagai {username}. Nama ini dipakai saat bertugas dan di papan skor.",
+    buatAkunLabel: "Simpan juga sebagai akun dengan password",
+    buatAkunHint:
+      "Opsional. Tanpa password, nama hanya tersimpan di perangkat ini dan tidak dikirim ke server.",
+    buatAkunCatatan:
+      "Namamu menjadi username akun: 3–20 huruf kecil, angka, atau garis bawah (_).",
     pilihKarakterJudul: "Pilih Karakter",
     pilihKarakterHint: "Siapa apoteker yang bertugas hari ini?",
     jenisKelamin: { P: "Perempuan", L: "Laki-laki" },
@@ -347,6 +358,7 @@ export const idDictionary = {
       "{patient} pamit sambil tersenyum, \"Aku penasaran obatku, nanti aku balik lagi ya!\" Antrean terlalu lama.",
     toastLoket2Dibuka:
       "Antrean ramai: Doc Towa membuka loket DISPENSING 2 untuk membantu.",
+    npcPotretTamu: "Pesan dari {nama} · rekan kerja Ezra",
     toastLoket2Selesai: "Doc Towa selesai melayani {patient} di loket 2.",
     badgeLoket2: "LOKET 2",
     toastNeedRxFirst:
@@ -835,6 +847,7 @@ export const idDictionary = {
           },
           { label: "Esc · P", isi: "Jeda / lanjutkan permainan." },
           { label: "H", isi: "Membuka buku Cara Main ini kapan saja." },
+          { label: "Q", isi: "Membuka / menutup HP saat bertugas." },
           { label: "M", isi: "Bisukan / aktifkan suara." },
           {
             label: "Sentuh / klik",
@@ -1494,8 +1507,9 @@ export const idDictionary = {
   },
   ponsel: {
     tombol: "HP",
-    tombolAria: "Buka HP",
+    tombolAria: "Buka HP (Q)",
     tutup: "Tutup HP",
+    tutupAria: "Tutup HP (Q)",
     tamu: "Tamu",
     id: "ID: {id}",
     idTamu: "ID: belum masuk akun",
@@ -1600,6 +1614,7 @@ export const idDictionary = {
       { keys: "1–3 (1–9) · ↑↓ + Enter", action: "Pilih jawaban / obat di modal" },
       { keys: "Esc · P", action: "Jeda / lanjutkan shift" },
       { keys: "H · M", action: "Buku Cara Main · Bisukan suara" },
+      { keys: "Q", action: "Buka / tutup HP" },
       { keys: "R", action: "Buku resep saku (saat meracik)" },
       { keys: "Klik · Ketuk", action: "Jalan otomatis (A*) & klik objek" },
     ],

@@ -131,7 +131,9 @@ try {
     await page.goto(`${BASE}/?e2e=1&events=0`);
     await page.getByRole("button", { name: /SAYA SUDAH SIAP/i }).click({ timeout: 90_000 });
     await page.getByRole("button", { name: /MULAI MAIN/i }).click();
-    // Alur setup bertahap: karakter → tempat bekerja → kesulitan
+    // Alur setup bertahap: nama → karakter → tempat bekerja → kesulitan
+    await page.locator('[data-ui="input-nama-pemain"]').fill("Perf");
+    await page.locator('[data-ui="tombol-lanjut-setup"]').click();
     await page.locator('[data-ui="tombol-lanjut-setup"]').click();
     await page.locator('[data-ui="tombol-lanjut-setup"]').click();
     await page.getByRole("button", { name: /Mulai Shift/i }).click();
