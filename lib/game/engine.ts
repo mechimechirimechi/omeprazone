@@ -94,7 +94,6 @@ import {
   type TitikPemandu,
 } from "./pemandu";
 import {
-  adaTetangga,
   bangunPetaDunia,
   bisaDipijakDunia,
   cariJalurDunia,
@@ -106,6 +105,8 @@ import {
   tilePintuRuang,
 } from "./peta-dunia";
 import { e2eEventAcakMati, isE2eMode } from "./e2e";
+import { bangunPintuDunia, perbaruiPintu, sudutDaun, type PintuDunia, type TitikAktor } from "./pintu-ruang";
+import { gambarDaunPintu, gambarTembokRuang, TEMBOK_BALANCE, WARNA_TEMBOK } from "./tembok-ruang";
 import { findPathAStar, type GridPoint, isWalkableTile } from "./pathfinding";
 import {
   arahHadap,
@@ -267,6 +268,7 @@ const JENIS_GAMBAR = {
   antrean: 6,
   pemain: 7,
   paket: 8,
+  daunPintu: 9,
 } as const;
 type JenisGambar = (typeof JENIS_GAMBAR)[keyof typeof JENIS_GAMBAR];
 
@@ -274,6 +276,18 @@ interface ItemGambarUrut {
   sortY: number;
   jenis: JenisGambar;
   obj: unknown;
+}
+
+/** Satu daun pintu antar ruangan (engsel & arah tertutup tetap; sudut dari bukaan pintunya). */
+interface DaunPintu {
+  pintu: PintuDunia;
+  engselX: number;
+  engselY: number;
+  /** Arah daun saat tertutup (sepanjang garis pintu). */
+  tutupX: number;
+  tutupY: number;
+  panjang: number;
+  tinggi: number;
 }
 
 const bandingkanUrutanY = (a: ItemGambarUrut, b: ItemGambarUrut): number => a.sortY - b.sortY;
@@ -460,6 +474,9 @@ export class PharmacyGameEngine {
   >();
   /** Staf ruangan tetangga di peta gabungan yang ikut bekerja (rutinitas saja, tanpa event). */
   private readonly stafTetangga = new Map<RoleId, PengaturStaf>();
+  private pintuDunia: PintuDunia[] = [];
+  private daunPintu: DaunPintu[] = [];
+  private readonly titikAktor: TitikAktor[] = [];
   private tokohLoketBantuan: StaffCharacterId | null = null;
   /** Kanvas kerja kecil untuk menggambar & menyinari staf tetangga (dipakai ulang tiap frame). */
   private kanvasStafTetangga: HTMLCanvasElement | null = null;
@@ -532,6 +549,7 @@ export class PharmacyGameEngine {
       ? null
       : new PengaturStaf(this.layout, this.walkable);
     this.petaDunia = this.isTutorial ? null : bangunPetaDunia(this.role);
+    this.daunPintu = this.petaDunia ? this.bangunDaunPintu(this.petaDunia) : [];
     for (const r of this.petaDunia?.ruang ?? []) {
       if (r.aktif || !r.layout.rutinitasStaf) continue;
       this.stafTetangga.set(
@@ -3813,47 +3831,11 @@ export class PharmacyGameEngine {
     }
   }
 
-  /** Dinding sekat samping/bawah tiap ruangan dengan celah pintu ke ruangan tetangga. */
+  /** Dinding sekat samping/bawah tiap ruangan (3/4, bervolume) dengan celah pintu ke ruangan tetangga. */
   private gambarSekatRuang(c: CanvasRenderingContext2D, role: RoleId): void {
-    const { tileSize, gridCols, gridRows, gridOffsetY } = CANVAS_BALANCE;
+    const { tileSize, gridOffsetY } = CANVAS_BALANCE;
     const pintu = tilePintuRuang(role);
-    const tebal = tileSize / 2;
     const yAtas = gridOffsetY + 2 * tileSize;
-    const yBawah = gridOffsetY + gridRows * tileSize;
-    const xKanan = gridCols * tileSize;
-    const balok = (x: number, y: number, w: number, h: number, sisiTerang: "kiri" | "kanan" | "atas") => {
-      c.fillStyle = "#33405A";
-      c.fillRect(x, y, w, h);
-      c.fillStyle = "#4D5E80";
-      if (sisiTerang === "atas") c.fillRect(x, y, w, 3);
-      else c.fillRect(sisiTerang === "kiri" ? x : x + w - 3, y, 3, h);
-      c.fillStyle = "#1E2638";
-      if (sisiTerang === "atas") c.fillRect(x, y + h - 2, w, 2);
-      else c.fillRect(sisiTerang === "kiri" ? x + w - 2 : x, y, 2, h);
-    };
-    const adaPintu = (sisi: string, v: number) =>
-      pintu.some((p) => p.sisi === sisi && (sisi === "kiri" || sisi === "kanan" ? p.row === v : p.col === v));
-    // Sekat kiri & kanan per baris (celah di baris pintu)
-    for (const sisi of ["kiri", "kanan"] as const) {
-      const x = sisi === "kiri" ? 0 : xKanan - tebal;
-      for (let r = 2; r < gridRows; r += 1) {
-        if (adaPintu(sisi, r)) {
-          // Kusen pintu: garis gelap di ujung atas & bawah celah
-          c.fillStyle = "#1E2638";
-          if (!adaPintu(sisi, r - 1)) c.fillRect(x, gridOffsetY + r * tileSize - 3, tebal, 3);
-          if (!adaPintu(sisi, r + 1)) c.fillRect(x, gridOffsetY + (r + 1) * tileSize, tebal, 3);
-          continue;
-        }
-        balok(x, gridOffsetY + r * tileSize, tebal, tileSize, sisi === "kiri" ? "kanan" : "kiri");
-      }
-    }
-    // Sekat bawah bila tidak ada ruangan di bawahnya
-    if (!adaTetangga(role, "bawah")) {
-      for (let col = 0; col < gridCols; col += 1) {
-        if (adaPintu("bawah", col)) continue;
-        balok(col * tileSize, yBawah - tebal, tileSize, tebal, "atas");
-      }
-    }
     // Pintu tembus di dinding utara: dinding diganti lantai + kusen
     const kolomAtas = pintu.filter((p) => p.sisi === "atas" && p.row === 0).map((p) => p.col);
     if (kolomAtas.length > 0) {
@@ -3865,10 +3847,19 @@ export class PharmacyGameEngine {
       }
       const kiri = Math.min(...kolomAtas) * tileSize;
       const kanan = (Math.max(...kolomAtas) + 1) * tileSize;
+      // Ambang atas (lintel) di atas daun pintu, setinggi sisa dinding utara
+      const yLintel = yAtas - TEMBOK_BALANCE.tinggiPintuUtara;
+      c.fillStyle = WARNA_TEMBOK.depan;
+      c.fillRect(kiri, gridOffsetY, kanan - kiri, yLintel - gridOffsetY);
+      c.fillStyle = WARNA_TEMBOK.tepiAtas;
+      c.fillRect(kiri, gridOffsetY, kanan - kiri, 2);
+      c.fillStyle = WARNA_TEMBOK.alas;
+      c.fillRect(kiri, yLintel - 4, kanan - kiri, 4);
       c.fillStyle = "#1E2638";
       c.fillRect(kiri - 4, 0, 4, yAtas);
       c.fillRect(kanan, 0, 4, yAtas);
     }
+    gambarTembokRuang(c, role);
   }
 
   private gambarTileLantai(c: CanvasRenderingContext2D, tema: FloorTheme, x: number, y: number): void {
@@ -4423,6 +4414,7 @@ export class PharmacyGameEngine {
     }
 
     this.tambahGambar((this.player.y + 0.9) * tileSize, JENIS_GAMBAR.pemain, null);
+    this.tambahDaunPintu(visualNpcs);
 
     if (this.tutorial && !this.tutorialEnded) {
       const guide = this.tutorialGuide;
@@ -4717,7 +4709,93 @@ export class PharmacyGameEngine {
       case JENIS_GAMBAR.paket:
         this.renderTumpukanPaket(ctx, item.obj as TumpukanPaket);
         return;
+      case JENIS_GAMBAR.daunPintu:
+        this.gambarDaun(ctx, item.obj as DaunPintu);
+        return;
     }
+  }
+
+  /** Daun pintu antar ruangan (dua daun untuk celah 2 tile, satu untuk celah 1 tile). */
+  private bangunDaunPintu(peta: PetaDunia): DaunPintu[] {
+    const { tileSize, gridOffsetY } = CANVAS_BALANCE;
+    this.pintuDunia = bangunPintuDunia(peta);
+    const hasil: DaunPintu[] = [];
+    for (const pintu of this.pintuDunia) {
+      const awal = pintu.awal * tileSize;
+      const akhir = pintu.akhir * tileSize;
+      const ganda = pintu.akhir - pintu.awal >= 2;
+      const panjang = (akhir - awal) / (ganda ? 2 : 1);
+      if (pintu.arah === "datar") {
+        const x = pintu.garis * tileSize;
+        const tinggi = TEMBOK_BALANCE.tinggi;
+        hasil.push({ pintu, engselX: x, engselY: gridOffsetY + awal, tutupX: 0, tutupY: 1, panjang, tinggi });
+        if (ganda) hasil.push({ pintu, engselX: x, engselY: gridOffsetY + akhir, tutupX: 0, tutupY: -1, panjang, tinggi });
+      } else {
+        const y = gridOffsetY + pintu.garis * tileSize;
+        const tinggi = TEMBOK_BALANCE.tinggiPintuUtara;
+        hasil.push({ pintu, engselX: awal, engselY: y, tutupX: 1, tutupY: 0, panjang, tinggi });
+        if (ganda) hasil.push({ pintu, engselX: akhir, engselY: y, tutupX: -1, tutupY: 0, panjang, tinggi });
+      }
+    }
+    return hasil;
+  }
+
+  /** Engsel daun di pintu sekat berada di muka tembok sisi bukaannya, agar daun tidak menembus tembok. */
+  private engselDaun(d: DaunPintu): { x: number; y: number } {
+    if (d.pintu.arah !== "datar") return { x: d.engselX, y: d.engselY };
+    const geser = TEMBOK_BALANCE.tebal - TEMBOK_BALANCE.tebalDaun / 2;
+    return { x: d.engselX + d.pintu.sisi * geser, y: d.engselY };
+  }
+
+  /** Arah daun saat ini: berputar dari arah tertutup menuju sisi buka pintu. */
+  private arahDaun(d: DaunPintu): { x: number; y: number } {
+    const sudut = sudutDaun(d.pintu.bukaan);
+    const cos = Math.cos(sudut);
+    const sin = Math.sin(sudut);
+    return d.pintu.arah === "datar"
+      ? { x: d.pintu.sisi * sin, y: d.tutupY * cos }
+      : { x: d.tutupX * cos, y: d.pintu.sisi * sin };
+  }
+
+  /** Perbarui buka-tutup pintu dari posisi semua aktor, lalu masukkan daunnya ke urutan-Y. */
+  private tambahDaunPintu(visualNpcs: readonly QueuedVisualNpc[]): void {
+    if (this.daunPintu.length === 0) return;
+    const { tileSize, gridOffsetY } = CANVAS_BALANCE;
+    const aktor = this.titikAktor;
+    let n = 0;
+    const tambah = (x: number, y: number) => {
+      let t = aktor[n];
+      if (!t) {
+        t = { x: 0, y: 0 };
+        aktor.push(t);
+      }
+      t.x = x;
+      t.y = y;
+      n += 1;
+    };
+    tambah(this.player.x, this.player.y);
+    for (const q of visualNpcs) tambah(q.x, q.y);
+    for (const pt of this.ambientPatients) tambah(pt.x, pt.y);
+    for (const sv of this.stafDigambar()) tambah(sv.col, sv.row);
+    if (this.petaDunia) {
+      for (const r of this.petaDunia.ruang) {
+        const pengatur = this.stafTetangga.get(r.role);
+        if (!pengatur) continue;
+        for (const s of pengatur.staf) if (!s.dipinjamLuar) tambah(s.sv.col + r.ox, s.sv.row + r.oy);
+      }
+    }
+    aktor.length = n;
+    perbaruiPintu(this.pintuDunia, aktor, this.dtRender);
+    for (const d of this.daunPintu) {
+      const arah = this.arahDaun(d);
+      const alasY = Math.max(d.engselY, d.engselY + arah.y * d.panjang) + TEMBOK_BALANCE.tebalDaun / 2;
+      // Daun di dinding utara selalu di belakang aktor yang melewatinya saat tertutup
+      this.tambahGambar(alasY - gridOffsetY - (d.pintu.arah === "tegak" ? tileSize * 0.05 : 0), JENIS_GAMBAR.daunPintu, d);
+    }
+  }
+
+  private gambarDaun(ctx: CanvasRenderingContext2D, d: DaunPintu): void {
+    gambarDaunPintu(ctx, this.engselDaun(d), this.arahDaun(d), d.panjang, d.tinggi);
   }
 
   /** Tumpukan kotak paket di atas meja, dengan bayangan kontak di permukaan meja (D-42). */
@@ -5179,8 +5257,22 @@ export class PharmacyGameEngine {
     const { tileSize, gridOffsetY } = CANVAS_BALANCE;
     const ix = st.interactTile.col * tileSize;
     const iy = gridOffsetY + st.interactTile.row * tileSize;
-    ctx.fillStyle = "rgba(91, 179, 147, 0.20)";
-    ctx.fillRect(ix + 8, iy + 8, tileSize - 16, tileSize - 16);
+    // Penanda titik berdiri: empat siku kecil di pojok tile (bukan kotak penuh yang terbaca seperti bayangan)
+    ctx.fillStyle = "rgba(91, 179, 147, 0.55)";
+    const m = 9;
+    const p = 6;
+    const kiri = ix + m;
+    const kanan = ix + tileSize - m;
+    const atas = iy + m;
+    const bawah = iy + tileSize - m;
+    ctx.fillRect(kiri, atas, p, 2);
+    ctx.fillRect(kiri, atas, 2, p);
+    ctx.fillRect(kanan - p, atas, p, 2);
+    ctx.fillRect(kanan - 2, atas, 2, p);
+    ctx.fillRect(kiri, bawah - 2, p, 2);
+    ctx.fillRect(kiri, bawah - p, 2, p);
+    ctx.fillRect(kanan - p, bawah - 2, p, 2);
+    ctx.fillRect(kanan - 2, bawah - p, 2, p);
 
     this.renderStationSpriteOnly(ctx, st);
 
