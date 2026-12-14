@@ -1,6 +1,6 @@
 # 07. Wireframe dan Mockup
 
-> **Catatan:** tampilan bisa berubah. Desain di Figma disusun dari kode commit `51922f7` (13 Desember 2026). Setelah itu commit `2c8c67c` merapatkan HUD ponsel di layar di bawah 1024 px menjadi satu baris berikon, sehingga layar 08 di Figma masih menampilkan versi dua baris. Desain Figma juga dibuat sebelum peta gabungan, staf NPC yang bekerja, tirai transisi tutorial, hapus akun, dan tombol admin baru (Ganti nama, Reset password, Unduh CSV), jadi semua itu belum ada di Figma. Acuan tampilan terbaru tetap kode dan uji tata letak (`tests/layout/layout.spec.ts`).
+> **Catatan:** tampilan bisa berubah. Desain di Figma disusun dari kode commit `51922f7` (13 Desember 2026). Setelah itu commit `2c8c67c` merapatkan HUD ponsel di layar di bawah 1024 px menjadi satu baris berikon, sehingga layar 08 di Figma masih menampilkan versi dua baris. Desain Figma juga dibuat sebelum peta gabungan, staf NPC yang bekerja, tirai transisi tutorial, hapus akun, tombol admin baru (Ganti nama, Reset password, Unduh CSV), atur shift empat langkah (Nama, Karakter, Tempat Bekerja, Kesulitan) dengan layar Bersiap, Mode 7 Hari di Apotek beserta tombol simpan progres di rekap, HP dalam game, seragam per tempat kerja, potret berekspresi, serta tembok dan pintu ruangan, jadi semua itu belum ada di Figma. Kode acuan terbaru adalah commit `cdcb38c` (15 Desember 2026). Acuan tampilan terbaru tetap kode dan uji tata letak (`tests/layout/layout.spec.ts`).
 
 **File Figma:** [OmepraZone - Wireframe & Mockup](https://www.figma.com/design/YW8wMzk0rNxUUY33CWeWwq)
 
@@ -18,7 +18,7 @@ Ukuran bingkai 960×540, sama dengan ukuran logis kanvas game (`lib/game/balance
 |---|---|---|---|
 | 01 | Layar muat | logo, bilah muat, tips farmasi, tombol **SAYA SUDAH SIAP!** | `components/LoadingScreen.tsx` |
 | 02 | Menu utama | **MULAI MAIN**, Cara Main, Papan Peringkat, Lencana, Pengaturan, ikon akun, suara, layar penuh | `components/MainMenu.tsx` |
-| 03 | Persiapan shift | langkah Karakter, Unit Farmasi, Kesulitan & Shift, tombol **Mulai Shift** | `components/ShiftSetup.tsx` |
+| 03 | Persiapan shift | langkah Karakter, Unit Farmasi, Kesulitan & Shift, tombol **Mulai Shift** (versi lama; kode sekarang punya empat langkah dan layar Bersiap) | `components/ShiftSetup.tsx` |
 | 04 | Bermain (HUD desktop) | tugas saat ini, jam, TENAGA, MORAL, UANG, KACAU, dilayani, salah, antrean, area peta | `components/GameHud.tsx`, `GameStage.tsx` |
 | 05 | Lab Racik | langkah ambil, takar, aduk, kemas; rak bahan; buku resep saku | `components/LabRacikModal.tsx` |
 | 06 | Akun: daftar | username, password, meter kekuatan, tombol daftar | `components/AkunPanel.tsx` |
