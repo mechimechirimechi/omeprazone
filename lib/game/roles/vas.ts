@@ -1,3 +1,4 @@
+import { adalahKahoca } from "@/lib/game/kahoca";
 import {
   type DifficultyId,
   KASIR_BALANCE,
@@ -226,10 +227,12 @@ export class VasRoleController implements RoleSessionController {
           kacau: ROLE_WORKFLOW_BALANCE.penalties.expiredOrderKacau,
         });
         callbacks.showToast(
-          formatTemplate(dict.gameplay.toastOrderExpired, {
-            code: ord.orderCode,
-            target: ord.patientName,
-          }),
+          formatTemplate(
+            adalahKahoca(ord.patientName)
+              ? dict.gameplay.toastOrderExpiredKahoca
+              : dict.gameplay.toastOrderExpired,
+            { code: ord.orderCode, target: ord.patientName },
+          ),
         );
         callbacks.requestHudSync();
       }

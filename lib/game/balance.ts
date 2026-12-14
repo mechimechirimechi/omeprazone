@@ -1,4 +1,5 @@
-export type CharacterId = "susi";
+/** Karakter pemain: Susi (perempuan) & Sensei (laki-laki). */
+export type CharacterId = "susi" | "sensei";
 export type PatientCharacterId =
   | "kahoca"
   | "rime"
@@ -31,7 +32,28 @@ export type RoleId = "kasir" | "gudang" | "rawat_inap" | "vas" | "packing";
 export type DifficultyId = "mudah" | "sedang" | "sulit";
 export type ShiftLengthId = "pendek" | "sedang" | "penuh";
 
-export const CHARACTER_IDS: readonly CharacterId[] = ["susi"];
+export const CHARACTER_IDS: readonly CharacterId[] = ["susi", "sensei"];
+export const JENIS_KELAMIN_KARAKTER: Readonly<Record<CharacterId, "P" | "L">> = { susi: "P", sensei: "L" };
+
+/**
+ * Seragam pemain mengikuti tempat kerja: jas putih (doc) di kasir & rawat inap,
+ * seragam VAS di gudang, unit VAS, dan packing.
+ */
+export type SkinId = "doc" | "vas";
+export const SKIN_PER_PERAN: Readonly<Record<RoleId, SkinId>> = {
+  kasir: "doc",
+  rawat_inap: "doc",
+  gudang: "vas",
+  vas: "vas",
+  packing: "vas",
+};
+/** Id sprite pemain (berkas `/assets/characters/<id>-*.webp`). */
+export type SpritePemainId = CharacterId | `vas-${CharacterId}`;
+export const SPRITE_PEMAIN_IDS: readonly SpritePemainId[] = ["susi", "sensei", "vas-susi", "vas-sensei"];
+
+export function spritePemain(karakter: CharacterId, peran: RoleId): SpritePemainId {
+  return SKIN_PER_PERAN[peran] === "vas" ? `vas-${karakter}` : karakter;
+}
 export const PATIENT_CHARACTER_IDS: readonly PatientCharacterId[] = [
   "kahoca",
   "rime",
@@ -375,6 +397,9 @@ export const PHONE_BALANCE = {
   },
 } as const;
 
+/** Perabot memanjang (meja/konter): lebar ujung kiri & kanan sprite yang tidak direntang (rasio lebar sumber). */
+export const PERABOT_MELEBAR = { rasioUjung: 0.3 } as const;
+
 export const SHADOW_BALANCE = {
   globalAlpha: 0.28,
   // Cahaya global dari kiri-atas -> bayangan jatuh sedikit ke kanan-bawah
@@ -394,6 +419,8 @@ export const SHADOW_BALANCE = {
    * Lapisan bayangan lantai tertutup oleh perabot, jadi barang di atasnya digambari bayangan sendiri.
    */
   permukaan: { alpha: 0.24, ry: 3, rasioLebar: 0.4, rxMin: 5 },
+  /** Bayangan kapsul perabot: ujung membulat (rx, ry), jarak dari tepi sprite, & naik dari alas tile. */
+  perabot: { rx: 12, ry: 6, insetSisi: 4, naikDariAlas: 3 },
 } as const;
 
 export const SEAT_ANIM_BALANCE = {

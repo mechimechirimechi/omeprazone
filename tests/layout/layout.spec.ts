@@ -188,7 +188,12 @@ test("pilih peran, papan peringkat, pengaturan, buku cara main", async ({ page, 
   laporkan("buku-cara-main", await periksa(page, "05-buku-cara-main", isMobile));
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: /MULAI MAIN/i }).click();
-  laporkan("pilih-peran", await periksa(page, "06-pilih-peran", isMobile));
+  laporkan("pilih-karakter", await periksa(page, "06-pilih-karakter", isMobile));
+  await page.locator('[data-karakter="sensei"]').click();
+  await page.locator('[data-ui="tombol-lanjut-setup"]').click();
+  laporkan("pilih-tempat", await periksa(page, "06b-pilih-tempat", isMobile));
+  await page.locator('[data-ui="tombol-lanjut-setup"]').click();
+  laporkan("pilih-kesulitan", await periksa(page, "06c-pilih-kesulitan", isMobile));
 });
 
 test("HUD, modal pertanyaan, event, telepon, rekap", async ({ page, isMobile }) => {
