@@ -60,6 +60,8 @@ export async function buatEngineHeadless(opsi: {
   progresResep?: ProgresResep;
   kampanye?: AturanHariKampanye;
   onHariKampanyeSelesai?: EngineInitOptions["onHariKampanyeSelesai"];
+  /** Registri aset tiruan (mis. untuk menandai sprite rekan kerja sudah termuat). */
+  assets?: EngineInitOptions["assets"];
 }): Promise<Headless> {
   const { PharmacyGameEngine } = await import("@/lib/game/engine");
   const canvas = {
@@ -76,7 +78,7 @@ export async function buatEngineHeadless(opsi: {
   let hasil: { score: number; early: string | null } | null = null;
   const engine = new PharmacyGameEngine({
     canvas,
-    assets: new Map(),
+    assets: opsi.assets ?? new Map(),
     character: "susi",
     role: opsi.role,
     difficulty: opsi.difficulty,

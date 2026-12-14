@@ -421,6 +421,12 @@ export const idDictionary = {
       "Pilih batch valid sesuai FEFO di {storage} untuk {unit} ({drug})",
     gudangTaskDeliverExit:
       "Dorong troli indent {code} ({drug}) ke pintu UNIT DISPATCH",
+    gudangTaskTungguKurir:
+      "Kurir sedang membawa kiriman {code} dari Unit VAS ke RECEIVING DOCK. Tunggu sebentar.",
+    gudangTaskKirimanTiba:
+      "Kiriman sudah ditaruh kurir di RECEIVING DOCK. Periksa kardus obatnya ({code})",
+    gudangToastKirimanBelumTiba:
+      "Kiriman belum sampai di RECEIVING DOCK. Kurir masih dalam perjalanan dari Unit VAS.",
     gudangToastDockReceived:
       "Kiriman stok diterima di Receiving Dock! Lanjut pilih batch FEFO di rak penyimpanan.",
     gudangToastComputerStatus:
@@ -1391,6 +1397,26 @@ export const idDictionary = {
     masukRuang:
       "Kamu masuk area {unit}. Di sini kamu hanya bisa mengambil yang dibutuhkan tugasmu.",
     aksesUnitLain: "Kamu bisa mengakses ini ketika bekerja menjadi {unit}.",
+  },
+  suasana: {
+    mulai: {
+      padam: "Listrik padam! Ruangan gelap, kamu menyalakan senter kecil. Lemari pendingin tetap menyala dari genset.",
+      layar_gangguan: "Layar komputer berkedip dan melambat. Periksa ulang data sebelum menyerahkan obat.",
+      alarm_dingin: "Lampu alarm lemari pendingin berkedip merah.",
+      tegang: "Suasana ruangan mendadak tegang.",
+      darurat: "Kejadian Luar Biasa: lampu waspada menyala di seluruh unit.",
+      inspeksi: "Tim inspeksi mutu datang. Ruangan dirapikan dan lampu dinyalakan terang.",
+      sambutan: "Selamat datang di hari pertama! Ruangan terasa hangat.",
+    },
+    selesai: {
+      padam: "Listrik kembali menyala.",
+      layar_gangguan: "Komputer kembali normal.",
+      alarm_dingin: "Alarm lemari pendingin sudah tenang.",
+      tegang: "Suasana kembali tenang.",
+      darurat: "Status waspada dicabut.",
+      inspeksi: "Inspeksi selesai.",
+      sambutan: null,
+    },
   },
   kampanye: {
     judul: "Kampanye 7 Hari di Apotek",

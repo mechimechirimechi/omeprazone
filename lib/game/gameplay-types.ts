@@ -294,4 +294,23 @@ export interface RoleSessionController {
   setPembantuLoketSiap?(siap: boolean): void;
   /** Paket yang terlihat di permukaan ruangan ini (mis. kiriman kurir di RECEIVING DOCK). */
   getTumpukanPaket?(): readonly TumpukanPaket[];
+  /**
+   * Opsional (Gudang): kiriman diantar kurir yang benar-benar berjalan dari ruangan lain lewat pintu
+   * (peta gabungan). Setelah diaktifkan, ruangan ini tidak lagi memunculkan kurirnya sendiri.
+   */
+  aktifkanKurirLintasRuang?(): void;
+  /** Kebutuhan kiriman saat ini, atau null bila kurir lintas ruang tidak aktif. */
+  getKirimanLintasRuang?(): KirimanLintasRuang | null;
+  /** Kurir selesai menaruh satu paket kiriman di permukaan tujuan. */
+  terimaKirimanLintasRuang?(): void;
+}
+
+/** Permintaan antar barang ke ruangan aktif (koordinat ruangan aktif). */
+export interface KirimanLintasRuang {
+  /** Masih perlu paket tambahan diantar. */
+  butuh: boolean;
+  /** Tempat kurir berdiri saat menaruh paket, menghadap permukaannya. */
+  titikTaruh: TitikKerjaStaf;
+  /** Permukaan tempat paket ditaruh. */
+  permukaan: GridPoint;
 }
