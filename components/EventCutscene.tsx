@@ -135,7 +135,8 @@ export function EventCutscene({
         </div>
       </div>
 
-      <div className="absolute inset-x-2 bottom-[calc(7vh+8px)] mx-auto max-w-[1000px]">
+      {/* Kolom bawah: pilihan (bisa digulir di layar pendek) di atas kotak dialog, tidak pernah melewati pita atas */}
+      <div className="absolute inset-x-2 top-[calc(7vh+8px)] bottom-[calc(7vh+8px)] mx-auto flex max-w-[1000px] flex-col justify-end">
         {/* Pembicara setengah badan */}
         <m.div
           initial={reduceMotion ? false : { x: -60, opacity: 0 }}
@@ -163,7 +164,8 @@ export function EventCutscene({
             initial={reduceMotion ? false : { opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.16 }}
-            className="absolute right-2 bottom-[calc(100%+10px)] z-20 flex w-[min(600px,calc(100%-140px))] flex-col gap-1.5 sm:w-[min(600px,calc(100%-230px))]"
+            data-ui="pilihan-event"
+            className="relative z-20 mr-2 mb-[10px] flex min-h-0 w-[min(600px,calc(100%-140px))] shrink flex-col gap-1.5 self-end overflow-x-hidden overflow-y-auto p-0.5 pr-1.5 pb-1.5 sm:w-[min(600px,calc(100%-230px))]"
           >
             {modal.event.choices.map((ch, idx) => (
               <PixelButton
@@ -187,7 +189,7 @@ export function EventCutscene({
         {/* Kotak dialog */}
         <div
           onClick={finish}
-          className="relative cursor-pointer border-4 border-[var(--px-ink)] bg-[var(--px-ink-dark)]/95 shadow-[0_0_0_2px_var(--px-gold),6px_6px_0_var(--px-ink)] pl-[128px] sm:pl-[214px]"
+          className="relative shrink-0 cursor-pointer border-4 border-[var(--px-ink)] bg-[var(--px-ink-dark)]/95 shadow-[0_0_0_2px_var(--px-gold),6px_6px_0_var(--px-ink)] pl-[128px] sm:pl-[214px]"
         >
           <div className="absolute -top-4 left-[136px] flex items-center gap-1.5 sm:left-[222px]">
             <span className="border-2 border-[var(--px-ink)] bg-[var(--px-gold)] px-2 py-0.5 text-xs font-bold text-[var(--px-ink)] shadow-[2px_2px_0_var(--px-ink)]">
