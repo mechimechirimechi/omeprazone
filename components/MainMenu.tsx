@@ -1,11 +1,14 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import { GAME_TITLE } from "@/lib/config";
 import { ROLE_IDS } from "@/lib/game/balance";
+import { hariBerjalan } from "@/lib/game/kampanye";
 import { toggleGameFullscreen } from "@/lib/game/fullscreen";
 import { useGameStore } from "@/lib/store/game-store";
+import { useKampanyeStore } from "@/lib/store/kampanye-store";
 import { pembukaMenuControl } from "@/lib/i18n/id-pembuka";
-import { ambilTeks } from "@/lib/teks";
+import { ambilTeks, formatTeks } from "@/lib/teks";
 import {
   GameIconBadge,
   PixelButton,
@@ -24,8 +27,24 @@ export function MainMenu() {
   const isMuted = useGameStore((s) => s.isMuted);
   const toggleMute = useGameStore((s) => s.toggleMute);
   const username = useGameStore((s) => s.username);
+  const statusAkun = useGameStore((s) => s.statusAkun);
+  const activeModal = useGameStore((s) => s.activeModal);
 
   const dict = ambilTeks(locale);
+
+  // Masuk akun dari dashboard: panel Akun ditutup otomatis supaya pilihan
+  // Lanjutkan Game / Game Baru langsung terlihat.
+  const statusSebelumnya = useRef(statusAkun);
+  useEffect(() => {
+    const sebelum = statusSebelumnya.current;
+    statusSebelumnya.current = statusAkun;
+    if (sebelum !== "masuk" && statusAkun === "masuk" && activeModal === "akun") {
+      const t = window.setTimeout(() => {
+        if (useGameStore.getState().activeModal === "akun") setActiveModal("none");
+      }, 900);
+      return () => window.clearTimeout(t);
+    }
+  }, [statusAkun, activeModal, setActiveModal]);
 
   const totalBestScore = ROLE_IDS.reduce(
     (acc, r) => acc + (localBestScores[r] ?? 0),
@@ -123,20 +142,37 @@ export function MainMenu() {
           aria-label={pembukaMenuControl.menuUtamaAria}
           className="px-panel-clinical px-masuk-kanan flex w-full max-w-[320px] flex-col gap-2.5 p-3.5 text-left"
         >
-          {/* Satu-satunya Aksi Utama */}
-          <PixelButton
-            variant="primary"
-            sfxCue="confirm"
-            align="between"
-            onClick={requestStartPlay}
-            className="min-h-14 w-full text-base sm:text-lg"
-          >
-            <span className="flex items-center gap-2.5">
-              <PixelIcon name="play" size={24} />
-              <span>{dict.menu.startPlay}</span>
-            </span>
-            <PixelIcon name="arrow-right" size={20} />
-          </PixelButton>
+          {/* Aksi utama: tamu langsung main (atau masuk akun); akun memilih Lanjutkan Game / Game Baru */}
+          {statusAkun === "masuk" ? (
+            <PilihanSimpanan onMulai={requestStartPlay} />
+          ) : (
+            <>
+              <PixelButton
+                variant="primary"
+                sfxCue="confirm"
+                align="between"
+                onClick={requestStartPlay}
+                className="min-h-14 w-full text-base sm:text-lg"
+              >
+                <span className="flex items-center gap-2.5">
+                  <PixelIcon name="play" size={24} />
+                  <span>{dict.menu.startPlay}</span>
+                </span>
+                <PixelIcon name="arrow-right" size={20} />
+              </PixelButton>
+              <PixelButton
+                variant="slate"
+                sfxCue="panel_open"
+                align="left"
+                data-ui="tombol-punya-akun"
+                onClick={() => setActiveModal("akun")}
+                className="w-full text-xs sm:text-sm"
+              >
+                <PixelIcon name="lock" size={20} />
+                <span>{dict.menu.sudahPunyaAkun}</span>
+              </PixelButton>
+            </>
+          )}
 
           <PixelButton
             variant="secondary"
@@ -220,6 +256,103 @@ export function MainMenu() {
       </div>
 
       <div className="pointer-events-none h-1" />
+    </div>
+  );
+}
+
+/** Dashboard setelah masuk akun: Lanjutkan Game (simpanan kampanye) atau Game Baru. */
+function PilihanSimpanan({ onMulai }: { onMulai: () => void }) {
+  const locale = useGameStore((s) => s.locale);
+  const t = ambilTeks(locale).menu;
+  const kampanye = useKampanyeStore((s) => s.kampanye);
+  const disisihkan = useKampanyeStore((s) => s.simpananDisisihkan);
+  const memuat = useKampanyeStore((s) => s.memuatSimpanan);
+  const muatGame = useKampanyeStore((s) => s.muatGame);
+  const siapkanGameBaru = useKampanyeStore((s) => s.siapkanGameBaru);
+  const [konfirmasi, setKonfirmasi] = useState(false);
+
+  const simpanan = kampanye ?? disisihkan;
+  const hari = simpanan ? hariBerjalan(simpanan) : null;
+  const adaProgres = simpanan !== null && simpanan.riwayat.length > 0;
+  const bisaLanjut = simpanan !== null && hari !== null;
+
+  const lanjutkan = () => {
+    muatGame();
+    onMulai();
+  };
+  const gameBaru = () => {
+    if (adaProgres && hari !== null && !konfirmasi) {
+      setKonfirmasi(true);
+      return;
+    }
+    setKonfirmasi(false);
+    siapkanGameBaru();
+    onMulai();
+  };
+
+  const keterangan = memuat
+    ? t.memuatSimpanan
+    : bisaLanjut
+      ? formatTeks(t.loadGameHari, { n: hari })
+      : simpanan
+        ? t.loadGameTamat
+        : t.belumAdaSimpanan;
+
+  return (
+    <div className="flex flex-col gap-2" data-ui="pilihan-simpanan">
+      <PixelButton
+        variant="primary"
+        sfxCue="confirm"
+        align="between"
+        data-ui="tombol-load-game"
+        disabled={!bisaLanjut || memuat}
+        onClick={lanjutkan}
+        className="min-h-14 w-full text-base sm:text-lg"
+      >
+        <span className="flex items-center gap-2.5">
+          <PixelIcon name="play" size={24} />
+          <span className="flex flex-col items-start leading-tight">
+            <span>{t.loadGame}</span>
+            <span className="text-xs font-bold opacity-80" data-ui="keterangan-simpanan">
+              {keterangan}
+            </span>
+          </span>
+        </span>
+        <PixelIcon name="arrow-right" size={20} />
+      </PixelButton>
+
+      {konfirmasi ? (
+        <div
+          className="flex flex-col gap-2 border-2 border-[var(--px-ink)] bg-[var(--px-paper)] p-2 text-sm text-[var(--px-ink)]"
+          data-ui="konfirmasi-game-baru"
+        >
+          <p>{formatTeks(t.konfirmasiGameBaru, { n: hari ?? 1 })}</p>
+          <div className="grid grid-cols-2 gap-2">
+            <PixelButton variant="danger" sfxCue="confirm" onClick={gameBaru} className="text-xs">
+              {t.yaGameBaru}
+            </PixelButton>
+            <PixelButton variant="secondary" sfxCue="click" onClick={() => setKonfirmasi(false)} className="text-xs">
+              {t.batalGameBaru}
+            </PixelButton>
+          </div>
+        </div>
+      ) : (
+        <PixelButton
+          variant={bisaLanjut ? "secondary" : "primary"}
+          sfxCue="confirm"
+          align="between"
+          data-ui="tombol-new-game"
+          disabled={memuat}
+          onClick={gameBaru}
+          className="w-full text-sm sm:text-base"
+        >
+          <span className="flex items-center gap-2">
+            <PixelIcon name="star-full" size={20} />
+            <span>{t.newGame}</span>
+          </span>
+          <PixelIcon name="arrow-right" size={16} />
+        </PixelButton>
+      )}
     </div>
   );
 }
