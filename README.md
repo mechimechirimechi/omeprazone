@@ -39,7 +39,7 @@ Dijalankan di GitHub Actions run [49391044000](https://github.com/mechimechirime
 | Keamanan (API, admin, RLS, header, statis, browser, pemindai rahasia) | 109 + 2 tes lulus, 0 rahasia bocor, 0 kerentanan dependensi |
 | E2E di 6 ukuran layar | 56 lulus, 16 dilewati karena tidak berlaku, 0 gagal |
 | Tata letak dan aksesibilitas | 35 lulus, 1 dilewati, 0 gagal |
-| Kinerja | 10 dari 11 target terpenuhi (JS awal 165,2 KB gzip, CSS 10,9 KB gzip). Belum terpenuhi: waktu sampai interaktif di simulasi 4G, median 3 run 1950 ms (target 1000 ms; sebelumnya 2500 ms) |
+| Kinerja | 11 dari 11 target terpenuhi. Waktu sampai interaktif di simulasi 4G median 3 run 625 ms (target 1000 ms; run 16 Des di PR #22) setelah layar pembuka dibuat tanpa React. JS sampai menu 175,7 KB gzip (pembuka 8,6 KB + game 167,1 KB) |
 
 ---|---|
 | Lint, typecheck, build | lulus |
@@ -322,7 +322,9 @@ SUPABASE_SERVICE_ROLE_KEY=sb_secret_...
 
 ```text
 app/
-  layout.tsx  manifest.ts  page.tsx    # kerangka halaman, PWA, halaman game
+  layout.tsx  manifest.ts             # kerangka halaman, PWA
+  route.ts                             # layar pembuka (/) berupa HTML statis tanpa React
+  main/page.tsx                        # halaman game (/main)
   admin/page.tsx                       # halaman mode admin
   api/scores/  api/progress/           # skor (token shift HMAC) dan progres resep
   api/auth/  api/admin/                # akun dan mode admin
@@ -335,6 +337,7 @@ lib/
   admin/       # rute dan token mode admin
   skor/        # rute skor dan token shift
   keamanan/    # CSP
+  pembuka/     # skrip layar pembuka (diorama, tips, tombol SIAP), dibangun ke public/pembuka/
   store/       # state UI (Zustand), kampanye, dan penyimpanan lokal
   i18n/  teks.ts  config.ts
 proxy.ts       # CSP ber-nonce per permintaan
@@ -342,7 +345,7 @@ public/        # aset, ikon, service worker (sw.js)
 supabase/
   migrations/  # 0001_scores, 0002_auth_progress, 0003_admin, 0004_admin_lanjutan, 0005_kampanye
   tests/       # rls_check.sql
-scripts/       # perf, pemindai rahasia, ukuran bundle, laporan tes
+scripts/       # perf, pemindai rahasia, ukuran bundle, laporan tes, build skrip pembuka
 tests/         # unit, security, e2e, layout
 docs/
   rpl/         # dokumentasi rekayasa perangkat lunak (lihat daftar di atas)
