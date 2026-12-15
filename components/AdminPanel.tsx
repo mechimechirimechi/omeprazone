@@ -143,27 +143,27 @@ export function AdminPanel() {
               </span>
             ) : null}
           </h1>
-          <div className="flex gap-1.5">
+          <div className="flex gap-1">
             {tahap === "aktif" ? (
               <PixelButton
                 variant="warn"
-                className="px-2 py-0.5"
+                className="px-2 py-1"
                 onClick={() => void kunci()}
               >
                 {A.tombolKunci}
               </PixelButton>
             ) : null}
-            <Link href="/" className="px-btn px-btn-secondary px-2 py-0.5">
+            <Link href="/" className="px-btn px-btn-secondary px-2 py-1">
               <span className="px-btn-inner justify-center">{A.kembali}</span>
             </Link>
           </div>
         </div>
 
-        <div className="space-y-2 p-2.5 sm:p-3">
+        <div className="space-y-2 p-2 sm:p-3">
           {pesan ? (
             <p
               role={pesan.galat ? "alert" : "status"}
-              className={`px-inset px-2 py-1.5 ${pesan.galat ? "bg-[var(--px-red-tint)]" : "bg-[var(--px-mint-hi)]"}`}
+              className={`px-inset px-2 py-1 ${pesan.galat ? "bg-[var(--px-red-tint)]" : "bg-[var(--px-mint-hi)]"}`}
             >
               {pesan.teks}
             </p>
@@ -177,13 +177,13 @@ export function AdminPanel() {
           {tahap === "password" ? (
             <form
               onSubmit={(e) => void kirimPassword(e)}
-              className="px-inset mx-auto max-w-md space-y-2 bg-[var(--px-sterile)] p-2.5"
+              className="px-inset mx-auto max-w-md space-y-2 bg-[var(--px-sterile)] p-2"
               data-ui="form-admin"
             >
               <h2 className="font-bold">{A.konfirmasiJudul}</h2>
               <p>{A.konfirmasiInfo}</p>
               <label className="block">
-                <span className="mb-0.5 block font-bold">{A.password}</span>
+                <span className="mb-1 block font-bold">{A.password}</span>
                 <input
                   type="password"
                   autoComplete="current-password"
@@ -191,7 +191,7 @@ export function AdminPanel() {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="px-inset w-full bg-[var(--px-white)] px-2 py-1.5"
+                  className="px-inset w-full bg-[var(--px-white)] px-2 py-1"
                 />
               </label>
               <PixelButton
@@ -210,7 +210,7 @@ export function AdminPanel() {
               <div
                 role="tablist"
                 aria-label={A.judul}
-                className="flex flex-wrap gap-1.5"
+                className="flex flex-wrap gap-1"
               >
                 {(["ringkasan", "akun", "skor", "log"] as const).map((t) => (
                   <PixelButton
@@ -219,7 +219,7 @@ export function AdminPanel() {
                     aria-selected={tab === t}
                     selected={tab === t}
                     variant={tab === t ? "slate" : "secondary"}
-                    className="px-2.5 py-1"
+                    className="px-2 py-1"
                     onClick={() => {
                       setPesan(null);
                       setTab(t);
@@ -342,7 +342,7 @@ function Pager({
     <div className="flex items-center justify-between gap-2">
       <PixelButton
         variant="secondary"
-        className="px-2 py-0.5"
+        className="px-2 py-1"
         disabled={halaman <= 0}
         onClick={() => ke(halaman - 1)}
       >
@@ -353,7 +353,7 @@ function Pager({
       </span>
       <PixelButton
         variant="secondary"
-        className="px-2 py-0.5"
+        className="px-2 py-1"
         disabled={halaman + 1 >= jumlah}
         onClick={() => ke(halaman + 1)}
       >
@@ -452,7 +452,7 @@ function TabAkun({ tanganiGagal, setPesan, minta }: KonteksTab) {
   return (
     <div className="space-y-2">
       <form
-        className="flex gap-1.5"
+        className="flex gap-1"
         onSubmit={(e) => {
           e.preventDefault();
           setKueri({ cari: cari.trim().toLowerCase(), halaman: 0 });
@@ -467,7 +467,7 @@ function TabAkun({ tanganiGagal, setPesan, minta }: KonteksTab) {
           onChange={(e) => setCari(e.target.value)}
           className="px-inset min-w-0 flex-1 bg-[var(--px-white)] px-2 py-1"
         />
-        <PixelButton type="submit" variant="slate" className="px-2.5 py-0.5">
+        <PixelButton type="submit" variant="slate" className="px-2 py-1">
           {A.tombolCari}
         </PixelButton>
       </form>
@@ -504,14 +504,14 @@ function TabAkun({ tanganiGagal, setPesan, minta }: KonteksTab) {
                     <div className="flex flex-wrap gap-1">
                       <PixelButton
                         variant={a.diblokir ? "secondary" : "danger"}
-                        className="px-2 py-0.5 text-xs"
+                        className="px-2 py-1 text-xs"
                         onClick={() => ubah(a)}
                       >
                         {a.diblokir ? A.tombolBukaBlokir : A.tombolBlokir}
                       </PixelButton>
                       <PixelButton
                         variant="slate"
-                        className="px-2 py-0.5 text-xs"
+                        className="px-2 py-1 text-xs"
                         data-ui="tombol-ganti-nama"
                         onClick={() => setGantiNama({ akun: a, nilai: a.username })}
                       >
@@ -519,7 +519,7 @@ function TabAkun({ tanganiGagal, setPesan, minta }: KonteksTab) {
                       </PixelButton>
                       <PixelButton
                         variant="warn"
-                        className="px-2 py-0.5 text-xs"
+                        className="px-2 py-1 text-xs"
                         data-ui="tombol-reset-password"
                         onClick={() => reset(a)}
                       >
@@ -542,7 +542,7 @@ function TabAkun({ tanganiGagal, setPesan, minta }: KonteksTab) {
       {gantiNama ? (
         <form
           onSubmit={(e) => void simpanNama(e)}
-          className="px-inset space-y-1.5 bg-[var(--px-sterile)] p-2"
+          className="px-inset space-y-1 bg-[var(--px-sterile)] p-2"
           data-ui="form-ganti-nama"
         >
           <p className="text-sm font-bold">
@@ -557,21 +557,21 @@ function TabAkun({ tanganiGagal, setPesan, minta }: KonteksTab) {
               pattern="[A-Za-z0-9_]{3,20}"
               required
               onChange={(e) => setGantiNama({ ...gantiNama, nilai: e.target.value })}
-              className="px-inset mt-0.5 block w-full bg-[var(--px-white)] px-2 py-1 font-normal"
+              className="px-inset mt-1 block w-full bg-[var(--px-white)] px-2 py-1 font-normal"
             />
           </label>
-          <div className="flex gap-1.5">
-            <PixelButton type="submit" variant="secondary" className="px-2.5 py-0.5 text-xs">
+          <div className="flex gap-1">
+            <PixelButton type="submit" variant="secondary" className="px-2 py-1 text-xs">
               {A.simpan}
             </PixelButton>
-            <PixelButton variant="slate" className="px-2.5 py-0.5 text-xs" onClick={() => setGantiNama(null)}>
+            <PixelButton variant="slate" className="px-2 py-1 text-xs" onClick={() => setGantiNama(null)}>
               {A.batal}
             </PixelButton>
           </div>
         </form>
       ) : null}
       {sementara ? (
-        <div role="status" className="px-inset space-y-1.5 bg-[var(--px-sterile)] p-2" data-ui="password-sementara">
+        <div role="status" className="px-inset space-y-1 bg-[var(--px-sterile)] p-2" data-ui="password-sementara">
           <p className="text-sm font-bold">
             {formatTeks(A.passwordSementaraJudul, { username: sementara.username })}
           </p>
@@ -579,10 +579,10 @@ function TabAkun({ tanganiGagal, setPesan, minta }: KonteksTab) {
             {sementara.password}
           </code>
           <p className="text-xs">{A.passwordSementaraInfo}</p>
-          <div className="flex gap-1.5">
+          <div className="flex gap-1">
             <PixelButton
               variant="secondary"
-              className="px-2.5 py-0.5 text-xs"
+              className="px-2 py-1 text-xs"
               onClick={() =>
                 void navigator.clipboard?.writeText(sementara.password).then(
                   () => setTersalin(true),
@@ -592,7 +592,7 @@ function TabAkun({ tanganiGagal, setPesan, minta }: KonteksTab) {
             >
               {tersalin ? A.tersalin : A.salin}
             </PixelButton>
-            <PixelButton variant="slate" className="px-2.5 py-0.5 text-xs" onClick={() => setSementara(null)}>
+            <PixelButton variant="slate" className="px-2 py-1 text-xs" onClick={() => setSementara(null)}>
               {A.tutup}
             </PixelButton>
           </div>
@@ -619,7 +619,7 @@ function Pilihan({
       <select
         value={nilai}
         onChange={(e) => ubah(e.target.value)}
-        className="px-inset mt-0.5 bg-[var(--px-white)] px-1.5 py-1 text-sm font-normal"
+        className="px-inset mt-1 bg-[var(--px-white)] px-1 py-1 text-sm font-normal"
       >
         {opsi.map(([v, t]) => (
           <option key={v} value={v}>
@@ -675,7 +675,7 @@ function TabSkor({ tanganiGagal, setPesan, minta }: KonteksTab) {
 
   return (
     <div className="space-y-2">
-      <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-1 sm:grid-cols-4">
         <Pilihan
           label={A.filter.peran}
           nilai={f.role}
@@ -720,7 +720,7 @@ function TabSkor({ tanganiGagal, setPesan, minta }: KonteksTab) {
       <div className="flex justify-end">
         <PixelButton
           variant="slate"
-          className="px-2.5 py-0.5 text-xs"
+          className="px-2 py-1 text-xs"
           data-ui="tombol-ekspor-csv"
           onClick={() =>
             void unduhCsvSkorAdmin().then((h) => {
@@ -760,7 +760,7 @@ function TabSkor({ tanganiGagal, setPesan, minta }: KonteksTab) {
                 <td className={sel}>
                   <PixelButton
                     variant="danger"
-                    className="px-2 py-0.5 text-xs"
+                    className="px-2 py-1 text-xs"
                     onClick={() => hapus(s)}
                   >
                     {A.tombolHapus}

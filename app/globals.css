@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
 :root {
+  --font-teks: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
   color-scheme: light;
   /* Palet "Jendela Pastel" OmepraZone (Fase G): jendela pixel retro dengan title bar biru tegas,
      isi krem/biru muda, tombol pastel hijau/kuning/pink. Nama token tetap (--px-*) agar semua
@@ -73,7 +74,9 @@ body {
   overflow: hidden;
   background-color: var(--px-ink);
   color: var(--px-ink);
-  font-family: var(--font-pixel-ui), monospace;
+  /* Teks isi & dialog: sans-serif bawaan sistem (tanpa unduhan font, cepat terbaca).
+     Judul, label tombol, dan angka tetap memakai font pixel lewat kelasnya masing-masing. */
+  font-family: var(--font-teks);
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
@@ -177,9 +180,9 @@ body {
 /* Safe area landscape untuk perangkat mobile */
 .px-safe-pad {
   padding-top: max(8px, env(safe-area-inset-top));
-  padding-right: max(10px, env(safe-area-inset-right));
+  padding-right: max(8px, env(safe-area-inset-right));
   padding-bottom: max(8px, env(safe-area-inset-bottom));
-  padding-left: max(10px, env(safe-area-inset-left));
+  padding-left: max(8px, env(safe-area-inset-left));
 }
 
 /* Latar kertas berpetak pastel (ala layar OS retro) */
@@ -335,7 +338,7 @@ body {
     justify-content: center;
     min-height: 38px;
     min-width: 38px;
-    padding: 5px 12px;
+    padding: 4px 12px;
     border: 3px solid var(--px-ink);
     background-color: var(--btn);
     box-shadow:
@@ -499,7 +502,7 @@ body {
 .px-book-cover {
   background-color: var(--px-wood);
   border: 4px solid var(--px-ink);
-  padding: 10px 12px;
+  padding: 8px 12px;
   box-shadow:
     inset 0 0 0 2px var(--px-wood-dark),
     6px 6px 0 var(--px-ink);

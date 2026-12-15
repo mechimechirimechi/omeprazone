@@ -78,11 +78,11 @@ export function Kolom({
 }) {
   return (
     <label className="block text-xs font-bold text-[var(--px-ink)]">
-      <span className="mb-0.5 block">{label}</span>
+      <span className="mb-1 block">{label}</span>
       <input
         {...props}
         data-ui={ui}
-        className="px-inset w-full bg-[var(--px-white)] px-2 py-1.5 text-sm font-normal text-[var(--px-ink)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--px-gold)]"
+        className="px-inset w-full bg-[var(--px-white)] px-2 py-1 text-sm font-normal text-[var(--px-ink)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--px-gold)]"
       />
     </label>
   );
@@ -237,7 +237,7 @@ export function AkunPanel() {
         <p
           role="alert"
           data-ui="galat-akun"
-          className="border-2 border-[var(--px-red)] bg-[#FBE3E1] px-2 py-1.5 text-sm font-bold text-[#8E2620]"
+          className="border-2 border-[var(--px-red)] bg-[#FBE3E1] px-2 py-1 text-sm font-bold text-[#8E2620]"
         >
           {galat}
         </p>
@@ -246,7 +246,7 @@ export function AkunPanel() {
         <p
           role="status"
           data-ui="info-akun"
-          className="border-2 border-[var(--px-mint-shad)] bg-[#E2F4EC] px-2 py-1.5 text-sm font-bold text-[#1F5A45]"
+          className="border-2 border-[var(--px-mint-shad)] bg-[#E2F4EC] px-2 py-1 text-sm font-bold text-[#1F5A45]"
         >
           {info}
         </p>
@@ -259,10 +259,10 @@ export function AkunPanel() {
       <div
         data-ui="panel-akun"
         data-status="masuk"
-        className="grid gap-2.5 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:items-start"
+        className="grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:items-start"
       >
         <div className="space-y-2">
-          <div className="px-panel-rx flex items-center gap-2 p-2.5">
+          <div className="px-panel-rx flex items-center gap-2 p-2">
             <PixelIcon name="lock" size={24} />
             <span className="text-sm font-bold" data-ui="username-aktif">
               {formatTeks(t.masukSebagai, { username })}
@@ -323,7 +323,7 @@ export function AkunPanel() {
         </div>
         <form
           onSubmit={ganti}
-          className="px-inset space-y-2 bg-[var(--px-sterile)] p-2.5"
+          className="px-inset space-y-2 bg-[var(--px-sterile)] p-2"
           data-ui="form-ganti-password"
         >
           <p className="text-sm font-bold">{t.tombolGanti}</p>
@@ -380,7 +380,7 @@ export function AkunPanel() {
     <div
       data-ui="panel-akun"
       data-status={statusAkun}
-      className="grid gap-2.5 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:items-start"
+      className="grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:items-start"
     >
       <div className="space-y-2">
         <p className="text-sm leading-snug text-[var(--px-ink-muted)]">
@@ -410,7 +410,7 @@ export function AkunPanel() {
           ))}
         </div>
         {tab === "daftar" && (
-          <ul className="list-inside list-disc space-y-0.5 text-xs leading-snug text-[var(--px-ink-muted)]">
+          <ul className="list-inside list-disc space-y-1 text-xs leading-snug text-[var(--px-ink-muted)]">
             <li id="petunjuk-username">{t.petunjukUsername}</li>
             <li id="petunjuk-password">{t.petunjukPassword}</li>
           </ul>
@@ -420,7 +420,7 @@ export function AkunPanel() {
         {pesan}
         <form
           onSubmit={kirim}
-          className="px-inset space-y-2 bg-[var(--px-sterile)] p-2.5"
+          className="px-inset space-y-2 bg-[var(--px-sterile)] p-2"
           data-ui={`form-${tab}`}
           noValidate
         >

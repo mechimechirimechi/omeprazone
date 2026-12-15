@@ -36,9 +36,9 @@ export function KartuResep({
       data-ui="kartu-resep"
       data-resep={resep.id}
       data-terkunci={terbuka ? "false" : "true"}
-      className="px-inset space-y-2 p-2.5 text-[var(--px-ink)]"
+      className="px-inset space-y-2 p-2 text-[var(--px-ink)]"
     >
-      <header className="flex items-start justify-between gap-2 border-b border-[var(--px-sterile-shad)] pb-1.5">
+      <header className="flex items-start justify-between gap-2 border-b border-[var(--px-sterile-shad)] pb-1">
         <div>
           <h3 className="text-base font-bold">{resep.nama}</h3>
           <p className="text-xs font-bold text-[var(--px-slate)]">
@@ -47,7 +47,7 @@ export function KartuResep({
           </p>
         </div>
         {!terbuka ? (
-          <span className="flex shrink-0 items-center gap-1 border border-[var(--px-ink)] bg-[var(--px-sterile)] px-1.5 py-0.5 text-xs font-bold">
+          <span className="flex shrink-0 items-center gap-1 border border-[var(--px-ink)] bg-[var(--px-sterile)] px-1 py-1 text-xs font-bold">
             <PixelIcon name="lock" size={16} />
             {t.buku.terkunci}
           </span>
@@ -70,7 +70,7 @@ export function KartuResep({
                     data-centang={sudah ? "true" : "false"}
                     className="flex items-center justify-between gap-2 text-sm"
                   >
-                    <span className="flex items-center gap-1.5">
+                    <span className="flex items-center gap-1">
                       <span
                         aria-hidden="true"
                         className={`inline-flex h-5 w-5 items-center justify-center border border-[var(--px-ink)] ${
@@ -99,7 +99,7 @@ export function KartuResep({
               <h4 className="text-xs font-bold text-[var(--px-ink-muted)]">
                 {t.buku.langkahJudul}
               </h4>
-              <ol className="mt-1 list-inside list-decimal space-y-0.5 text-sm">
+              <ol className="mt-1 list-inside list-decimal space-y-1 text-sm">
                 {resep.langkah.map((l) => (
                   <li key={l}>{t.langkah[l]}</li>
                 ))}
@@ -110,7 +110,7 @@ export function KartuResep({
             <h4 className="text-xs font-bold text-[var(--px-red-shad)]">
               {t.buku.peringatanJudul}
             </h4>
-            <ul className="mt-1 space-y-0.5 text-sm">
+            <ul className="mt-1 space-y-1 text-sm">
               {resep.peringatan.map((p) => (
                 <li key={p} className="flex items-start gap-1">
                   <PixelIcon name="alert" size={16} />
@@ -271,8 +271,8 @@ export function PanelBukuSaku({
   const resep = ambilResep(resepId);
   if (!resep) return null;
   return (
-    <div data-ui="panel-saku" className="space-y-1.5">
-      <h3 className="flex items-center gap-1.5 text-xs font-bold text-[var(--px-paper)]">
+    <div data-ui="panel-saku" className="space-y-1">
+      <h3 className="flex items-center gap-1 text-xs font-bold text-[var(--px-paper)]">
         <PixelIcon name="book" size={16} />
         {ambilTeks().lab.buku.judulSaku}
       </h3>

@@ -40,7 +40,7 @@ export function OrientationGuard() {
       className="px-bg-lobby px-safe-pad px-masuk-pudar fixed inset-0 z-(--z-orientasi) flex items-center justify-center p-3"
     >
       <div className="px-panel-slate w-full max-w-sm p-3 text-left text-[var(--px-paper)]">
-        <div className="mb-3 flex items-center gap-2 border-b-2 border-[var(--px-ink)] pb-2.5">
+        <div className="mb-3 flex items-center gap-2 border-b-2 border-[var(--px-ink)] pb-2">
           <div className="px-inset-dark flex h-12 w-12 shrink-0 items-center justify-center">
             <PixelIcon name="rotate" size={24} />
           </div>

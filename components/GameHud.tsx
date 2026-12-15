@@ -163,10 +163,10 @@ export function GameHud({
       {/* DEK HUD ATAS ASIMETRIS: Jam RS (kiri) · 4 Vitalitas + Register Uang (tengah) · Ledger & Jeda 48px (kanan) */}
       {/* HUD melayang di atas kanvas layar penuh: ukuran kanvas tidak lagi berubah saat teks tugas membungkus */}
       <div ref={hudAtasRef} data-ui="hud-atas" className="pointer-events-none absolute inset-x-0 top-0 z-(--z-hud) flex flex-col">
-      <header className="pointer-events-auto flex w-full flex-wrap items-center justify-between gap-2 max-lg:flex-nowrap max-lg:gap-1.5 max-lg:py-1 border-b-2 border-[var(--px-ink)] bg-[var(--px-slate-shad)] px-2.5 py-1.5 text-left text-[var(--px-paper)]">
+      <header className="pointer-events-auto flex w-full flex-wrap items-center justify-between gap-2 max-lg:flex-nowrap max-lg:gap-1 max-lg:py-1 border-b-2 border-[var(--px-ink)] bg-[var(--px-slate-shad)] px-2 py-1 text-left text-[var(--px-paper)]">
         {/* Klaster Kiri: Jam Dinding & Unit */}
         <div className="flex items-center gap-2">
-          <div className="px-inset-dark flex items-center gap-1.5 px-2 py-0.5">
+          <div className="px-inset-dark flex items-center gap-1 px-2 py-1">
             <PixelIcon name="clock" size={20} />
             <span className="font-pixel-num text-sm font-bold text-[var(--px-paper)] sm:text-base">
               {formatClock(hud.clockMinutes)}
@@ -189,17 +189,17 @@ export function GameHud({
         </div>
 
         {/* Klaster Tengah: 4 Bar Vitalitas Segmented + Kas Uang */}
-        <div className="flex flex-wrap items-center gap-1.5 max-lg:min-w-0 max-lg:flex-nowrap max-lg:gap-1">
+        <div className="flex flex-wrap items-center gap-1 max-lg:min-w-0 max-lg:flex-nowrap max-lg:gap-1">
           {vitalBars.map((m) => (
             <div
               key={m.id}
-              className={`flex min-w-[54px] flex-col border-2 lg:min-w-[74px] bg-[var(--px-ink-dark)] px-1.5 py-1 ${sorot(`hud:${m.id}`)} ${
+              className={`flex min-w-[54px] flex-col border-2 lg:min-w-[74px] bg-[var(--px-ink-dark)] px-1 py-1 ${sorot(`hud:${m.id}`)} ${
                 m.critical
                   ? "px-blink-bingkai border-[var(--px-red)]"
                   : "border-[var(--px-ink)]"
               }`}
             >
-              <div className="mb-0.5 flex items-center justify-between gap-1 text-xs font-bold">
+              <div className="mb-1 flex items-center justify-between gap-1 text-xs font-bold">
                 <span className="flex items-center gap-1 text-[var(--px-sterile)]">
                   <PixelIcon name={m.id} size={16} />
                   <span className="hidden lg:inline">{m.label}</span>
@@ -221,7 +221,7 @@ export function GameHud({
 
           {/* Register Uang (Asimetris tanpa bar persentase) */}
           <div
-            className={`flex items-center gap-1.5 border-2 border-[var(--px-ink)] bg-[var(--px-ink-dark)] px-2 py-1.5 ${sorot("hud:uang")}`}
+            className={`flex items-center gap-1 border-2 border-[var(--px-ink)] bg-[var(--px-ink-dark)] px-2 py-1 ${sorot("hud:uang")}`}
           >
             <PixelIcon name="uang" size={20} />
             <div className="leading-none">
@@ -338,15 +338,15 @@ export function GameHud({
       {/* BARIS PAPAN KLIP TUGAS & TIKET AKTIF — di bawah layar (di atas dinding bawah ruangan) agar tidak menutupi plakat stasiun.
           Disembunyikan saat tutorial karena dialog/pita tujuan Doc Don sudah memandu. */}
       {tutorialView ? null : (
-      <div ref={hudBawahRef} data-ui="hud-bawah" className="pointer-events-none absolute inset-x-0 bottom-0 z-(--z-hud) flex flex-wrap items-end justify-between gap-2 px-2.5 pb-1.5 text-left">
-        <div className="flex max-w-[min(56rem,68vw)] min-w-0 flex-wrap items-center gap-1.5">
+      <div ref={hudBawahRef} data-ui="hud-bawah" className="pointer-events-none absolute inset-x-0 bottom-0 z-(--z-hud) flex flex-wrap items-end justify-between gap-2 px-2 pb-1 text-left">
+        <div className="flex max-w-[min(56rem,68vw)] min-w-0 flex-wrap items-center gap-1">
           <div
-            className="px-strip-thin flex min-w-0 items-center gap-2 px-1.5 py-0.5 text-[var(--px-ink)]"
+            className="px-strip-thin flex min-w-0 items-center gap-2 px-1 py-1 text-[var(--px-ink)]"
             title={hud.currentTaskText}
           >
             <PixelIcon name="rx" size={20} />
             <div className="min-w-0 truncate leading-snug">
-              <span className="mr-2 border border-[var(--px-ink)] bg-[var(--px-oak)] px-1.5 py-0.5 text-xs font-bold text-[var(--px-ink)]">
+              <span className="mr-2 border border-[var(--px-ink)] bg-[var(--px-oak)] px-1 py-1 text-xs font-bold text-[var(--px-ink)]">
                 {dict.hud.currentTask}
               </span>
               <span className="text-xs font-bold text-[var(--px-ink)]">
@@ -358,12 +358,12 @@ export function GameHud({
           {hud.tupoksi && hud.tupoksi.length > 0 ? (
             <div
               data-ui="hud-tupoksi"
-              className="hidden items-center gap-1 border-2 border-[var(--px-ink)] bg-[var(--px-ink-dark)]/95 px-1.5 py-0.5 lg:flex"
+              className="hidden items-center gap-1 border-2 border-[var(--px-ink)] bg-[var(--px-ink-dark)]/95 px-1 py-1 lg:flex"
             >
               {hud.tupoksi.map((tp) => (
                 <span
                   key={tp.id}
-                  className={`inline-flex items-center gap-1 border border-[var(--px-ink)] px-1.5 py-0.5 text-xs font-bold ${
+                  className={`inline-flex items-center gap-1 border border-[var(--px-ink)] px-1 py-1 text-xs font-bold ${
                     tp.done
                       ? "bg-[var(--px-mint)] text-[var(--px-ink)]"
                       : "bg-[var(--px-slate-shad)] text-[var(--px-paper)]"
@@ -381,7 +381,7 @@ export function GameHud({
         </div>
 
         {hud.activeOrderChip ? (
-          <div className="px-ticket-thin flex items-center gap-2 px-2 py-0.5 text-left text-[var(--px-paper)]">
+          <div className="px-ticket-thin flex items-center gap-2 px-2 py-1 text-left text-[var(--px-paper)]">
             <span
               aria-hidden="true"
               className="h-6 w-1.5 shrink-0 border border-[var(--px-ink)]"
@@ -410,7 +410,7 @@ export function GameHud({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 6 }}
               transition={PIXEL_STEP_TRANSITION}
-              className="px-ticket-thin px-2.5 py-1 text-left text-xs font-bold text-[var(--px-gold-hi)]"
+              className="px-ticket-thin px-2 py-1 text-left text-xs font-bold text-[var(--px-gold-hi)]"
             >
               {hud.toastText}
             </m.div>
@@ -452,7 +452,7 @@ export function GameHud({
           className="px-safe-pad fixed inset-0 z-(--z-modal) flex items-center justify-center bg-[var(--px-ink)]/85 p-2 sm:p-3"
           >
             <div className="px-panel-slate max-h-full w-full max-w-2xl overflow-y-auto p-3 text-left text-[var(--px-paper)] sm:p-3">
-              <div className="mb-2.5 flex items-center gap-2 border-b-2 border-[var(--px-ink)] pb-2">
+              <div className="mb-2 flex items-center gap-2 border-b-2 border-[var(--px-ink)] pb-2">
                 <PixelIcon name="pause" size={24} />
                 <h2 className="text-lg font-bold text-[var(--px-paper)]">
                   {dict.hud.pausedTitle}
@@ -477,7 +477,7 @@ export function GameHud({
                     <span>{dict.hud.resume}</span>
                   </PixelButton>
 
-                  <div className="grid grid-cols-2 gap-1.5">
+                  <div className="grid grid-cols-2 gap-1">
                     <PixelButton
                       variant="slate"
                       sfxCue="panel_open"
@@ -536,17 +536,17 @@ export function GameHud({
                 </div>
 
                 {/* Kolom Kanan (6): Ringkasan Kontrol Keyboard & Mouse */}
-                <div className="px-inset-dark space-y-1.5 p-2.5 sm:col-span-6">
+                <div className="px-inset-dark space-y-1 p-2 sm:col-span-6">
                   <div className="border-b border-[var(--px-slate)] pb-1 text-xs font-bold text-[var(--px-gold-hi)]">
                     {dict.controlsSummary.title}
                   </div>
-                  <div className="space-y-1.5 text-xs">
+                  <div className="space-y-1 text-xs">
                     {dict.controlsSummary.rows.map((row) => (
                       <div
                         key={row.keys}
                         className="flex flex-wrap items-baseline justify-between gap-1 border-b border-[var(--px-slate)]/40 pb-1 last:border-b-0 last:pb-0"
                       >
-                        <span className="font-pixel-num border border-[var(--px-ink)] bg-[var(--px-slate)] px-1.5 py-0.5 text-xs font-bold text-[var(--px-paper)]">
+                        <span className="font-pixel-num border border-[var(--px-ink)] bg-[var(--px-slate)] px-1 py-1 text-xs font-bold text-[var(--px-paper)]">
                           {row.keys}
                         </span>
                         <span className="text-right text-[var(--px-sterile)]">
