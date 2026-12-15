@@ -732,7 +732,8 @@ function AplStatus({ role, labelMode }: { role: keyof ReturnType<typeof ambilTek
   const t = d.ponsel.status;
   const hud = useGameStore((s) => s.hud);
   const tingkat = useGameStore((s) => s.hud.recap?.difficulty);
-  const tingkatHariIni = useKampanyeStore((s) => s.aturanHariIni())?.tingkat;
+  // Selector harus mengembalikan nilai stabil: objek baru tiap render membuat React render ulang tanpa henti.
+  const tingkatHariIni = useKampanyeStore((s) => s.aturanHariIni()?.tingkat ?? null);
   const dasar = useGameStore((s) => s.selectedDifficulty);
   const baris: readonly [string, string | number][] = [
     [t.mode, labelMode],
