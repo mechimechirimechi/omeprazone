@@ -704,6 +704,7 @@ export function mulaiDiorama(
     if (ada) return ada;
     if (lencanaBaruFrame >= 1) return null;
     lencanaBaruFrame += 1;
+    performance.mark("l0");
     const ukur = ukurLencanaCtx;
     if (!ukur) return null;
     ukur.font = fontKanvas(12);
@@ -726,6 +727,7 @@ export function mulaiDiorama(
     c.fillText(teks, lebar / 2, 6.5);
     const hasil = { kanvas: k, lebar };
     cacheLencana.set(kunci, hasil);
+    performance.measure("omz:lencana", "l0");
     return hasil;
   };
   const specBayangan = (ax: number, ay: number, rx: number, ry: number): ShadowSpec => ({
@@ -932,7 +934,7 @@ export function mulaiDiorama(
       s.anchorX = ax;
       s.anchorY = ay;
     }
-    renderShadows(ctx, shadowLayer, walkerShadows, klipLantai(), SHADOW_BALANCE.globalAlpha);
+    performance.mark("s0");renderShadows(ctx, shadowLayer, walkerShadows, klipLantai(), SHADOW_BALANCE.globalAlpha);performance.measure("omz:bayangan-jalan","s0");
 
     // 4. Y-Sorted Perabot Farmasi, Kursi Tunggu Terpisah (Dudukan/Sandaran), & 13 Karakter Chibi
     interface DrawItem {
@@ -1150,7 +1152,10 @@ export function mulaiDiorama(
 
     items.sort((a, b) => a.sortY - b.sortY);
     for (const it of items) {
+      const t0 = performance.now();
       it.draw();
+      const d = performance.now() - t0;
+      if (d > 3) performance.measure(`omz:item@${it.sortY}`, { start: t0, duration: d });
     }
 
     // 5. Kilau bintang piksel halus pada rak obat & konter
