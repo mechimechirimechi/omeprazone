@@ -32,7 +32,9 @@ const catat = (id, nama, nilai, target, lulus, satuan = "") =>
 // 1) Ukuran bundle (tanpa browser)
 execFileSync(process.execPath, ["scripts/bundle-size.mjs", "sesudah"], { stdio: "inherit" });
 const bundle = JSON.parse(fs.readFileSync(`${OUT}/bundle-sesudah.json`, "utf8"));
-catat("initialJsKB", "JS awal sampai menu (gzip)", bundle.initialJsGzipKB, `≤ ${TARGET.initialJsKB} KB`, bundle.initialJsGzipKB <= TARGET.initialJsKB, " KB");
+// Sampai menu = skrip layar pembuka (/) + JS awal halaman game (/main).
+const jsSampaiMenu = +((bundle.pembukaJsGzipKB ?? 0) + bundle.initialJsGzipKB).toFixed(1);
+catat("initialJsKB", "JS awal sampai menu (gzip, pembuka + game)", jsSampaiMenu, `≤ ${TARGET.initialJsKB} KB`, jsSampaiMenu <= TARGET.initialJsKB, " KB");
 
 // 2) Cari browser
 async function cariChrome() {
@@ -141,8 +143,9 @@ try {
     const page = await ctx.newPage();
     const cdp = await ctx.newCDPSession(page);
     await page.goto(`${BASE}/?e2e=1&events=0`);
-    await page.getByRole("button", { name: /SAYA SUDAH SIAP/i }).click({ timeout: 90_000 });
-    await page.getByRole("button", { name: /MULAI MAIN/i }).click();
+    // Layar pembuka (/) adalah HTML statis; SIAP membuka /main dan menu terbuka sendiri.
+    await page.getByRole("link", { name: /SAYA SUDAH SIAP/i }).click({ timeout: 90_000 });
+    await page.getByRole("button", { name: /MULAI MAIN/i }).click({ timeout: 90_000 });
     // Alur setup bertahap: nama → karakter → tempat bekerja → kesulitan
     await page.locator('[data-ui="input-nama-pemain"]').fill("Perf");
     await page.locator('[data-ui="tombol-lanjut-setup"]').click();

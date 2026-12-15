@@ -1,5 +1,6 @@
 // Mengukur JS/CSS awal halaman menu dari hasil `next build` tanpa browser:
-// membaca <script src>/<link rel=stylesheet|preload> di HTML halaman menu lalu menghitung ukuran mentah dan gzip.
+// membaca <script src>/<link rel=stylesheet|preload> di HTML halaman game (/main, tempat menu berada)
+// lalu menghitung ukuran mentah dan gzip. Skrip layar pembuka (/) dicatat terpisah.
 // Halaman dirender dinamis (nonce CSP, Fase F), jadi HTML diambil dari `next start` sementara;
 // bila build lama masih punya .next/server/app/index.html, berkas itu dipakai. Hasil: reports/perf/bundle-<label>.json
 import { spawn } from "node:child_process";
@@ -9,7 +10,7 @@ import zlib from "node:zlib";
 
 const label = process.argv[2] ?? "sesudah";
 async function ambilHtml() {
-  if (fs.existsSync(".next/server/app/index.html")) return fs.readFileSync(".next/server/app/index.html", "utf8");
+  if (fs.existsSync(".next/server/app/main.html")) return fs.readFileSync(".next/server/app/main.html", "utf8");
   const port = 3400 + Math.floor(Math.random() * 200);
   const srv = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(port), "-H", "127.0.0.1"], {
     env: { ...process.env, NODE_ENV: "production" },
@@ -18,7 +19,7 @@ async function ambilHtml() {
   try {
     for (let i = 0; i < 160; i++) {
       try {
-        const r = await fetch(`http://127.0.0.1:${port}/`);
+        const r = await fetch(`http://127.0.0.1:${port}/main`);
         if (r.ok) return await r.text();
       } catch {
         // belum siap
@@ -48,6 +49,8 @@ const sum = (k, kind) => rows.filter((r) => !kind || r.kind === kind).reduce((a,
 const htmlGz = zlib.gzipSync(Buffer.from(html)).length;
 const allChunks = fs.readdirSync(".next/static/chunks").filter((f) => f.endsWith(".js"));
 const totalJsGz = allChunks.reduce((a, f) => a + zlib.gzipSync(fs.readFileSync(path.join(".next/static/chunks", f))).length, 0);
+const pembuka = "public/pembuka/pembuka.js";
+const pembukaJsGzipKB = fs.existsSync(pembuka) ? +(zlib.gzipSync(fs.readFileSync(pembuka), { level: 9 }).length / 1024).toFixed(1) : 0;
 const out = {
   label,
   measuredAt: new Date().toISOString(),
@@ -55,10 +58,11 @@ const out = {
   initialJsRawKB: +(sum("raw", "js") / 1024).toFixed(1),
   initialCssGzipKB: +(sum("gzip", "css") / 1024).toFixed(1),
   fontKB: +(sum("raw", "woff2") / 1024).toFixed(1),
+  pembukaJsGzipKB,
   htmlGzipKB: +(htmlGz / 1024).toFixed(1),
   allJsChunksGzipKB: +(totalJsGz / 1024).toFixed(1),
   files: rows,
 };
 fs.mkdirSync("reports/perf", { recursive: true });
 fs.writeFileSync(`reports/perf/bundle-${label}.json`, JSON.stringify(out, null, 2));
-console.log(`bundle (${label}): JS awal ${out.initialJsGzipKB} KB gzip, CSS ${out.initialCssGzipKB} KB gzip, font ${out.fontKB} KB, semua chunk JS ${out.allJsChunksGzipKB} KB gzip`);
+console.log(`bundle (${label}): JS layar pembuka ${out.pembukaJsGzipKB} KB gzip, JS awal game ${out.initialJsGzipKB} KB gzip, CSS ${out.initialCssGzipKB} KB gzip, font ${out.fontKB} KB, semua chunk JS ${out.allJsChunksGzipKB} KB gzip`);
