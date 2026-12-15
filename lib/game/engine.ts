@@ -438,6 +438,8 @@ export class PharmacyGameEngine {
   /** Buku resep saku (R / tombol HUD) atau lengkap (Perpustakaan) yang sedang terbuka. */
   private bukuResep: { mode: "saku" | "lengkap" } | null = null;
   private progresResep: ProgresResep = progresKosong();
+  /** Cache daftar resep terbuka per objek progres (HUD dipancarkan sering). */
+  private resepTerbukaCache: { progres: ProgresResep; ids: readonly string[] } | null = null;
   private readonly onProgresResep?: (progres: ProgresResep) => void;
   private readonly peristiwaResepTertunda: PeristiwaResep[] = [];
   private resepBaruBelumDilihat = false;
@@ -1592,6 +1594,14 @@ export class PharmacyGameEngine {
   }
 
   /** Evaluasi pencapaian buku resep dari peristiwa yang terkumpul (setelah seluruh efek aksi diterapkan). */
+  private daftarResepTerbuka(): readonly string[] {
+    const cache = this.resepTerbukaCache;
+    if (cache && cache.progres === this.progresResep) return cache.ids;
+    const ids = resepTerbuka(this.progresResep);
+    this.resepTerbukaCache = { progres: this.progresResep, ids };
+    return ids;
+  }
+
   private prosesPeristiwaResep(): void {
     if (this.peristiwaResepTertunda.length === 0) return;
     if (this.tutorial) {
@@ -3691,14 +3701,14 @@ export class PharmacyGameEngine {
         pemesan: this.labRacik.pemesan,
         kali: this.labRacik.kali,
         sesi: this.labRacik.sesi,
-        resepTerbuka: resepTerbuka(this.progresResep),
+        resepTerbuka: this.daftarResepTerbuka(),
       };
     }
     if (this.bukuResep) {
       return {
         kind: "buku_resep",
         mode: this.bukuResep.mode,
-        resepTerbuka: resepTerbuka(this.progresResep),
+        resepTerbuka: this.daftarResepTerbuka(),
         resepAktif: this.roleController.getPermintaanRacik?.()?.resepId ?? null,
       };
     }
@@ -3754,6 +3764,7 @@ export class PharmacyGameEngine {
             kali: kaliAman(permintaanRacik.kali ?? 1),
           }
         : null,
+      resepTerbuka: this.daftarResepTerbuka(),
       panduanOtomatisAktif: this.pengenalan.apakahPanduanOtomatisHidup(),
     });
   }

@@ -93,6 +93,37 @@ export function resepTerbuka(progres: ProgresResep): readonly string[] {
   return RESEP.filter((r) => set.has(r.achievementId)).map((r) => r.id);
 }
 
+/** Satu baris daftar Buku Resep di HP. */
+export interface EntriResepHp {
+  resep: (typeof RESEP)[number];
+  /** Takaran boleh dibaca: resep sudah terbuka lewat pencapaian, atau sedang jadi tugas. */
+  terbuka: boolean;
+  /** Resep pesanan racikan yang sedang dikerjakan. */
+  tugas: boolean;
+}
+
+/**
+ * Susun daftar Buku Resep di HP secara bertahap: resep tugas aktif paling atas
+ * (selalu terbaca agar pemain tidak buntu), lalu resep yang sudah terbuka,
+ * lalu resep terkunci. Urutan di dalam tiap kelompok mengikuti daftar resmi.
+ */
+export function susunResepHp(opsi: {
+  terbuka: readonly string[];
+  tugasId: string | null;
+  cocok?: (resep: (typeof RESEP)[number], terbuka: boolean) => boolean;
+}): EntriResepHp[] {
+  const set = new Set(opsi.terbuka);
+  const entri = RESEP.map((resep) => {
+    const tugas = resep.id === opsi.tugasId;
+    return { resep, tugas, terbuka: tugas || set.has(resep.id) };
+  }).filter((e) => (opsi.cocok ? opsi.cocok(e.resep, e.terbuka) : true));
+  const peringkat = (e: EntriResepHp) => (e.tugas ? 0 : e.terbuka ? 1 : 2);
+  return entri
+    .map((e, i) => ({ e, i }))
+    .sort((a, b) => peringkat(a.e) - peringkat(b.e) || a.i - b.i)
+    .map(({ e }) => e);
+}
+
 export function resepTerbukaUntuk(
   pencapaianId: PencapaianResepId,
 ): readonly string[] {

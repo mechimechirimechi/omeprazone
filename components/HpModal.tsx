@@ -1,21 +1,25 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { AnimatePresence, m } from "framer-motion";
 import type { GameplayModalAction } from "@/lib/game/gameplay-types";
-import { hasBrowserShortcutModifier, isEditableElementFocused } from "@/lib/game/input";
+import {
+  hasBrowserShortcutModifier,
+  isEditableElementFocused,
+} from "@/lib/game/input";
 import { CUTSCENE_PER_UNIT } from "@/lib/game/pengenalan-cutscene";
 import {
   type BahanId,
-   type BentukSediaan,
+  type BentukSediaan,
   namaBahan,
   RESEP,
   type Resep,
   WADAH_BENTUK,
   type WadahSediaan,
 } from "@/lib/game/recipes";
+import { susunResepHp } from "@/lib/game/resep-progress";
 import { useGameStore } from "@/lib/store/game-store";
-import { ambilTeks } from "@/lib/teks";
+import { ambilTeks, formatTeks } from "@/lib/teks";
 import {
   PIXEL_STEP_TRANSITION,
   PixelButton,
@@ -129,22 +133,24 @@ export function HpModal({
     return () => window.removeEventListener("keydown", onKey, true);
   }, [open, onClose]);
 
-  const daftarResep = useMemo(() => {
-    const q = cari.trim().toLowerCase();
-    const tersaring = RESEP.filter((r) => {
+  const idTerbuka = hud.resepTerbuka;
+  const q = cari.trim().toLowerCase();
+  const daftarResep = susunResepHp({
+    terbuka: idTerbuka ?? [],
+    tugasId: tugasRacik?.resepId ?? null,
+    cocok: (r, terbuka) => {
       if (!cocokFilter(r, filter)) return false;
       if (!q) return true;
       if (r.nama.toLowerCase().includes(q)) return true;
       if (tLab.bentuk[r.bentuk].toLowerCase().includes(q)) return true;
-      return r.bahan.some((b) => namaBahan(b.id).toLowerCase().includes(q));
-    });
-    if (!tugasRacik) return tersaring;
-    return [...tersaring].sort((a, b) => {
-      const aPin = a.id === tugasRacik.resepId ? -1 : 0;
-      const bPin = b.id === tugasRacik.resepId ? -1 : 0;
-      return aPin - bPin;
-    });
-  }, [cari, filter, tLab.bentuk, tugasRacik]);
+      // Bahan resep terkunci tidak ikut dicari agar isinya tidak bocor.
+      return (
+        terbuka &&
+        r.bahan.some((b) => namaBahan(b.id).toLowerCase().includes(q))
+      );
+    },
+  });
+  const jumlahTerbuka = (idTerbuka ?? []).length;
 
   const cutscenesUnit = CUTSCENE_PER_UNIT[selectedRole] ?? [];
   const tupoksiList = hud.tupoksi ?? [];
@@ -235,6 +241,18 @@ export function HpModal({
                     data-ui="hp-cari-resep"
                     className="min-h-11 w-full border-2 border-[var(--px-ink)] bg-[var(--px-paper)] px-2 py-1 text-xs font-bold text-[var(--px-ink)] placeholder:text-[var(--px-ink-muted)]"
                   />
+                  <p
+                    data-ui="hp-jumlah-terbuka"
+                    className="flex items-center gap-1 text-xs font-bold text-[var(--px-mint-hi)]"
+                  >
+                    <PixelIcon name="book" size={16} />
+                    <span>
+                      {formatTeks(h.jumlahTerbuka, {
+                        n: jumlahTerbuka,
+                        total: RESEP.length,
+                      })}
+                    </span>
+                  </p>
                   <div className="grid grid-cols-4 gap-1">
                     {(
                       [
@@ -268,9 +286,40 @@ export function HpModal({
                       {h.kosongCari}
                     </p>
                   ) : (
-                    daftarResep.map((resep) => {
-                      const isTugas = tugasRacik?.resepId === resep.id;
-                      const kali = isTugas ? Math.max(1, tugasRacik.kali) : 1;
+                    daftarResep.map(({ resep, terbuka, tugas: isTugas }) => {
+                      if (!terbuka) {
+                        return (
+                          <article
+                            key={resep.id}
+                            data-ui="hp-kartu-resep"
+                            data-resep={resep.id}
+                            data-terkunci="true"
+                            className="flex items-center gap-2 border-2 border-dashed border-[var(--px-ink)] bg-[var(--px-sterile)] p-2 text-[var(--px-ink-muted)]"
+                          >
+                            <PixelIcon name="lock" size={20} />
+                            <div className="min-w-0 flex-1">
+                              <h3 className="flex items-center gap-1 text-sm font-bold text-[var(--px-ink)]">
+                                <PixelIcon
+                                  name={ikonBentukSediaan(resep.bentuk)}
+                                  size={16}
+                                />
+                                <span className="[overflow-wrap:anywhere]">
+                                  {resep.nama}
+                                </span>
+                              </h3>
+                              <p className="text-xs font-bold [overflow-wrap:anywhere]">
+                                {formatTeks(h.syaratBuka, {
+                                  syarat: tLab.pencapaian[resep.achievementId],
+                                })}
+                              </p>
+                            </div>
+                          </article>
+                        );
+                      }
+                      const kali =
+                        isTugas && tugasRacik
+                          ? Math.max(1, tugasRacik.kali)
+                          : 1;
                       const wadah = WADAH_BENTUK[resep.bentuk];
                       return (
                         <article
@@ -278,6 +327,7 @@ export function HpModal({
                           data-ui="hp-kartu-resep"
                           data-resep={resep.id}
                           data-aktif={isTugas ? "true" : "false"}
+                          data-terkunci="false"
                           className={`space-y-1 border-2 border-[var(--px-ink)] p-2 text-[var(--px-ink)] ${
                             isTugas
                               ? "bg-[#FFF6D6] shadow-[0_0_0_2px_var(--px-gold)]"
@@ -306,7 +356,10 @@ export function HpModal({
                               ) : null}
                             </div>
                             <span className="inline-flex items-center gap-1 border border-[var(--px-ink)] bg-[var(--px-sterile)] px-1 py-1 text-xs font-bold text-[var(--px-ink)]">
-                              <PixelIcon name={ikonWadahSediaan(wadah)} size={16} />
+                              <PixelIcon
+                                name={ikonWadahSediaan(wadah)}
+                                size={16}
+                              />
                               <span>{tLab.wadah[wadah]}</span>
                             </span>
                           </div>
@@ -314,7 +367,10 @@ export function HpModal({
                           {/* Deret Ikon Bahan & Takaran Berurutan */}
                           <div className="flex flex-wrap items-center gap-1">
                             {resep.bahan.map((b, idx) => (
-                              <span key={b.id} className="flex items-center gap-1">
+                              <span
+                                key={b.id}
+                                className="flex items-center gap-1"
+                              >
                                 {idx > 0 ? (
                                   <PixelIcon name="arrow-right" size={16} />
                                 ) : null}
@@ -322,7 +378,10 @@ export function HpModal({
                                   <span className="font-pixel-num bg-[var(--px-ink)] px-1 text-xs text-[var(--px-gold-hi)]">
                                     #{idx + 1}
                                   </span>
-                                  <PixelIcon name={ikonBahanKimia(b.id)} size={16} />
+                                  <PixelIcon
+                                    name={ikonBahanKimia(b.id)}
+                                    size={16}
+                                  />
                                   <span>{namaBahan(b.id)}</span>
                                   <span className="font-pixel-num border-l border-[var(--px-sterile-shad)] pl-1 text-[#4E3A6E]">
                                     {b.target * kali}
@@ -339,7 +398,9 @@ export function HpModal({
                                 <PixelIcon name="alert" size={16} />
                                 <span>
                                   {h.jebakanLabel}:{" "}
-                                  {resep.jebakan.map((j) => namaBahan(j)).join(", ")}
+                                  {resep.jebakan
+                                    .map((j) => namaBahan(j))
+                                    .join(", ")}
                                 </span>
                               </span>
                             ) : null}
@@ -370,11 +431,15 @@ export function HpModal({
                       <div
                         key={item.id}
                         className={`flex items-center gap-2 border-2 border-[var(--px-ink)] px-2 py-2 text-xs font-bold text-[var(--px-ink)] ${
-                          item.done ? "bg-[var(--px-mint)]" : "bg-[var(--px-paper)]"
+                          item.done
+                            ? "bg-[var(--px-mint)]"
+                            : "bg-[var(--px-paper)]"
                         }`}
                       >
                         <PixelIcon
-                          name={item.done ? "check" : (item.icon as PixelIconName)}
+                          name={
+                            item.done ? "check" : (item.icon as PixelIconName)
+                          }
                           size={16}
                         />
                         <span>{item.label}</span>
@@ -411,7 +476,10 @@ export function HpModal({
                       align="left"
                       onClick={() => {
                         onClose();
-                        onModalAction({ type: "replay_onboarding", id: "prolog" });
+                        onModalAction({
+                          type: "replay_onboarding",
+                          id: "prolog",
+                        });
                       }}
                       className="min-h-11 text-xs"
                     >
@@ -429,7 +497,10 @@ export function HpModal({
                           align="left"
                           onClick={() => {
                             onClose();
-                            onModalAction({ type: "replay_onboarding", id: cid });
+                            onModalAction({
+                              type: "replay_onboarding",
+                              id: cid,
+                            });
                           }}
                           className="min-h-11 text-xs"
                         >
