@@ -17,7 +17,7 @@ test("HP: aplikasi Status terbuka di mode kampanye tanpa error", async ({ page }
   await nama.fill("Tester");
   for (let i = 0; i < 3; i += 1) await page.locator('[data-ui="tombol-lanjut-setup"]').click();
   await page.getByRole("button", { name: /7 Hari di Apotek/i }).first().click();
-  await page.getByRole("button", { name: /Mulai Shift/i }).click();
+  await page.locator('[data-ui="tombol-mulai-shift"]').click();
   await page.waitForFunction(() => Boolean((window as unknown as { __omz?: unknown }).__omz));
 
   await page.locator('[data-ui="tombol-ponsel"]').click();
