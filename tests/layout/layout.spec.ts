@@ -188,7 +188,17 @@ test("pilih peran, papan peringkat, pengaturan, buku cara main", async ({ page, 
   laporkan("buku-cara-main", await periksa(page, "05-buku-cara-main", isMobile));
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: /MULAI MAIN/i }).click();
-  laporkan("pilih-peran", await periksa(page, "06-pilih-peran", isMobile));
+  await page.locator('[data-ui="centang-buat-akun"]').check();
+  laporkan("isi-nama", await periksa(page, "06-isi-nama", isMobile));
+  await page.locator('[data-ui="centang-buat-akun"]').uncheck();
+  await page.locator('[data-ui="input-nama-pemain"]').fill("Tester");
+  await page.locator('[data-ui="tombol-lanjut-setup"]').click();
+  laporkan("pilih-karakter", await periksa(page, "06a-pilih-karakter", isMobile));
+  await page.locator('[data-karakter="sensei"]').click();
+  await page.locator('[data-ui="tombol-lanjut-setup"]').click();
+  laporkan("pilih-tempat", await periksa(page, "06b-pilih-tempat", isMobile));
+  await page.locator('[data-ui="tombol-lanjut-setup"]').click();
+  laporkan("pilih-kesulitan", await periksa(page, "06c-pilih-kesulitan", isMobile));
 });
 
 test("HUD, modal pertanyaan, event, telepon, rekap", async ({ page, isMobile }) => {
@@ -206,6 +216,10 @@ test("HUD, modal pertanyaan, event, telepon, rekap", async ({ page, isMobile }) 
 
   await page.evaluate(() => (window as unknown as { __omz: { paksaEvent: (t?: boolean) => void } }).__omz.paksaEvent(false));
   await expect.poll(async () => page.evaluate(() => (window as unknown as { __omz: { modal: () => { kind: string } } }).__omz.modal().kind)).toBe("random_event");
+  // Pilihan event baru muncul setelah kalimat selesai diketik (panjangnya beda tiap event),
+  // jadi tunggu tombol pilihan pertama tampil sebelum mengukur, agar tidak terukur saat masih memudar.
+  const labelPilihan = await page.evaluate(() => (window as unknown as { __omz: { modal: () => { event: { choices: { label: string }[] } } } }).__omz.modal().event.choices[0]!.label);
+  await expect(page.getByRole("button", { name: labelPilihan })).toBeVisible({ timeout: 10_000 });
   laporkan("event", await periksa(page, "09-event", isMobile));
   const ev = await page.evaluate(() => (window as unknown as { __omz: { modal: () => { event: { choices: { id: string }[] } } } }).__omz.modal().event.choices[0]!.id);
   await page.evaluate((id) => (window as unknown as { __omz: { modalAction: (a: unknown) => void } }).__omz.modalAction({ type: "choose_random_event", choiceId: id }), ev);

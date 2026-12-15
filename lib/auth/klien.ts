@@ -2,6 +2,7 @@
  * Klien akun (browser). Semua panggilan ke rute server yang sama-origin; token sesi ada di cookie HttpOnly
  * yang tidak bisa dibaca skrip halaman. Password hanya dikirim di badan POST (HTTPS), tidak pernah disimpan.
  */
+import type { SimpananKampanye } from "@/lib/game/kampanye";
 import type { ProgresResep } from "@/lib/game/resep-progress";
 
 export type HasilAkun =
@@ -67,6 +68,41 @@ export async function simpanProgresAkun(progres: ProgresResep): Promise<unknown 
   try {
     const r = await panggil("/api/progress", { method: "PUT", body: JSON.stringify(progres) });
     return r.status === 200 ? r.json.progres ?? null : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Simpanan kampanye di server (mentah: dinormalisasi lagi oleh pemanggil). */
+export interface DataKampanyeAkun {
+  kampanye: unknown;
+  autoSimpan: boolean;
+  diperbarui: string | null;
+  idPemain: string | null;
+}
+
+function keDataKampanye(j: Record<string, unknown>): DataKampanyeAkun {
+  return {
+    kampanye: j.kampanye ?? null,
+    autoSimpan: j.autoSimpan === true,
+    diperbarui: typeof j.diperbarui === "string" ? j.diperbarui : null,
+    idPemain: typeof j.idPemain === "string" ? j.idPemain : null,
+  };
+}
+
+export async function muatKampanyeAkun(): Promise<DataKampanyeAkun | null> {
+  try {
+    const r = await panggil("/api/kampanye");
+    return r.status === 200 ? keDataKampanye(r.json) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function simpanKampanyeAkun(kampanye: SimpananKampanye | null, autoSimpan: boolean): Promise<DataKampanyeAkun | null> {
+  try {
+    const r = await panggil("/api/kampanye", { method: "PUT", body: JSON.stringify({ kampanye, autoSimpan }) });
+    return r.status === 200 ? keDataKampanye(r.json) : null;
   } catch {
     return null;
   }

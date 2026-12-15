@@ -131,6 +131,11 @@ try {
     await page.goto(`${BASE}/?e2e=1&events=0`);
     await page.getByRole("button", { name: /SAYA SUDAH SIAP/i }).click({ timeout: 90_000 });
     await page.getByRole("button", { name: /MULAI MAIN/i }).click();
+    // Alur setup bertahap: nama → karakter → tempat bekerja → kesulitan
+    await page.locator('[data-ui="input-nama-pemain"]').fill("Perf");
+    await page.locator('[data-ui="tombol-lanjut-setup"]').click();
+    await page.locator('[data-ui="tombol-lanjut-setup"]').click();
+    await page.locator('[data-ui="tombol-lanjut-setup"]').click();
     await page.getByRole("button", { name: /Mulai Shift/i }).click();
     await page.waitForFunction(() => Boolean(window.__omz));
     if (throttle > 1) await cdp.send("Emulation.setCPUThrottlingRate", { rate: throttle });
@@ -190,12 +195,12 @@ tulisRingkasan();
 const meleset = hasil.metrics.filter((m) => !m.lulus);
 console.log(`test:perf: ${hasil.metrics.length} metrik, ${meleset.length} di luar target`);
 for (const m of hasil.metrics) console.log(` ${m.lulus ? "✓" : "✗"} ${m.nama}: ${m.nilai} (target ${m.target})`);
-// Metrik yang meleset dicatat (dan dijelaskan di docs/audit/AUDIT.md), tidak menggagalkan suite;
+// Metrik yang meleset dicatat di ringkasan, tidak menggagalkan suite;
 // kegagalan teknis pengukuran tetap menggagalkan.
 process.exit(gagal ? 1 : 0);
 
 function tulisRingkasan() {
-  const base = (() => { try { return JSON.parse(fs.readFileSync("docs/audit/baseline.json", "utf8")); } catch { return {}; } })();
+  const base = (() => { try { return JSON.parse(fs.readFileSync("reports/baseline.json", "utf8")); } catch { return {}; } })();
   for (const m of hasil.metrics) m.sebelum = base[m.id] ?? null;
   fs.writeFileSync(path.join(OUT, "summary.json"), JSON.stringify(hasil, null, 2));
   const md = [

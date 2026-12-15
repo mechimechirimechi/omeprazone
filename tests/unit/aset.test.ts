@@ -7,9 +7,12 @@ import { ASSET_MANIFEST, isCriticalAsset } from "@/lib/game/assets";
  * (piksel identik dengan PNG asli). Tahap 1 (sebelum tombol SAYA SUDAH SIAP) harus tetap kecil.
  * Angka sebelum Fase G: tahap 1 = 376,1 KB (21 berkas), tahap 2 = 3.891,5 KB (106 berkas).
  * Backlog kecepatan (D-28): sprite tokoh & strip ikon pindah ke tahap 2, tahap 1 tinggal ±20 KB.
- * Tambahan pasangan pasien Riel & Rein serta sheet pose angkat paket Kurir Ezra menaikkan plafon total ke 4250 KB.
+ * Skin pemain (Doc Sensei, VAS Susi, VAS Sensei) menambah 15 strip & 3 potret di tahap 2 (±800 KB),
+ * Sprite & potret lalu dipalet ulang (≤256 warna, WebP lossless) sehingga total turun ke ±2.000 KB;
+ * anggaran total kembali ke 3.600 KB. Tahap 1 tetap 40 KB.
+ * Pasangan pasien Riel & Rein serta pose angkat paket Kurir Ezra ditambahkan, dipalet ulang dengan cara yang sama.
  */
-const ANGGARAN_KB = { tahap1: 40, total: 4250 } as const;
+const ANGGARAN_KB = { tahap1: 40, total: 3600 } as const;
 
 const ukuran = (src: string) => statSync(`public${src}`).size;
 

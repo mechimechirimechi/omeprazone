@@ -8,6 +8,7 @@ import type {
   StaffCharacterId,
 } from "./balance";
 import type { DrugEntry } from "./drugs";
+import type { EkspresiPotret, PotretTamuId } from "./potret";
 import type { RandomGameEvent } from "./events";
 import type { RingkasanRacik } from "./racik";
 import type { BentukSediaan } from "./recipes";
@@ -171,8 +172,10 @@ export type ActiveGameplayModal =
       kind: "random_event";
       event: RandomGameEvent;
       /** Pembicara cutscene (potret setengah badan) & namanya. */
-      speakerId: ChibiCharacterId;
+      speakerId: ChibiCharacterId | PotretTamuId;
       speakerName: string;
+      /** Ekspresi potret pembicara (wajah kesal hanya bila potretnya punya varian ekspresi). */
+      speakerEkspresi: EkspresiPotret;
       /** Cara staf menghubungi karakter (datang, titip pesan lewat rekan, atau telepon); null bila langsung. */
       keterangan: string | null;
       remainingSeconds: number;
@@ -364,4 +367,23 @@ export interface RoleSessionController {
   getTumpukanPaket?(): readonly TumpukanPaket[];
   /** Konteks tahap aktif peran untuk pemicu cutscene pengenalan fitur kontekstual & daftar tupoksi. */
   getOnboardingContext?(): OnboardingRoleContext;
+  /**
+   * Opsional (Gudang): kiriman diantar kurir yang benar-benar berjalan dari ruangan lain lewat pintu
+   * (peta gabungan). Setelah diaktifkan, ruangan ini tidak lagi memunculkan kurirnya sendiri.
+   */
+  aktifkanKurirLintasRuang?(): void;
+  /** Kebutuhan kiriman saat ini, atau null bila kurir lintas ruang tidak aktif. */
+  getKirimanLintasRuang?(): KirimanLintasRuang | null;
+  /** Kurir selesai menaruh satu paket kiriman di permukaan tujuan. */
+  terimaKirimanLintasRuang?(): void;
+}
+
+/** Permintaan antar barang ke ruangan aktif (koordinat ruangan aktif). */
+export interface KirimanLintasRuang {
+  /** Masih perlu paket tambahan diantar. */
+  butuh: boolean;
+  /** Tempat kurir berdiri saat menaruh paket, menghadap permukaannya. */
+  titikTaruh: TitikKerjaStaf;
+  /** Permukaan tempat paket ditaruh. */
+  permukaan: GridPoint;
 }

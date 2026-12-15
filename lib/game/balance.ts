@@ -1,4 +1,5 @@
-export type CharacterId = "susi";
+/** Karakter pemain: Susi (perempuan) & Sensei (laki-laki). */
+export type CharacterId = "susi" | "sensei";
 export type PatientCharacterId =
   | "kahoca"
   | "rime"
@@ -19,6 +20,13 @@ export const STAFF_CHARACTER_IDS: readonly StaffCharacterId[] = [
   "sooda",
   "ezra",
 ];
+/**
+ * Rekan kerja tambahan yang berpasangan dengan staf bernama (mis. Edmin, rekan Ezra).
+ * Baru aktif bila sprite-nya sudah dimasukkan pemilik ke folder aset.
+ */
+export type RekanKerjaId = "edmin";
+/** Siapa pun yang berjalan sebagai staf hidup di ruangan: staf bernama atau rekan kerjanya. */
+export type TokohStaf = StaffCharacterId | RekanKerjaId;
 /** Semua karakter chibi yang dapat digambar sebagai NPC di kanvas. */
 export type ChibiCharacterId = PatientCharacterId | StaffCharacterId;
 
@@ -26,7 +34,28 @@ export type RoleId = "kasir" | "gudang" | "rawat_inap" | "vas" | "packing";
 export type DifficultyId = "mudah" | "sedang" | "sulit";
 export type ShiftLengthId = "pendek" | "sedang" | "penuh";
 
-export const CHARACTER_IDS: readonly CharacterId[] = ["susi"];
+export const CHARACTER_IDS: readonly CharacterId[] = ["susi", "sensei"];
+export const JENIS_KELAMIN_KARAKTER: Readonly<Record<CharacterId, "P" | "L">> = { susi: "P", sensei: "L" };
+
+/**
+ * Seragam pemain mengikuti tempat kerja: jas putih (doc) di kasir & rawat inap,
+ * seragam VAS di gudang, unit VAS, dan packing.
+ */
+export type SkinId = "doc" | "vas";
+export const SKIN_PER_PERAN: Readonly<Record<RoleId, SkinId>> = {
+  kasir: "doc",
+  rawat_inap: "doc",
+  gudang: "vas",
+  vas: "vas",
+  packing: "vas",
+};
+/** Id sprite pemain (berkas `/assets/characters/<id>-*.webp`). */
+export type SpritePemainId = CharacterId | `vas-${CharacterId}`;
+export const SPRITE_PEMAIN_IDS: readonly SpritePemainId[] = ["susi", "sensei", "vas-susi", "vas-sensei"];
+
+export function spritePemain(karakter: CharacterId, peran: RoleId): SpritePemainId {
+  return SKIN_PER_PERAN[peran] === "vas" ? `vas-${karakter}` : karakter;
+}
 export const PATIENT_CHARACTER_IDS: readonly PatientCharacterId[] = [
   "kahoca",
   "rime",
@@ -372,6 +401,9 @@ export const PHONE_BALANCE = {
   },
 } as const;
 
+/** Perabot memanjang (meja/konter): lebar ujung kiri & kanan sprite yang tidak direntang (rasio lebar sumber). */
+export const PERABOT_MELEBAR = { rasioUjung: 0.3 } as const;
+
 export const SHADOW_BALANCE = {
   globalAlpha: 0.28,
   // Cahaya global dari kiri-atas -> bayangan jatuh sedikit ke kanan-bawah
@@ -391,6 +423,8 @@ export const SHADOW_BALANCE = {
    * Lapisan bayangan lantai tertutup oleh perabot, jadi barang di atasnya digambari bayangan sendiri.
    */
   permukaan: { alpha: 0.24, ry: 3, rasioLebar: 0.4, rxMin: 5 },
+  /** Bayangan kapsul perabot: ujung membulat (rx, ry), jarak dari tepi sprite, & naik dari alas tile. */
+  perabot: { rx: 12, ry: 6, insetSisi: 4, naikDariAlas: 3 },
 } as const;
 
 export const SEAT_ANIM_BALANCE = {
@@ -789,3 +823,128 @@ export function computeMaxPlausibleMetrics(
     maxScore: Math.min(SCORING_BALANCE.maxPossibleScoreHardCap, scaledMax),
   };
 }
+
+/**
+ * Kampanye "7 Hari di Apotek". Roadmap hari ada di `lib/game/kampanye.ts` (ringkasannya di README);
+ * semua angka penyesuaiannya di sini.
+ *
+ * Kesulitan efektif: tingkat yang dipilih di lobby adalah titik awal. Mulai `hariNaikTingkat`
+ * tingkatnya naik satu (Mudah → Sedang, Sedang → Sulit). Sulit tidak punya tingkat di atasnya,
+ * jadi tekanannya naik lewat pengali hari saja (jeda event & batas waktu pilihan makin pendek).
+ */
+export const KAMPANYE_BALANCE = {
+  jumlahHari: 7,
+  /** Hari pertama yang memakai tingkat satu di atas pilihan lobby. */
+  hariNaikTingkat: 5,
+  /**
+   * Per hari (indeks 0 = Hari 1):
+   * - `pengaliJedaEvent`: dikali jeda antarevent acak (< 1 = event lebih sering).
+   * - `pengaliWaktuPilih`: dikali batas waktu memilih jawaban event (< 1 = lebih singkat).
+   * - `jamEventKhusus`: jam-game (menit sejak 00:00) event khusus hari itu dimulai.
+   * - `bobotTema`: bobot pilihan event acak yang sesuai tema hari dibanding event lain (bobot 1).
+   */
+  perHari: [
+    { pengaliJedaEvent: 1.3, pengaliWaktuPilih: 1.15, jamEventKhusus: 9 * 60 + 30, bobotTema: 2 },
+    { pengaliJedaEvent: 1.15, pengaliWaktuPilih: 1.1, jamEventKhusus: 10 * 60, bobotTema: 3 },
+    { pengaliJedaEvent: 1.05, pengaliWaktuPilih: 1.0, jamEventKhusus: 10 * 60 + 30, bobotTema: 3 },
+    { pengaliJedaEvent: 0.95, pengaliWaktuPilih: 1.0, jamEventKhusus: 11 * 60, bobotTema: 3 },
+    { pengaliJedaEvent: 1.0, pengaliWaktuPilih: 1.0, jamEventKhusus: 9 * 60 + 45, bobotTema: 3 },
+    { pengaliJedaEvent: 0.9, pengaliWaktuPilih: 0.95, jamEventKhusus: 10 * 60 + 15, bobotTema: 4 },
+    { pengaliJedaEvent: 0.8, pengaliWaktuPilih: 0.9, jamEventKhusus: 9 * 60 + 15, bobotTema: 4 },
+  ],
+  /** Event khusus tidak menunggu lebih dari ini (detik nyata) bila ada modal lain yang terbuka. */
+  /** Bintang minimal agar hari dianggap lulus (0 = cukup bertahan sampai jam 17:00). */
+  bintangLulusMin: 0,
+} as const;
+
+/** HP dalam game: animasi angkat & bantuan unit. */
+export const PONSEL_BALANCE = {
+  /** Lama karakter mengangkat HP sebelum layar HP muncul (ms) dan lama menurunkannya. */
+  angkatMs: 320,
+  turunMs: 240,
+  /** Lama panel HP meluncur naik/turun (ms). */
+  panelMs: 280,
+  /** Ukuran gambar HP kecil di tangan karakter (piksel logis) dan posisinya relatif kotak sprite. */
+  gambar: { lebar: 10, tinggi: 15, tangan: { x: 0.64, y: 0.74 }, wajah: { x: 0.6, y: 0.56 } },
+  /** Satu unit hanya bisa dimintai bantuan sekali per jeda ini (detik bermain). */
+  jedaBantuanDetik: 75,
+  /** Efek bantuan tiap unit ke statistik (dipakai sekali per jeda). */
+  bantuan: {
+    towa: { kacau: -10, moral: 3 },
+    ezra: { stamina: 14, tenaga: 4 },
+    ciel: { kacau: -6, stamina: 6 },
+    sooda: { moral: 7, tenaga: 6 },
+    don: { moral: 5, kacau: -5 },
+  } satisfies Record<StaffCharacterId, Partial<Record<"tenaga" | "stamina" | "moral" | "uang" | "kacau", number>>>,
+  /** Panjang catatan maksimum (karakter). */
+  catatanMaks: 600,
+} as const;
+
+/**
+ * Suasana ruangan saat event: event tertentu benar-benar mengubah tampilan ruangan
+ * (listrik padam = gelap + senter, alarm cold chain = lampu merah berdenyut, dst.).
+ * Durasi dihitung dalam menit-game setelah pilihan event diambil.
+ */
+export const SUASANA_BALANCE = {
+  /** Lama masuk/keluar suasana (detik nyata) agar perubahan cahaya tidak patah. */
+  lamaTransisiDetik: { masuk: 1.2, keluar: 2.5 },
+  /** Menit-game suasana masih bertahan setelah event diputuskan. */
+  durasiSetelahPilihMenit: {
+    padam: 45,
+    layar_gangguan: 25,
+    alarm_dingin: 20,
+    tegang: 15,
+    darurat: 40,
+    inspeksi: 30,
+    sambutan: 20,
+  },
+  /** Batas aman bila pemain belum memutuskan (menit-game sejak suasana mulai). */
+  batasTanpaPilihanMenit: 120,
+  padam: {
+    /** Kepekatan gelap di luar sorot senter (0..1). */
+    kegelapan: 0.86,
+    warnaGelap: [6, 8, 20],
+    /** Jari-jari sorot senter (tile) dan bagian tengah yang terang penuh (0..1). */
+    radiusSenterTile: 2.3,
+    intiTerang: 0.35,
+    /** Sorot sedikit maju ke arah hadap karakter (tile). */
+    majuSorotTile: 0.6,
+    /** Kedip halus senter (bagian radius) dan kecepatannya (radian per detik). */
+    kedipSenter: 0.03,
+    kecepatanKedipSenter: 7,
+    warnaSorot: [255, 236, 190],
+    alphaSorot: 0.12,
+    /** Lemari pendingin tetap menyala dari genset; lampu & layar mati. */
+    pengaliSumber: { layar: 0, lampu: 0, dingin: 1.6 },
+  },
+  layarGangguan: {
+    warna: [255, 176, 72],
+    alpha: 0.34,
+    radius: 40,
+    /** Kedip cepat layar yang lambat/macet (radian per detik). */
+    kecepatan: 19,
+  },
+  alarmDingin: {
+    warna: [255, 64, 64],
+    alpha: 0.42,
+    radius: 70,
+    /** Denyut lampu alarm (radian per detik). */
+    kecepatan: 5,
+    /** Rona merah tipis di tepi layar agar terasa walau lemari pendingin di luar pandangan. */
+    vinyet: 0.1,
+  },
+  tegang: { warna: [214, 60, 60], alphaMaks: 0.16, kecepatan: 2.6 },
+  darurat: { warna: [230, 40, 40], alphaMaks: 0.28, kecepatan: 4.2 },
+  inspeksi: { warna: [214, 232, 255], alpha: 0.1 },
+  sambutan: { warna: [255, 214, 120], alpha: 0.1 },
+} as const;
+
+/** Kerja berpasangan dan antar barang lintas ruangan (kurir benar-benar berjalan lewat pintu). */
+export const PASANGAN_KERJA_BALANCE = {
+  /** Paket kiriman paling banyak yang menumpuk di RECEIVING DOCK Gudang. */
+  maksPaketDiDock: 3,
+  /** Jeda sebelum kurir berangkat lagi setelah pulang (detik), agar tidak bolak-balik terus. */
+  jedaBerangkatDetik: 2,
+  /** Batas aman perjalanan satu arah (detik); lewat dari ini kurir dipulangkan lewat jalur ulang. */
+  batasPerjalananDetik: 60,
+} as const;

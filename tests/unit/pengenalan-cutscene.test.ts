@@ -24,8 +24,17 @@ function pasangBrowserPalsuCutscene() {
   const g = globalThis as unknown as {
     window?: unknown;
     document?: unknown;
+    getComputedStyle?: unknown;
   };
-  g.document = { hidden: false };
+  // Engine membuat kanvas bayangan lewat document.createElement; kanvas palsu (getContext → null)
+  // membuat render dilewati, sama seperti kanvas di tests/support/headless.ts.
+  g.document = {
+    hidden: false,
+    createElement: () => ({ width: 0, height: 0, getContext: () => null }),
+    documentElement: {},
+  };
+  // Inset HUD dibaca dari variabel CSS; di Node tidak ada CSS, jadi semua inset 0.
+  g.getComputedStyle = () => ({ getPropertyValue: () => "" });
   g.window = {
     location: { search: "?e2e=1&cutscene=1&events=0" },
     localStorage: localStorageMock,
@@ -90,10 +99,12 @@ describe("Sistem Pengenalan Fitur 2 Tahap via Event Cutscene", () => {
       expect(m1.event.id).toBe("onboarding:prolog_1");
       expect(m1.visualSteps?.length).toBe(3);
     }
-    const jamAwal = h.hud()?.clockMinutes ?? 480;
+    // Jam dibaca langsung dari engine: HUD tidak dikirim ulang selama cutscene membekukan shift.
+    const jam = () => (h.engine as unknown as { clockMinutes: number }).clockMinutes;
+    const jamAwal = jam();
     h.advance(10);
     // Jam shift tidak berjalan selama cutscene pengenalan terbuka
-    expect(h.hud()?.clockMinutes).toBe(jamAwal);
+    expect(jam()).toBe(jamAwal);
 
     // Konfirmasi slide 1 -> lanjut ke slide 2 Prolog
     h.aksi({ type: "choose_random_event", choiceId: "onboarding_confirm" });

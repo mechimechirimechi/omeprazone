@@ -33,7 +33,7 @@ const WARNA_KEKUATAN = [
   "#3F8F6F",
 ] as const;
 
-function pesanUsername(
+export function pesanUsername(
   a: AlasanUsername,
   g: ReturnType<typeof ambilTeks>["akun"]["galat"],
 ): string {
@@ -47,7 +47,7 @@ function pesanUsername(
   }[a];
 }
 
-function pesanPassword(
+export function pesanPassword(
   a: AlasanPassword,
   g: ReturnType<typeof ambilTeks>["akun"]["galat"],
 ): string {
@@ -60,7 +60,7 @@ function pesanPassword(
   }[a];
 }
 
-function pesanServer(
+export function pesanServer(
   h: Extract<HasilAkun, { ok: false }>,
   g: ReturnType<typeof ambilTeks>["akun"]["galat"],
 ): string {
@@ -68,7 +68,7 @@ function pesanServer(
   return h.pesan ?? g.layananSibuk;
 }
 
-function Kolom({
+export function Kolom({
   label,
   ui,
   ...props
@@ -88,7 +88,7 @@ function Kolom({
   );
 }
 
-function MeterKekuatan({ nilai }: { nilai: number }) {
+export function MeterKekuatan({ nilai }: { nilai: number }) {
   const dict = ambilTeks();
   const label = dict.akun.kekuatan[nilai] ?? dict.akun.kekuatan[0]!;
   return (

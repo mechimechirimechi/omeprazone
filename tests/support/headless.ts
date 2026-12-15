@@ -8,7 +8,8 @@ import type {
   RoleId,
   ShiftLengthId,
 } from "@/lib/game/balance";
-import type { PharmacyGameEngine } from "@/lib/game/engine";
+import type { EngineInitOptions, PharmacyGameEngine } from "@/lib/game/engine";
+import type { AturanHariKampanye } from "@/lib/game/kampanye";
 import type {
   ActiveGameplayModal,
   GameplayModalAction,
@@ -57,6 +58,10 @@ export async function buatEngineHeadless(opsi: {
   difficulty: DifficultyId;
   shiftLength: ShiftLengthId;
   progresResep?: ProgresResep;
+  kampanye?: AturanHariKampanye;
+  onHariKampanyeSelesai?: EngineInitOptions["onHariKampanyeSelesai"];
+  /** Registri aset tiruan (mis. untuk menandai sprite rekan kerja sudah termuat). */
+  assets?: EngineInitOptions["assets"];
 }): Promise<Headless> {
   const { PharmacyGameEngine } = await import("@/lib/game/engine");
   const canvas = {
@@ -73,7 +78,7 @@ export async function buatEngineHeadless(opsi: {
   let hasil: { score: number; early: string | null } | null = null;
   const engine = new PharmacyGameEngine({
     canvas,
-    assets: new Map(),
+    assets: opsi.assets ?? new Map(),
     character: "susi",
     role: opsi.role,
     difficulty: opsi.difficulty,
@@ -82,6 +87,8 @@ export async function buatEngineHeadless(opsi: {
     unlockedBadges: [],
     completedRolesHistory: [],
     progresResep: opsi.progresResep,
+    kampanye: opsi.kampanye,
+    onHariKampanyeSelesai: opsi.onHariKampanyeSelesai,
     onProgresResep: (p) => {
       progres = p;
     },

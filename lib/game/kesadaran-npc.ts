@@ -6,9 +6,9 @@
  * - selain itu (mis. pasien di loket, atau ruangan tanpa telepon) → cutscene langsung seperti sebelumnya.
  * Logika murni tanpa DOM agar bisa diuji unit; angka gerak ada di `NPC_SADAR_BALANCE`.
  */
-import type { RoleId, StaffCharacterId } from "./balance";
+import type { RoleId, StaffCharacterId, TokohStaf } from "./balance";
 import type { RandomGameEvent } from "./events";
-import { NPC_SADAR_BALANCE } from "./balance";
+import { NPC_SADAR_BALANCE, STAFF_CHARACTER_IDS } from "./balance";
 import { findPathAStar, type GridPoint } from "./pathfinding";
 import type {
   AktivitasStaf,
@@ -127,7 +127,7 @@ export function permukaanDepan(t: Pick<TitikKerjaStaf, "col" | "row" | "hadap">)
 /** Satu staf bernama yang hidup di ruangan aktif: posisi dan arah ada di `sv` (salinan yang boleh diubah). */
 export class StafHidup {
   readonly sv: StaffOrVehiclePlacement;
-  readonly tokoh: StaffCharacterId;
+  readonly tokoh: TokohStaf;
   readonly meja: TitikKerjaStaf;
   readonly titik: readonly TitikKerjaStaf[];
   bergerak = false;
@@ -147,7 +147,7 @@ export class StafHidup {
   /** Sedang dipinjam berjalan lintas ruangan lewat pintu di peta gabungan (`datang_jauh`). */
   dipinjamLuar = false;
 
-  constructor(sv: StaffOrVehiclePlacement, tokoh: StaffCharacterId, titik: readonly TitikKerjaStaf[], sisaDiamAwal: number) {
+  constructor(sv: StaffOrVehiclePlacement, tokoh: TokohStaf, titik: readonly TitikKerjaStaf[], sisaDiamAwal: number) {
     this.sv = { ...sv };
     this.tokoh = tokoh;
     this.meja = {
@@ -212,13 +212,20 @@ export function gerakkanStafSepanjangJalur(s: StafHidup, dt: number): void {
   if (arahX !== 0 || arahY !== 0) s.sv.facingRow = arahHadap(0, 0, arahX, arahY);
 }
 
-export const ID_ASET_KE_TOKOH: Readonly<Record<string, StaffCharacterId>> = {
+export const ID_ASET_KE_TOKOH: Readonly<Record<string, TokohStaf>> = {
   "npc-don": "don",
   "npc-towa": "towa",
   "npc-ciel": "ciel",
   "npc-sooda": "sooda",
   "npc-ezra": "ezra",
+  // Rekan kerja (aktif bila sprite-nya ada di folder aset)
+  "npc-edmin": "edmin",
 };
+
+/** Staf bernama yang bisa bicara di cutscene (rekan kerja tambahan belum punya potret/dialog). */
+export function adalahStafBernama(t: TokohStaf): t is StaffCharacterId {
+  return (STAFF_CHARACTER_IDS as readonly string[]).includes(t);
+}
 
 function acakDalam([min, maks]: readonly [number, number], acak: () => number): number {
   return min + (maks - min) * acak();
@@ -280,8 +287,9 @@ export class PengaturStaf {
     return this.peta.get(sv) ?? null;
   }
 
-  punyaTokoh(tokoh: StaffCharacterId): boolean {
-    return this.staf.some((s) => s.tokoh === tokoh);
+  /** Staf `tokoh` ada di ruangan ini sekarang (bukan sedang berjalan ke ruangan lain). */
+  punyaTokoh(tokoh: TokohStaf): boolean {
+    return this.staf.some((s) => s.tokoh === tokoh && !s.dipinjamLuar);
   }
 
   /** Ada staf yang sedang membawa kebutuhan ke karakter (event berikutnya ditunda). */
@@ -297,12 +305,12 @@ export class PengaturStaf {
    * Mengembalikan false bila staf itu tidak ada di ruangan ini.
    */
   mintaDatang(ev: RandomGameEvent, tokoh: StaffCharacterId, keluhanPasien = false): boolean {
-    const peminta = this.staf.find((s) => s.tokoh === tokoh && s.tugas === null);
+    const peminta = this.staf.find((s) => s.tokoh === tokoh && s.tugas === null && !s.dipinjamLuar);
     if (!peminta) return false;
     this.pesanKeluhanPasien = keluhanPasien;
     this.aktivitasTitipan = peminta.sibuk ? peminta.aktivitas : null;
     const rekan = peminta.sibuk
-      ? this.staf.find((s) => s !== peminta && s.tugas === null && !s.sibuk)
+      ? this.staf.find((s) => s !== peminta && s.tugas === null && !s.sibuk && !s.dipinjamLuar && adalahStafBernama(s.tokoh))
       : undefined;
     if (rekan) {
       // Rekan yang senggang berjalan ke peminta; peminta tetap melayani sambil memberi isyarat
@@ -435,7 +443,9 @@ export class PengaturStaf {
         const aktivitasAtasNama = t.atasNama === s.tokoh ? null : this.aktivitasTitipan;
         const keluhanPasien = this.pesanKeluhanPasien;
         this.pesanKeluhanPasien = false;
-        return { ev: t.ev, pembawa: s.tokoh, atasNama: t.atasNama, aktivitasAtasNama, keluhanPasien };
+        // Rekan kerja tambahan tidak menyampaikan pesan; yang bicara tetap staf bernama
+        const pembawa = adalahStafBernama(s.tokoh) ? s.tokoh : t.atasNama;
+        return { ev: t.ev, pembawa, atasNama: t.atasNama, aktivitasAtasNama, keluhanPasien };
       }
       return null;
     }

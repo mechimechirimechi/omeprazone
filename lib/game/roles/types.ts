@@ -120,6 +120,8 @@ export interface StaffOrVehiclePlacement {
     | "npc-ciel"
     | "npc-sooda"
     | "npc-ezra"
+    // Edmin, rekan kerja Ezra (dipakai bila sprite-nya termuat)
+    | "npc-edmin"
     | "npc-drive-thru-car";
   col: number;
   row: number;

@@ -17,16 +17,21 @@ import {
   CANVAS_BALANCE,
   GUIDE_BALANCE,
   DYNAMIC_LIGHT_BALANCE,
+  SUASANA_BALANCE,
   LAB_ANIM_BALANCE,
   LIGHTING_BALANCE,
   type CharacterId,
   type DifficultyId,
   EVENT_BALANCE,
+  PONSEL_BALANCE,
   getGameMinutesPerRealSecond,
   MOVEMENT_BALANCE,
   NPC_SADAR_BALANCE,
   type ChibiCharacterId,
   type StaffCharacterId,
+  type RekanKerjaId,
+  PASANGAN_KERJA_BALANCE,
+  STAFF_CHARACTER_IDS,
   PATIENT_CHARACTER_IDS,
   type PatientCharacterId,
   PHONE_BALANCE,
@@ -39,9 +44,15 @@ import {
   type ShiftLengthId,
   STAT_BALANCE,
   TUTORIAL_BALANCE,
+  PERABOT_MELEBAR,
+  spritePemain,
+  type SpritePemainId,
 } from "./balance";
+import { teksEventUntukPembicara } from "./kahoca";
+import { NAMA_POTRET_TAMU, POTRET_EVENT } from "./potret";
 import {
   PEMBICARA_EVENT,
+  cariEventKampanye,
   pickNextRandomEvent,
   RANDOM_EVENTS,
   type RandomGameEvent,
@@ -68,6 +79,7 @@ import {
   GameKeyboardInput,
   isConfirmCode,
   isPauseCode,
+  TOMBOL_PONSEL,
 } from "./input";
 import { jenisSumberCahaya, type JenisSumberCahaya, warnaSiklusHari } from "./cahaya";
 import { InputGerakTerpadu } from "./input-terpadu";
@@ -90,7 +102,15 @@ import {
   type TitikPemandu,
 } from "./pemandu";
 import {
-  adaTetangga,
+  denyut,
+  majukanSuasana,
+  mulaiSuasana,
+  pengaliSumberCahaya,
+  suasanaMasihBerlaku,
+  tandaiEventSelesai,
+  type KeadaanSuasana,
+} from "./suasana";
+import {
   bangunPetaDunia,
   bisaDipijakDunia,
   cariJalurDunia,
@@ -102,6 +122,8 @@ import {
   tilePintuRuang,
 } from "./peta-dunia";
 import { e2eEventAcakMati, isE2eMode } from "./e2e";
+import { bangunPintuDunia, perbaruiPintu, sudutDaun, type PintuDunia, type TitikAktor } from "./pintu-ruang";
+import { gambarDaunPintu, gambarTembokRuang, TEMBOK_BALANCE, WARNA_TEMBOK } from "./tembok-ruang";
 import { findPathAStar, type GridPoint, isWalkableTile } from "./pathfinding";
 import { PengarahCutscenePengenalan } from "./pengenalan-cutscene";
 import {
@@ -110,6 +132,7 @@ import {
   gerakkanStafSepanjangJalur,
   ID_ASET_KE_TOKOH,
   type KedatanganStaf,
+  permukaanDepan,
   PengaturStaf,
   perantaraKeluhanPasien,
   type StafHidup,
@@ -117,6 +140,13 @@ import {
   UNIT_TUGAS_STAF,
   unitAsalPenelepon,
 } from "./kesadaran-npc";
+import {
+  denahDenganRekan,
+  PASANGAN_KERJA,
+  pilihPengantar,
+  rekanSiap,
+  TITIK_AMBIL_KIRIMAN,
+} from "./pasangan-kerja";
 import { PhoneStateMachine, sedangBerbunyi } from "./phone";
 import {
   buildWalkableForActor,
@@ -129,6 +159,7 @@ import {
   type RoomPropPlacement,
   type RoomStation,
   type StaffOrVehiclePlacement,
+  type TitikKerjaStaf,
   type TumpukanPaket,
   type WaitingSeat,
 } from "./roles";
@@ -168,6 +199,7 @@ import {
 } from "./tutorial";
 import { ambilTeks, formatTeks, type Locale } from "@/lib/teks";
 import type { HudSnapshot } from "@/lib/store/game-store";
+import type { AturanHariKampanye } from "./kampanye";
 
 export interface EngineInitOptions {
   canvas: HTMLCanvasElement;
@@ -186,6 +218,8 @@ export interface EngineInitOptions {
   onToggleHowToPlay?: () => void;
   onToggleHp?: () => void;
   onToggleMute?: () => boolean;
+  /** Pintasan Q: buka/tutup HP. `bolehBuka` false = hanya boleh menutup. Mengembalikan true bila ditangani. */
+  onTogglePonsel?: (bolehBuka: boolean) => boolean;
   onModalKeyCode?: (code: string, event: KeyboardEvent) => boolean;
   /** Dipanggil sekali saat tutorial selesai (`true`) atau dilewati (`false`). */
   onTutorialFinished?: (completed: boolean) => void;
@@ -200,7 +234,16 @@ export interface EngineInitOptions {
   progresResep?: ProgresResep;
   /** Dipanggil setiap kali progres buku resep berubah (pencapaian baru). */
   onProgresResep?: (progres: ProgresResep) => void;
+  /** Aturan hari kampanye "7 Hari di Apotek" (null/absen = shift bebas). */
+  kampanye?: AturanHariKampanye | null;
+  /** Dipanggil sekali ketika hari kampanye berakhir (tamat jam atau akhir dini). */
+  onHariKampanyeSelesai?: (hasil: { skor: number; bintang: 0 | 1 | 2 | 3; akhirDini: boolean }) => void;
 }
+
+/** Hasil meminta bantuan unit lewat HP. */
+export type HasilBantuanUnit =
+  | { ok: true; pesan: string }
+  | { ok: false; alasan: "jeda" | "selesai"; sisaDetik: number };
 
 interface MutablePlayer {
   x: number;
@@ -255,6 +298,7 @@ const JENIS_GAMBAR = {
   antrean: 6,
   pemain: 7,
   paket: 8,
+  daunPintu: 9,
 } as const;
 type JenisGambar = (typeof JENIS_GAMBAR)[keyof typeof JENIS_GAMBAR];
 
@@ -262,6 +306,18 @@ interface ItemGambarUrut {
   sortY: number;
   jenis: JenisGambar;
   obj: unknown;
+}
+
+/** Satu daun pintu antar ruangan (engsel & arah tertutup tetap; sudut dari bukaan pintunya). */
+interface DaunPintu {
+  pintu: PintuDunia;
+  engselX: number;
+  engselY: number;
+  /** Arah daun saat tertutup (sepanjang garis pintu). */
+  tutupX: number;
+  tutupY: number;
+  panjang: number;
+  tinggi: number;
 }
 
 const bandingkanUrutanY = (a: ItemGambarUrut, b: ItemGambarUrut): number => a.sortY - b.sortY;
@@ -286,8 +342,18 @@ const PAKET_VISUAL = {
   lengkungPx: 7,
 } as const;
 
+/** Staf yang sedang mengantar barang ke ruangan aktif, berjalan sungguhan lewat pintu. */
+interface PengantarKiriman {
+  staf: StafHidup;
+  ruangAsal: RuangDunia;
+  fase: "ambil" | "berangkat" | "taruh" | "pulang";
+  sisaBatas: number;
+}
+
 interface TamuStafJauh {
   staf: StafHidup;
+  /** Staf bernama yang dipinjam (yang bicara di cutscene). */
+  tokoh: StaffCharacterId;
   ruangAsal: RuangDunia;
   fase: "datang" | "bicara" | "pulang";
   ev: RandomGameEvent | null;
@@ -303,6 +369,8 @@ export class PharmacyGameEngine {
   private assets: AssetRegistry;
 
   private character: CharacterId;
+  /** Sprite pemain sesuai seragam tempat kerja (doc / VAS). */
+  private spriteKarakter: SpritePemainId = "susi";
   private role: RoleId;
   private difficulty: DifficultyId;
   private shiftLength: ShiftLengthId;
@@ -316,6 +384,7 @@ export class PharmacyGameEngine {
   private onToggleHowToPlay?: () => void;
   private onToggleHp?: () => void;
   private onToggleMute?: () => boolean;
+  private onTogglePonsel?: (bolehBuka: boolean) => boolean;
   private onModalKeyCode?: (code: string, event: KeyboardEvent) => boolean;
   private onTutorialFinished?: (completed: boolean) => void;
   private onPersistOutcome: EngineInitOptions["onPersistOutcome"];
@@ -374,13 +443,27 @@ export class PharmacyGameEngine {
   private resepBaruBelumDilihat = false;
   /** Detik permainan berjalan (tanpa jeda), dipakai mengukur lama meracik. */
   private detikBermain = 0;
+  /** Kampanye 7 hari: aturan hari ini & status event khusus. */
+  private readonly kampanye: AturanHariKampanye | null;
+  private readonly onHariKampanyeSelesai: EngineInitOptions["onHariKampanyeSelesai"];
+  private eventKhususTerjadi = false;
+  /** HP dalam game: waktu mulai animasi angkat/turun (ms performa) & arahnya. */
+  private ponselDiangkat = false;
+  private ponselAnimMulaiMs: number | null = null;
+  /** Detik bermain saat tiap unit terakhir dimintai bantuan lewat HP. */
+  private readonly bantuanTerakhir = new Map<StaffCharacterId, number>();
   /** Detik bermain saat tiap pasien dilayani / tiap kesalahan (log aksi untuk validasi skor server). */
   private readonly waktuLayani: number[] = [];
   private readonly waktuSalah: number[] = [];
   private pantryCooldownSeconds = 0;
 
   private activeRandomEvent: RandomGameEvent | null = null;
+  /** Suasana ruangan karena event (gelap saat listrik padam, alarm merah, dst.). */
+  private suasana: KeadaanSuasana | null = null;
+  private suasanaSelesaiDiumumkan = false;
   private activeEventSpeaker: ChibiCharacterId = "towa";
+  /** Potret tamu (mis. Edmin) yang menyuarakan event aktif; null = pembicara biasa. */
+  private potretEventAktif: (typeof POTRET_EVENT)[string] | null = null;
   private lastRandomEventId: string | null = null;
   private eventSpawnTimerSeconds: number = EVENT_BALANCE.initialDelaySeconds;
   private eventDecisionRemainingSeconds = 0;
@@ -440,6 +523,9 @@ export class PharmacyGameEngine {
   >();
   /** Staf ruangan tetangga di peta gabungan yang ikut bekerja (rutinitas saja, tanpa event). */
   private readonly stafTetangga = new Map<RoleId, PengaturStaf>();
+  private pintuDunia: PintuDunia[] = [];
+  private daunPintu: DaunPintu[] = [];
+  private readonly titikAktor: TitikAktor[] = [];
   private tokohLoketBantuan: StaffCharacterId | null = null;
   /** Kanvas kerja kecil untuk menggambar & menyinari staf tetangga (dipakai ulang tiap frame). */
   private kanvasStafTetangga: HTMLCanvasElement | null = null;
@@ -468,6 +554,11 @@ export class PharmacyGameEngine {
   private readonly pengaturStaf: PengaturStaf | null;
   /** Staf ruangan tetangga yang sedang berkunjung lintas ruangan (`datang_jauh`, D-39). */
   private readonly tamuJauh: TamuStafJauh[] = [];
+  /** Kurir yang sedang membawa kiriman dari ruangan lain ke ruangan aktif (null bila tidak ada). */
+  private pengantar: PengantarKiriman | null = null;
+  private jedaPengantar = 0;
+  /** Rekan kerja (mis. Edmin, rekan Ezra) yang sprite-nya sudah ada sehingga ikut bekerja. */
+  private readonly rekanAktif: RekanKerjaId[];
   private readonly penempatanStafGabungan: StaffOrVehiclePlacement[] = [];
   /** Keterangan cara staf menghubungi karakter untuk cutscene yang sedang tampil. */
   private keteranganEvent: string | null = null;
@@ -487,6 +578,7 @@ export class PharmacyGameEngine {
     this.assets = options.assets;
     this.character = options.character;
     this.role = options.role;
+    this.spriteKarakter = spritePemain(options.character, options.role);
     this.difficulty = options.difficulty;
     this.shiftLength = options.shiftLength;
     this.locale = options.locale;
@@ -498,6 +590,7 @@ export class PharmacyGameEngine {
     this.isExternalOverlayOpen = options.isExternalOverlayOpen ?? (() => false);
     this.onToggleHowToPlay = options.onToggleHowToPlay;
     this.onToggleHp = options.onToggleHp;
+    this.onTogglePonsel = options.onTogglePonsel;
     this.onToggleMute = options.onToggleMute;
     this.pengenalan = new PengarahCutscenePengenalan({
       isTutorial: this.isTutorial,
@@ -508,18 +601,24 @@ export class PharmacyGameEngine {
     this.onHudSnapshot = options.onHudSnapshot;
     this.progresResep = options.progresResep ?? progresKosong();
     this.onProgresResep = options.onProgresResep;
+    this.kampanye = this.isTutorial ? null : (options.kampanye ?? null);
+    this.onHariKampanyeSelesai = options.onHariKampanyeSelesai;
 
-    this.layout = getRoleRoomLayout(this.role);
+    this.rekanAktif = PASANGAN_KERJA.filter((p) =>
+      rekanSiap(p.rekan, (id) => this.assets.get(id)?.status === "loaded"),
+    ).map((p) => p.rekan);
+    this.layout = denahDenganRekan(getRoleRoomLayout(this.role), this.role, this.rekanAktif);
     this.walkable = buildWalkableMatrix(this.layout);
     this.pengaturStaf = this.isTutorial
       ? null
       : new PengaturStaf(this.layout, this.walkable);
     this.petaDunia = this.isTutorial ? null : bangunPetaDunia(this.role);
+    this.daunPintu = this.petaDunia ? this.bangunDaunPintu(this.petaDunia) : [];
     for (const r of this.petaDunia?.ruang ?? []) {
       if (r.aktif || !r.layout.rutinitasStaf) continue;
       this.stafTetangga.set(
         r.role,
-        new PengaturStaf(r.layout, buildWalkableMatrix(r.layout)),
+        new PengaturStaf(denahDenganRekan(r.layout, r.role, this.rekanAktif), buildWalkableMatrix(r.layout)),
       );
     }
     this.ruangPemain = this.role;
@@ -556,6 +655,8 @@ export class PharmacyGameEngine {
       this.role,
       this.difficulty,
     );
+    // Di peta gabungan kiriman Gudang dibawa kurir dari Unit VAS lewat pintu (tidak ada kurir kembar)
+    if (this.petaDunia) this.roleController.aktifkanKurirLintasRuang?.();
     this.stats = createInitialStats();
 
     const interactables = buildRoomInteractableRegistry(this.layout.stations);
@@ -833,10 +934,20 @@ export class PharmacyGameEngine {
     ev: RandomGameEvent,
     opsi: { pembicara?: ChibiCharacterId; keterangan?: string | null } = {},
   ): void {
-    this.activeRandomEvent = ev;
+    this.picuSuasana(ev);
     this.activeEventSpeaker = opsi.pembicara ?? this.resolveEventSpeaker(ev);
-    this.keteranganEvent = opsi.keterangan ?? null;
-    const limit = EVENT_BALANCE.choiceTimeoutSeconds[this.difficulty];
+    this.activeRandomEvent = teksEventUntukPembicara(ev, this.activeEventSpeaker);
+    this.potretEventAktif = POTRET_EVENT[ev.id] ?? null;
+    this.keteranganEvent =
+      opsi.keterangan ??
+      (this.potretEventAktif
+        ? formatTeks(ambilTeks(this.locale).gameplay.npcPotretTamu, {
+            nama: NAMA_POTRET_TAMU[this.potretEventAktif.id],
+          })
+        : null);
+    const limit =
+      EVENT_BALANCE.choiceTimeoutSeconds[this.difficulty] *
+      (this.kampanye?.pengaliWaktuPilih ?? 1);
     this.eventDecisionTotalSeconds = limit;
     this.eventDecisionRemainingSeconds = limit;
     this.keyboardInput.clearAll();
@@ -948,7 +1059,7 @@ export class PharmacyGameEngine {
         this.pendingPhoneEvent = null;
         this.peneleponTertunda = null;
         this.eventSpawnTimerSeconds =
-          EVENT_BALANCE.minIntervalSeconds[this.difficulty];
+          this.jedaEventDetik();
       } else if (sumber === "peran") {
         this.roleController.onPhoneCallMissed?.(this.controllerCallbacks);
       }
@@ -1238,6 +1349,7 @@ export class PharmacyGameEngine {
     kamera: { x: number; y: number; skala: number; lebar: number; tinggi: number };
     pemandu: number;
     ruang: string;
+    suasana: string;
   } {
     return {
       x: this.player.x,
@@ -1264,6 +1376,7 @@ export class PharmacyGameEngine {
       },
       pemandu: this.pemandu.titik.length,
       ruang: this.ruangPemain ?? "",
+      suasana: this.suasana?.jenis ?? "",
     };
   }
 
@@ -1380,10 +1493,11 @@ export class PharmacyGameEngine {
         applyStatDelta(this.stats, picked.delta);
         this.showToast(picked.outcomeToast);
       }
+      this.suasana = tandaiEventSelesai(this.suasana, this.activeRandomEvent.id, this.clockMinutes);
       this.activeRandomEvent = null;
       this.eventSpawnTimerSeconds = this.tutorial
         ? Number.POSITIVE_INFINITY
-        : EVENT_BALANCE.minIntervalSeconds[this.difficulty];
+        : this.jedaEventDetik();
       if (picked) {
         this.emitTutorialEvent("pilih-event", picked.id);
       }
@@ -1805,7 +1919,14 @@ export class PharmacyGameEngine {
       return true;
     }
 
-    // 3. Jika buku Cara Main / Pengaturan / HP terbuka di atas kanvas, Esc menutup overlay tersebut
+    // 2b. Pintasan Q: buka / tutup HP (tidak di tutorial; membuka hanya saat tidak ada jeda/modal)
+    if (code === TOMBOL_PONSEL && this.onTogglePonsel && !this.tutorial) {
+      const bolehBuka =
+        !this.paused && !this.shiftEnded && this.resolveTopActiveModal().kind === "none";
+      if (this.onTogglePonsel(bolehBuka)) return true;
+    }
+
+    // 3. Jika buku Cara Main / Pengaturan / Buku Resep Online terbuka di atas kanvas, Esc menutup overlay tersebut
     if (this.isExternalOverlayOpen()) {
       if (code === "Escape" && this.onToggleHowToPlay) {
         this.onToggleHowToPlay();
@@ -2084,6 +2205,7 @@ export class PharmacyGameEngine {
     // 5. Update Event Random & Cutscene Pengenalan Kontekstual (hanya muncul bila tidak membuka modal kerja lain)
     this.updateStaf(dt);
     this.updateRandomEvents(dt);
+    this.updateSuasana(dt);
     if (this.shiftEnded) return;
     this.evaluasiCutscenePengenalan();
 
@@ -2122,6 +2244,114 @@ export class PharmacyGameEngine {
     }
   }
 
+  /** Jeda antarevent acak; kampanye memakai pengali hari. */
+  private jedaEventDetik(): number {
+    return (
+      EVENT_BALANCE.minIntervalSeconds[this.difficulty] *
+      (this.kampanye?.pengaliJedaEvent ?? 1)
+    );
+  }
+
+  private temaEvent(): { ids: readonly string[]; bobot: number } | undefined {
+    if (!this.kampanye) return undefined;
+    return { ids: this.kampanye.eventTema, bobot: this.kampanye.bobotTema };
+  }
+
+  /** Hari kampanye yang sedang dimainkan (null = shift bebas). */
+  public hariKampanye(): number | null {
+    return this.kampanye?.hari ?? null;
+  }
+
+  // ===========================================================================
+  // HP DALAM GAME
+  // ===========================================================================
+
+  /** Karakter berhenti dan mengangkat HP ke depan wajah (animasi di kanvas). */
+  public angkatPonsel(): void {
+    if (this.shiftEnded) return;
+    this.player.path = [];
+    this.player.pendingStation = null;
+    this.player.pendingCustomAction = null;
+    this.player.moving = false;
+    this.targetMarker = null;
+    this.keyboardInput.clearAll();
+    this.inputGerak.bersihkan();
+    this.player.facing = "down";
+    this.ponselDiangkat = true;
+    this.ponselAnimMulaiMs = performance.now();
+  }
+
+  /** HP diturunkan kembali (animasi kebalikan). */
+  public turunkanPonsel(): void {
+    if (!this.ponselDiangkat) return;
+    this.ponselDiangkat = false;
+    this.ponselAnimMulaiMs = performance.now();
+  }
+
+  /** 0 = HP di saku, 1 = HP di depan wajah. Dihitung dari jam nyata (kanvas tetap digambar saat jeda). */
+  public progresPonsel(nowMs: number = performance.now()): number {
+    if (this.ponselAnimMulaiMs === null) return 0;
+    const dur = this.ponselDiangkat ? PONSEL_BALANCE.angkatMs : PONSEL_BALANCE.turunMs;
+    const t = Math.min(1, Math.max(0, (nowMs - this.ponselAnimMulaiMs) / dur));
+    if (!this.ponselDiangkat && t >= 1) {
+      this.ponselAnimMulaiMs = null;
+      return 0;
+    }
+    return this.ponselDiangkat ? t : 1 - t;
+  }
+
+  /** Sisa jeda (detik) sebelum tiap unit bisa dimintai bantuan lagi. */
+  public sisaJedaBantuan(): Record<StaffCharacterId, number> {
+    const hasil = {} as Record<StaffCharacterId, number>;
+    for (const id of STAFF_CHARACTER_IDS) {
+      const t = this.bantuanTerakhir.get(id);
+      hasil[id] =
+        t === undefined
+          ? 0
+          : Math.max(0, Math.ceil(PONSEL_BALANCE.jedaBantuanDetik - (this.detikBermain - t)));
+    }
+    return hasil;
+  }
+
+  /** Minta bantuan unit lain lewat HP: efek stat kecil, sekali per jeda untuk tiap unit. */
+  public hubungiUnit(staf: StaffCharacterId): HasilBantuanUnit {
+    if (this.shiftEnded) return { ok: false, alasan: "selesai", sisaDetik: 0 };
+    const sisa = this.sisaJedaBantuan()[staf];
+    if (sisa > 0) return { ok: false, alasan: "jeda", sisaDetik: sisa };
+    this.bantuanTerakhir.set(staf, this.detikBermain);
+    applyStatDelta(this.stats, PONSEL_BALANCE.bantuan[staf]);
+    const d = ambilTeks(this.locale);
+    const pesan = d.ponsel.kontak.hasil[staf];
+    this.showToast(pesan);
+    playGameSfx("counseling_ok", this.getSfxVolume());
+    this.checkAndHandleGameOver();
+    this.forceNextHudSync = true;
+    this.emitHudSnapshot();
+    return { ok: true, pesan };
+  }
+
+  /** Event yang mengubah suasana ruangan memulai suasananya (sekali per event). */
+  private picuSuasana(ev: RandomGameEvent): void {
+    if (this.isTutorial) return;
+    const lama = this.suasana;
+    const baru = mulaiSuasana(lama, ev.id, this.clockMinutes);
+    if (!baru || baru === lama) return;
+    this.suasana = baru;
+    this.suasanaSelesaiDiumumkan = false;
+    this.showToast(ambilTeks(this.locale).suasana.mulai[baru.jenis]);
+  }
+
+  private updateSuasana(dt: number): void {
+    const k = this.suasana;
+    if (!k) return;
+    if (!this.suasanaSelesaiDiumumkan && k.selesaiMenit !== null && !suasanaMasihBerlaku(k, this.clockMinutes)) {
+      this.suasanaSelesaiDiumumkan = true;
+      const pesan: string | null = ambilTeks(this.locale).suasana.selesai[k.jenis];
+      if (pesan) this.showToast(pesan);
+    }
+    this.suasana = majukanSuasana(k, dt, this.clockMinutes);
+  }
+
   private updateRandomEvents(dt: number): void {
     const dict = ambilTeks(this.locale);
 
@@ -2135,9 +2365,10 @@ export class PharmacyGameEngine {
       if (this.eventDecisionRemainingSeconds <= 0) {
         // Timeout tidak memilih keputusan event
         applyStatDelta(this.stats, EVENT_BALANCE.timeoutPenalty);
+        this.suasana = tandaiEventSelesai(this.suasana, this.activeRandomEvent.id, this.clockMinutes);
         this.activeRandomEvent = null;
         this.eventSpawnTimerSeconds =
-          EVENT_BALANCE.minIntervalSeconds[this.difficulty];
+          this.jedaEventDetik();
         this.showToast(dict.gameplay.toastEventTimeout);
         this.checkAndHandleGameOver();
         this.forceNextHudSync = true;
@@ -2155,9 +2386,24 @@ export class PharmacyGameEngine {
     // Staf sedang berjalan menyampaikan kebutuhan / masih bicara: tunda event berikutnya
     if (this.pengaturStaf?.adaTugasPesan() || this.adaTugasPesanJauh()) return;
 
+    // Kampanye: event khusus hari ini pasti terjadi begitu jamnya tiba
+    if (
+      this.kampanye &&
+      !this.eventKhususTerjadi &&
+      this.clockMinutes >= this.kampanye.jamEventKhusus
+    ) {
+      const khusus = cariEventKampanye(this.kampanye.eventKhususId);
+      this.eventKhususTerjadi = true;
+      if (khusus) {
+        this.lastRandomEventId = khusus.id;
+        this.sampaikanEvent(khusus);
+        return;
+      }
+    }
+
     this.eventSpawnTimerSeconds -= dt;
     if (this.eventSpawnTimerSeconds <= 0) {
-      const ev = pickNextRandomEvent(this.lastRandomEventId);
+      const ev = pickNextRandomEvent(this.lastRandomEventId, Math.random, this.temaEvent());
       this.lastRandomEventId = ev.id;
       this.sampaikanEvent(ev);
     }
@@ -2170,6 +2416,8 @@ export class PharmacyGameEngine {
    * Di Gudang & Packing (tanpa loket pasien), keluhan pasien juga dibawa oleh staf unit terdekat.
    */
   private sampaikanEvent(ev: RandomGameEvent): void {
+    // Kejadiannya terjadi sekarang (mis. listrik padam), sebelum staf sempat datang menyampaikan
+    this.picuSuasana(ev);
     const pembicaraAsli = PEMBICARA_EVENT[ev.id] ?? "towa";
     // Pasien hanya ada di ruang tunggu Kasir (D-41): di tempat lain keluhannya dibawa staf (D-48).
     const perantara =
@@ -2224,7 +2472,8 @@ export class PharmacyGameEngine {
 
   private punyaStafTetangga(tokoh: StaffCharacterId): boolean {
     const unit = UNIT_TUGAS_STAF[tokoh];
-    return this.stafTetangga.get(unit)?.punyaTokoh(tokoh) ?? false;
+    // Termasuk staf yang sedang pulang dari ruangan aktif (bisa dipanggil balik di jalan)
+    return this.stafTetangga.get(unit)?.staf.some((s) => s.tokoh === tokoh) ?? false;
   }
 
   private adaTugasPesanJauh(): boolean {
@@ -2309,6 +2558,7 @@ export class PharmacyGameEngine {
 
     this.tamuJauh.push({
       staf,
+      tokoh,
       ruangAsal,
       fase: "datang",
       ev,
@@ -2357,6 +2607,169 @@ export class PharmacyGameEngine {
       const idx = this.tamuJauh.indexOf(t);
       if (idx >= 0) this.tamuJauh.splice(idx, 1);
     }
+  }
+
+  /**
+   * Kurir lintas ruangan (kerja berpasangan): staf dari ruangan asal mengambil paket di sana,
+   * berjalan lewat pintu ke ruangan aktif, menaruh paket, lalu pulang ke mejanya. Selama pergi,
+   * ia tidak digambar di ruangan asal, jadi tidak pernah ada dua sosok yang sama.
+   */
+  private updatePengantar(dt: number): void {
+    const peta = this.petaDunia;
+    const kiriman = this.roleController.getKirimanLintasRuang?.() ?? null;
+    if (!peta || !kiriman) return;
+    const p = this.pengantar;
+    if (!p) {
+      if (this.jedaPengantar > 0) {
+        this.jedaPengantar -= dt;
+        return;
+      }
+      if (kiriman.butuh && !this.shiftEnded) this.mulaiPengantar(peta);
+      return;
+    }
+    const s = p.staf;
+    p.sisaBatas -= dt;
+    if (s.paketGerak) {
+      s.paketGerak.t += dt / NPC_SADAR_BALANCE.lamaGerakPaketDetik;
+      if (s.paketGerak.t < 1) return;
+      const g = s.paketGerak;
+      s.paketGerak = null;
+      if (p.fase === "ambil" && g.ambil) {
+        this.arahkanPengantar(p, kiriman.titikTaruh, "berangkat");
+      } else if (p.fase === "taruh" && !g.ambil) {
+        this.roleController.terimaKirimanLintasRuang?.();
+        this.arahkanPengantarPulang(p);
+      }
+      return;
+    }
+    gerakkanStafSepanjangJalur(s, dt);
+    if (s.bergerak || s.jalur.length > 0) {
+      // Tersesat terlalu lama (jalur tertutup): putar balik pulang lewat jalur baru
+      if (p.sisaBatas <= 0 && p.fase !== "pulang") this.arahkanPengantarPulang(p);
+      return;
+    }
+    if (p.fase === "ambil") {
+      const titik = TITIK_AMBIL_KIRIMAN[p.ruangAsal.role];
+      if (titik) s.sv.facingRow = titik.hadap;
+      const depan = titik ? permukaanDepan(titik) : s.tile();
+      s.bawaPaket = true;
+      s.paketGerak = {
+        t: 0,
+        ambil: true,
+        meja: { col: depan.col + p.ruangAsal.ox, row: depan.row + p.ruangAsal.oy },
+        simpan: false,
+      };
+    } else if (p.fase === "berangkat") {
+      s.sv.facingRow = kiriman.titikTaruh.hadap;
+      s.bawaPaket = false;
+      s.paketGerak = { t: 0, ambil: false, meja: kiriman.permukaan, simpan: false };
+      p.fase = "taruh";
+    } else if (p.fase === "pulang") {
+      this.kembalikanPengantar(p);
+    }
+  }
+
+  private mulaiPengantar(peta: PetaDunia): void {
+    for (const pasangan of PASANGAN_KERJA) {
+      const pengatur = this.stafTetangga.get(pasangan.unit);
+      const ruangAsal = peta.ruang.find((r) => r.role === pasangan.unit);
+      const ambil = TITIK_AMBIL_KIRIMAN[pasangan.unit];
+      if (!pengatur || !ruangAsal || ruangAsal.aktif || !ambil) continue;
+      const tokoh = pilihPengantar(pasangan, pengatur.staf.some((x) => x.tokoh === pasangan.rekan));
+      // Tunggu sampai ia selesai dengan pekerjaannya sendiri (tidak sedang berjalan/membawa paket)
+      const s = pengatur.staf.find(
+        (x) =>
+          x.tokoh === tokoh &&
+          !x.dipinjamLuar &&
+          x.tugas === null &&
+          !x.bergerak &&
+          !x.bawaPaket &&
+          !x.paketGerak,
+      );
+      if (!s) continue;
+      s.sv.col += ruangAsal.ox;
+      s.sv.row += ruangAsal.oy;
+      s.dipinjamLuar = true;
+      s.aktivitas = null;
+      s.sibuk = false;
+      s.gelembung = null;
+      const p: PengantarKiriman = { staf: s, ruangAsal, fase: "ambil", sisaBatas: 0 };
+      const tujuan = { ...ambil, col: ambil.col + ruangAsal.ox, row: ambil.row + ruangAsal.oy };
+      if (!this.arahkanPengantar(p, tujuan, "ambil", true)) {
+        // Tidak ada jalan: batalkan tanpa memindahkan siapa pun
+        s.sv.col -= ruangAsal.ox;
+        s.sv.row -= ruangAsal.oy;
+        s.dipinjamLuar = false;
+        s.aktivitas = s.titikKini.aktivitas;
+        this.jedaPengantar = PASANGAN_KERJA_BALANCE.jedaBerangkatDetik;
+        continue;
+      }
+      this.pengantar = p;
+      return;
+    }
+  }
+
+  /** Arahkan pengantar ke titik (koordinat ruangan aktif). False bila tidak ada jalan ke sana. */
+  private arahkanPengantar(
+    p: PengantarKiriman,
+    titik: Pick<TitikKerjaStaf, "col" | "row">,
+    fase: PengantarKiriman["fase"],
+    cekSaja = false,
+  ): boolean {
+    const peta = this.petaDunia;
+    if (!peta) return false;
+    const dari = p.staf.tile();
+    const sudahDiSana = dari.col === titik.col && dari.row === titik.row;
+    const jalur = sudahDiSana ? [] : cariJalurDunia(peta, dari, { col: titik.col, row: titik.row });
+    if (!sudahDiSana && jalur.length === 0) {
+      if (cekSaja) return false;
+      this.arahkanPengantarPulang(p);
+      return false;
+    }
+    p.staf.jalur = jalur;
+    p.staf.bergerak = jalur.length > 0;
+    p.fase = fase;
+    p.sisaBatas = PASANGAN_KERJA_BALANCE.batasPerjalananDetik;
+    return true;
+  }
+
+  private arahkanPengantarPulang(p: PengantarKiriman): void {
+    const peta = this.petaDunia;
+    p.fase = "pulang";
+    p.sisaBatas = PASANGAN_KERJA_BALANCE.batasPerjalananDetik;
+    if (!peta) {
+      this.kembalikanPengantar(p);
+      return;
+    }
+    const meja = { col: p.staf.meja.col + p.ruangAsal.ox, row: p.staf.meja.row + p.ruangAsal.oy };
+    const jalur = cariJalurDunia(peta, p.staf.tile(), meja);
+    const akhir = jalur[jalur.length - 1] ?? p.staf.tile();
+    // Tile meja asal diblokir bagi pemain di peta gabungan; staf melangkah masuk ke mejanya sendiri
+    if ((akhir.col !== meja.col || akhir.row !== meja.row) && Math.abs(akhir.col - meja.col) + Math.abs(akhir.row - meja.row) === 1) {
+      jalur.push(meja);
+    }
+    p.staf.jalur = jalur;
+    p.staf.bergerak = jalur.length > 0;
+  }
+
+  /** Pengantar sampai di mejanya: kembali menjadi staf ruangan asal. */
+  private kembalikanPengantar(p: PengantarKiriman): void {
+    const s = p.staf;
+    s.titikKini = s.meja;
+    s.sv.col = s.meja.col;
+    s.sv.row = s.meja.row;
+    s.sv.facingRow = s.meja.hadap;
+    s.aktivitas = s.meja.aktivitas;
+    s.sibuk = s.meja.sibuk;
+    s.gelembung = null;
+    s.jalur = [];
+    s.bergerak = false;
+    s.tugas = null;
+    s.paketGerak = null;
+    s.bawaPaket = false;
+    s.dipinjamLuar = false;
+    this.pengantar = null;
+    this.jedaPengantar = PASANGAN_KERJA_BALANCE.jedaBerangkatDetik;
   }
 
   private kembalikanTamuJauh(t: TamuStafJauh): void {
@@ -2447,8 +2860,8 @@ export class PharmacyGameEngine {
         t.staf.gelembung = "bicara";
         this.bukaCutsceneKedatangan({
           ev,
-          pembawa: t.staf.tokoh,
-          atasNama: t.staf.tokoh,
+          pembawa: t.tokoh,
+          atasNama: t.tokoh,
           aktivitasAtasNama: null,
           keluhanPasien: t.keluhanPasien,
         });
@@ -2469,13 +2882,13 @@ export class PharmacyGameEngine {
         if (t.keluhanPasien) {
           const d = ambilTeks(this.locale).gameplay;
           this.openRandomEventModal(ev, {
-            pembicara: t.staf.tokoh,
+            pembicara: t.tokoh,
             keterangan: formatTeks(d.npcKeluhanPasien, {
-              nama: d.namaStaf[t.staf.tokoh],
+              nama: d.namaStaf[t.tokoh],
             }),
           });
         } else {
-          this.openRandomEventModal(ev, { pembicara: t.staf.tokoh });
+          this.openRandomEventModal(ev, { pembicara: t.tokoh });
         }
         playGameSfx("event_alert", this.getSfxVolume());
         this.emitHudSnapshot();
@@ -2490,6 +2903,7 @@ export class PharmacyGameEngine {
       p.update(dt, LUAR_RUANG, false, false);
     }
     this.updateTamuJauh(dt);
+    this.updatePengantar(dt);
     const pengatur = this.pengaturStaf;
     if (!pengatur) return;
     // Cutscene sudah ditutup (dipilih atau habis waktu): staf kembali bekerja
@@ -2570,10 +2984,11 @@ export class PharmacyGameEngine {
   /** Penempatan staf & kendaraan yang digambar di ruangan aktif (termasuk tamu lintas ruangan). */
   private stafDigambar(): readonly StaffOrVehiclePlacement[] {
     const dasar = this.pengaturStaf?.semuaPenempatan() ?? this.layout.staffAndVehicles;
-    if (this.tamuJauh.length === 0) return dasar;
+    if (this.tamuJauh.length === 0 && !this.pengantar) return dasar;
     this.penempatanStafGabungan.length = 0;
     for (const sv of dasar) this.penempatanStafGabungan.push(sv);
     for (const t of this.tamuJauh) this.penempatanStafGabungan.push(t.staf.sv);
+    if (this.pengantar) this.penempatanStafGabungan.push(this.pengantar.staf.sv);
     return this.penempatanStafGabungan;
   }
 
@@ -2610,12 +3025,14 @@ export class PharmacyGameEngine {
       this.kembalikanTamuJauh(t);
     }
     this.tamuJauh.length = 0;
+    if (this.pengantar) this.kembalikanPengantar(this.pengantar);
     this.player.moving = false;
     this.player.path = [];
     this.keyboardInput.clearAll();
     this.setCanvasCursor(false);
     this.pantryModalOpen = false;
     this.activeRandomEvent = null;
+    this.suasana = null;
 
     const finalStatsSnapshot: ShiftStats = {
       tenaga: Math.round(this.stats.tenaga),
@@ -2681,6 +3098,14 @@ export class PharmacyGameEngine {
         waktuSalah: [...this.waktuSalah],
       },
     };
+
+    if (this.kampanye) {
+      this.onHariKampanyeSelesai?.({
+        skor: scoreBreakdown.finalScore,
+        bintang: scoreBreakdown.stars,
+        akhirDini: earlyReason !== null,
+      });
+    }
 
     this.emitHudSnapshot();
   }
@@ -3241,8 +3666,11 @@ export class PharmacyGameEngine {
       return {
         kind: "random_event",
         event: this.activeRandomEvent,
-        speakerId: this.activeEventSpeaker,
-        speakerName: this.speakerDisplayName(this.activeEventSpeaker),
+        speakerId: this.potretEventAktif?.id ?? this.activeEventSpeaker,
+        speakerName: this.potretEventAktif
+          ? NAMA_POTRET_TAMU[this.potretEventAktif.id]
+          : this.speakerDisplayName(this.activeEventSpeaker),
+        speakerEkspresi: this.potretEventAktif?.ekspresi ?? "biasa",
         keterangan: this.keteranganEvent,
         remainingSeconds: Math.ceil(this.eventDecisionRemainingSeconds),
         totalSeconds: this.eventDecisionTotalSeconds,
@@ -3355,6 +3783,58 @@ export class PharmacyGameEngine {
     );
   }
 
+  /**
+   * Perabot memanjang (meja, konter, meja pantri): ujung kiri & kanan sprite digambar dengan
+   * skala yang sama dengan tingginya, bagian tengah diulang/direntang. Kaki meja tidak ikut
+   * melebar dan sprite tidak tampak terpotong saat perabot dibuat 2–4 tile.
+   */
+  private drawAtlasMelebar(
+    ctx: CanvasRenderingContext2D,
+    key: AtlasSpriteKey,
+    dx: number,
+    dy: number,
+    dw: number,
+    dh: number,
+  ): void {
+    const reg = OWNER_SPRITE_ATLAS[key];
+    const entri = this.assets.get(reg.assetId);
+    const skala = dh / reg.sh;
+    const ujungSumber = Math.floor(reg.sw * PERABOT_MELEBAR.rasioUjung);
+    const ujung = Math.round(ujungSumber * skala);
+    if (!entri?.image || dw <= reg.sw * skala * 1.05 || dw < ujung * 2 + 4) {
+      this.drawAtlas(ctx, key, dx, dy, dw, dh);
+      return;
+    }
+    const img = entri.image;
+    const tengahSumber = reg.sw - ujungSumber * 2;
+    // Ujung kiri
+    ctx.drawImage(img, reg.sx, reg.sy, ujungSumber, reg.sh, snapPiksel(dx), snapPiksel(dy), ujung, snapPiksel(dh));
+    // Tengah: direntang (tekstur meja polos sehingga tidak ada pola yang patah)
+    ctx.drawImage(
+      img,
+      reg.sx + ujungSumber,
+      reg.sy,
+      tengahSumber,
+      reg.sh,
+      snapPiksel(dx + ujung),
+      snapPiksel(dy),
+      snapPiksel(dw - ujung * 2) + 0.5,
+      snapPiksel(dh),
+    );
+    // Ujung kanan
+    ctx.drawImage(
+      img,
+      reg.sx + reg.sw - ujungSumber,
+      reg.sy,
+      ujungSumber,
+      reg.sh,
+      snapPiksel(dx + dw - ujung),
+      snapPiksel(dy),
+      ujung,
+      snapPiksel(dh),
+    );
+  }
+
   /** Barang atlas yang berdiri di atas meja/perabot: bayangan kontak di permukaan lalu barangnya. */
   private drawAtlasDiAtas(
     ctx: CanvasRenderingContext2D,
@@ -3386,6 +3866,64 @@ export class PharmacyGameEngine {
     return phase === "sitting" || phase === "seated" || phase === "standing";
   }
 
+  /**
+   * Bayangan perabot sebuah ruangan (stasiun, props, kursi). Meja/konter/rak memakai satu
+   * bayangan kapsul selebar alasnya yang jatuh sedikit ke kanan-bawah (arah cahaya),
+   * sehingga tidak ada lagi deretan elips kecil yang tampak melayang di sudut meja.
+   */
+  private bayanganPerabot(
+    layout: RoleRoomLayout,
+    seats: readonly WaitingSeat[],
+  ): ShadowSpec[] {
+    const { tileSize, gridOffsetY } = CANVAS_BALANCE;
+    const { lightOffsetX, lightOffsetY, radii, perabot } = SHADOW_BALANCE;
+    const list: ShadowSpec[] = [];
+    const push = (ax: number, ay: number, rx: number, ry: number, tag: string, inti = 0): void => {
+      list.push({
+        x: Math.round(ax + lightOffsetX),
+        y: Math.round(ay + lightOffsetY),
+        rx,
+        ry,
+        anchorX: Math.round(ax),
+        anchorY: Math.round(ay),
+        tag,
+        inti,
+      });
+    };
+    for (const st of layout.stations) {
+      const x = st.col * tileSize;
+      const w = st.widthTiles * tileSize;
+      const alasY = gridOffsetY + (st.row + st.heightTiles) * tileSize - perabot.naikDariAlas;
+      if (st.kind === "trolley") {
+        const count = Math.max(1, Math.floor(w / 52));
+        for (let i = 0; i < count; i += 1) {
+          push(x + 6 + i * 50 + 21, alasY, radii.trolley.rx, radii.trolley.ry, `st:${st.id}:${i}`);
+        }
+        continue;
+      }
+      const inti = Math.max(0, w / 2 - perabot.rx - perabot.insetSisi);
+      push(x + w / 2, alasY, perabot.rx, perabot.ry, `st:${st.id}`, inti);
+    }
+    for (const prop of layout.props) {
+      const px = prop.col * tileSize;
+      const py = gridOffsetY + prop.row * tileSize + (prop.offsetY ?? 0);
+      const pw = prop.widthTiles * tileSize;
+      const ph = prop.heightTiles * tileSize;
+      const rx = Math.max(8, Math.min(perabot.rx, Math.round(pw * 0.3)));
+      const inti = Math.max(0, pw * 0.36 - rx);
+      push(px + pw / 2, py + ph - perabot.naikDariAlas, rx, radii.propUnit.ry, `prop:${prop.id}`, inti);
+    }
+    for (const seat of seats) {
+      const cx = (seat.tile.col + 0.5) * tileSize;
+      const footY = gridOffsetY + seat.tile.row * tileSize + 40;
+      const isBenchHalf =
+        seat.style === "hospitalBenchRed" || seat.style === "hospitalBenchBlue";
+      const rad = isBenchHalf ? radii.benchHalf : radii.chairSingle;
+      push(cx, footY, rad.rx, rad.ry, `seat:${seat.id}`);
+    }
+    return list;
+  }
+
   private collectAllShadows(
     visualNpcs: readonly QueuedVisualNpc[],
   ): ShadowSpec[] {
@@ -3411,38 +3949,8 @@ export class PharmacyGameEngine {
       });
     };
 
-    // 1. Stasiun kerja per-unit tile agar proporsional di dasar perabot
-    for (const st of this.layout.stations) {
-      const baseFootY =
-        gridOffsetY + (st.row + st.heightTiles) * tileSize - 4;
-      const unitRad =
-        st.kind === "trolley" ? radii.trolley : radii.propUnit;
-      for (let dc = 0; dc < st.widthTiles; dc += 1) {
-        const cx = (st.col + dc + 0.5) * tileSize;
-        pushShadow(cx, baseFootY, unitRad.rx, unitRad.ry, `st:${st.id}`);
-      }
-    }
-
-    // 2. Perabot statis (props)
-    for (const prop of this.layout.props) {
-      const px = prop.col * tileSize;
-      const py = gridOffsetY + prop.row * tileSize + (prop.offsetY ?? 0);
-      const pw = prop.widthTiles * tileSize;
-      const ph = prop.heightTiles * tileSize;
-      const rx = Math.max(8, Math.min(34, Math.round(pw * 0.34)));
-      const ry = radii.propUnit.ry;
-      pushShadow(px + pw / 2, py + ph - 4, rx, ry, `prop:${prop.id}`);
-    }
-
-    // 3. Kursi tunggu (dudukan & bangku) — bayangan kontak berada tepat di bawah kaki kursi
-    for (const seat of this.seats) {
-      const cx = (seat.tile.col + 0.5) * tileSize;
-      const footY = gridOffsetY + seat.tile.row * tileSize + 40;
-      const isBenchHalf =
-        seat.style === "hospitalBenchRed" || seat.style === "hospitalBenchBlue";
-      const rad = isBenchHalf ? radii.benchHalf : radii.chairSingle;
-      pushShadow(cx, footY, rad.rx, rad.ry, `seat:${seat.id}`);
-    }
+    // 1–3. Perabot statis: stasiun, props, & kursi tunggu
+    list.push(...this.bayanganPerabot(this.layout, this.seats));
 
     // 4. Staf (bergerak sesuai rutinitas) & mobil drive-thru
     const { gridCols, gridRows } = CANVAS_BALANCE;
@@ -3716,47 +4224,11 @@ export class PharmacyGameEngine {
     }
   }
 
-  /** Dinding sekat samping/bawah tiap ruangan dengan celah pintu ke ruangan tetangga. */
+  /** Dinding sekat samping/bawah tiap ruangan (3/4, bervolume) dengan celah pintu ke ruangan tetangga. */
   private gambarSekatRuang(c: CanvasRenderingContext2D, role: RoleId): void {
-    const { tileSize, gridCols, gridRows, gridOffsetY } = CANVAS_BALANCE;
+    const { tileSize, gridOffsetY } = CANVAS_BALANCE;
     const pintu = tilePintuRuang(role);
-    const tebal = tileSize / 2;
     const yAtas = gridOffsetY + 2 * tileSize;
-    const yBawah = gridOffsetY + gridRows * tileSize;
-    const xKanan = gridCols * tileSize;
-    const balok = (x: number, y: number, w: number, h: number, sisiTerang: "kiri" | "kanan" | "atas") => {
-      c.fillStyle = "#33405A";
-      c.fillRect(x, y, w, h);
-      c.fillStyle = "#4D5E80";
-      if (sisiTerang === "atas") c.fillRect(x, y, w, 3);
-      else c.fillRect(sisiTerang === "kiri" ? x : x + w - 3, y, 3, h);
-      c.fillStyle = "#1E2638";
-      if (sisiTerang === "atas") c.fillRect(x, y + h - 2, w, 2);
-      else c.fillRect(sisiTerang === "kiri" ? x + w - 2 : x, y, 2, h);
-    };
-    const adaPintu = (sisi: string, v: number) =>
-      pintu.some((p) => p.sisi === sisi && (sisi === "kiri" || sisi === "kanan" ? p.row === v : p.col === v));
-    // Sekat kiri & kanan per baris (celah di baris pintu)
-    for (const sisi of ["kiri", "kanan"] as const) {
-      const x = sisi === "kiri" ? 0 : xKanan - tebal;
-      for (let r = 2; r < gridRows; r += 1) {
-        if (adaPintu(sisi, r)) {
-          // Kusen pintu: garis gelap di ujung atas & bawah celah
-          c.fillStyle = "#1E2638";
-          if (!adaPintu(sisi, r - 1)) c.fillRect(x, gridOffsetY + r * tileSize - 3, tebal, 3);
-          if (!adaPintu(sisi, r + 1)) c.fillRect(x, gridOffsetY + (r + 1) * tileSize, tebal, 3);
-          continue;
-        }
-        balok(x, gridOffsetY + r * tileSize, tebal, tileSize, sisi === "kiri" ? "kanan" : "kiri");
-      }
-    }
-    // Sekat bawah bila tidak ada ruangan di bawahnya
-    if (!adaTetangga(role, "bawah")) {
-      for (let col = 0; col < gridCols; col += 1) {
-        if (adaPintu("bawah", col)) continue;
-        balok(col * tileSize, yBawah - tebal, tileSize, tebal, "atas");
-      }
-    }
     // Pintu tembus di dinding utara: dinding diganti lantai + kusen
     const kolomAtas = pintu.filter((p) => p.sisi === "atas" && p.row === 0).map((p) => p.col);
     if (kolomAtas.length > 0) {
@@ -3768,10 +4240,19 @@ export class PharmacyGameEngine {
       }
       const kiri = Math.min(...kolomAtas) * tileSize;
       const kanan = (Math.max(...kolomAtas) + 1) * tileSize;
+      // Ambang atas (lintel) di atas daun pintu, setinggi sisa dinding utara
+      const yLintel = yAtas - TEMBOK_BALANCE.tinggiPintuUtara;
+      c.fillStyle = WARNA_TEMBOK.depan;
+      c.fillRect(kiri, gridOffsetY, kanan - kiri, yLintel - gridOffsetY);
+      c.fillStyle = WARNA_TEMBOK.tepiAtas;
+      c.fillRect(kiri, gridOffsetY, kanan - kiri, 2);
+      c.fillStyle = WARNA_TEMBOK.alas;
+      c.fillRect(kiri, yLintel - 4, kanan - kiri, 4);
       c.fillStyle = "#1E2638";
       c.fillRect(kiri - 4, 0, 4, yAtas);
       c.fillRect(kanan, 0, 4, yAtas);
     }
+    gambarTembokRuang(c, role);
   }
 
   private gambarTileLantai(c: CanvasRenderingContext2D, tema: FloorTheme, x: number, y: number): void {
@@ -3933,6 +4414,35 @@ export class PharmacyGameEngine {
     for (const it of isi) it.gambar();
   }
 
+  private lapisanBayanganTetangga: HTMLCanvasElement | null = null;
+
+  /** Bayangan perabot ruangan tetangga ikut dipanggang ke cache-nya (sama seperti ruangan aktif). */
+  private gambarBayanganPerabotTetangga(c: CanvasRenderingContext2D, layout: RoleRoomLayout): void {
+    const { tileSize, gridOffsetY, gridCols, gridRows, logicalWidth, logicalHeight } = CANVAS_BALANCE;
+    const lapisan = (this.lapisanBayanganTetangga ??= document.createElement("canvas"));
+    if (lapisan.width !== logicalWidth || lapisan.height !== logicalHeight) {
+      lapisan.width = logicalWidth;
+      lapisan.height = logicalHeight;
+    }
+    const kursi: WaitingSeat[] = (layout.seats ?? []).map((cfg) => ({
+      ...cfg,
+      state: "free" as const,
+      occupantId: undefined,
+    }));
+    renderShadows(
+      c,
+      lapisan,
+      this.bayanganPerabot(layout, kursi),
+      {
+        x: tileSize,
+        y: gridOffsetY + 2 * tileSize,
+        width: (gridCols - 2) * tileSize,
+        height: (gridRows - 3) * tileSize,
+      },
+      SHADOW_BALANCE.globalAlpha,
+    );
+  }
+
   private bangunKanvasTetangga(r: RuangDunia, skala: number): HTMLCanvasElement {
     const { tileSize, gridOffsetY, gridRows, logicalWidth } = CANVAS_BALANCE;
     const tinggi = gridOffsetY + gridRows * tileSize;
@@ -3951,6 +4461,7 @@ export class PharmacyGameEngine {
       this.renderRoomInteriorFloors(c);
       this.renderRoomWallsAndBorders(c);
       this.gambarSekatRuang(c, r.role);
+      this.gambarBayanganPerabotTetangga(c, r.layout);
       const isi: Array<{ y: number; gambar: () => void }> = [];
       for (const st of r.layout.stations) {
         isi.push({ y: (st.row + st.heightTiles) * tileSize, gambar: () => this.renderStationSpriteOnly(c, st) });
@@ -4296,6 +4807,7 @@ export class PharmacyGameEngine {
     }
 
     this.tambahGambar((this.player.y + 0.9) * tileSize, JENIS_GAMBAR.pemain, null);
+    this.tambahDaunPintu(visualNpcs);
 
     if (this.tutorial && !this.tutorialEnded) {
       const guide = this.tutorialGuide;
@@ -4507,26 +5019,31 @@ export class PharmacyGameEngine {
     const siklus = this.siklusSaatIni();
     const penguat = 1 + DYNAMIC_LIGHT_BALANCE.penguatSore * siklus.faktorSore;
     const t = this.worldAnimSeconds * DYNAMIC_LIGHT_BALANCE.kecepatanKedip;
+    const suasana = this.suasana;
+
+    // Hanya area yang tampak di layar (bukan seluruh dunia) agar ringan di ponsel
+    const b = this.batasDunia;
+    const x0 = Math.max(b.x0, -this.viewOffsetX - 1);
+    const y0 = Math.max(b.y0, -this.viewOffsetY - 1);
+    const x1 = Math.min(b.x1, -this.viewOffsetX + this.pandang.lebar + 1);
+    const y1 = Math.min(b.y1, -this.viewOffsetY + this.pandang.tinggi + 1);
+    const adaArea = x1 > x0 && y1 > y0;
 
     // 1) Siklus hari: satu lapisan multiply di atas seluruh area dunia yang tampak
-    if (siklus.alpha > 0) {
-      // Hanya area yang tampak di layar (bukan seluruh dunia) agar ringan di ponsel
-      const b = this.batasDunia;
-      const x0 = Math.max(b.x0, -this.viewOffsetX - 1);
-      const y0 = Math.max(b.y0, -this.viewOffsetY - 1);
-      const x1 = Math.min(b.x1, -this.viewOffsetX + this.pandang.lebar + 1);
-      const y1 = Math.min(b.y1, -this.viewOffsetY + this.pandang.tinggi + 1);
-      if (x1 > x0 && y1 > y0) {
-        ctx.save();
-        ctx.globalCompositeOperation = "multiply";
-        ctx.globalAlpha = siklus.alpha;
-        ctx.fillStyle = siklus.gaya;
-        ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
-        ctx.restore();
-      }
+    if (siklus.alpha > 0 && adaArea) {
+      ctx.save();
+      ctx.globalCompositeOperation = "multiply";
+      ctx.globalAlpha = siklus.alpha;
+      ctx.fillStyle = siklus.gaya;
+      ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+      ctx.restore();
     }
 
-    // 2) Pendar sumber cahaya stasiun (layar berkedip halus, lampu meja menguat saat sore)
+    // 2) Suasana event yang menutupi ruangan (gelap + senter, rona waspada, terang inspeksi)
+    if (suasana && adaArea) this.gambarSuasanaRuang(ctx, suasana, x0, y0, x1, y1);
+
+    // 3) Pendar sumber cahaya stasiun (layar berkedip halus, lampu meja menguat saat sore)
+    const diam = this.hintSystem.isReducedMotion();
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
     const stasiun = this.layout.stations;
@@ -4535,15 +5052,190 @@ export class PharmacyGameEngine {
       if (!st) continue;
       const jenis = jenisSumberCahaya(st.labelKey);
       if (!jenis) continue;
-      const sprite = this.ambilSpriteCahaya(jenis);
-      if (!sprite) continue;
-      const cfg = DYNAMIC_LIGHT_BALANCE.sumber[jenis];
-      const kedip = cfg.kedip > 0 ? cfg.kedip * Math.sin(t + i * 1.7) : 0;
-      ctx.globalAlpha = Math.min(0.5, (cfg.alpha + kedip) * penguat);
       const cx = (st.col + st.widthTiles / 2) * tileSize;
       const cy = gridOffsetY + (st.row + st.heightTiles * 0.4) * tileSize;
-      const r = cfg.radius;
-      ctx.drawImage(sprite, cx - r, cy - r, r * 2, r * 2);
+      const pengali = pengaliSumberCahaya(suasana, jenis);
+      const sprite = this.ambilSpriteCahaya(jenis);
+      if (sprite && pengali > 0.01) {
+        const cfg = DYNAMIC_LIGHT_BALANCE.sumber[jenis];
+        const kedip = cfg.kedip > 0 ? cfg.kedip * Math.sin(t + i * 1.7) : 0;
+        ctx.globalAlpha = Math.min(0.5, (cfg.alpha + kedip) * penguat * pengali);
+        const r = cfg.radius;
+        ctx.drawImage(sprite, cx - r, cy - r, r * 2, r * 2);
+      }
+      if (!suasana) continue;
+      if (suasana.jenis === "layar_gangguan" && jenis === "layar") {
+        // Layar yang macet berkedip kuning-jingga tidak teratur
+        const L = SUASANA_BALANCE.layarGangguan;
+        const g = this.ambilSpriteWarna("gangguan", L.warna);
+        const kedip = diam ? 0.6 : Math.abs(Math.sin(this.worldAnimSeconds * L.kecepatan + i * 2.3) * Math.sin(this.worldAnimSeconds * 3.1 + i));
+        if (g) {
+          ctx.globalAlpha = L.alpha * suasana.kekuatan * (0.25 + 0.75 * kedip);
+          ctx.drawImage(g, cx - L.radius, cy - L.radius, L.radius * 2, L.radius * 2);
+        }
+      } else if (suasana.jenis === "alarm_dingin" && jenis === "dingin") {
+        const L = SUASANA_BALANCE.alarmDingin;
+        const g = this.ambilSpriteWarna("alarm", L.warna);
+        if (g) {
+          ctx.globalAlpha = L.alpha * suasana.kekuatan * denyut(this.worldAnimSeconds, L.kecepatan, diam);
+          ctx.drawImage(g, cx - L.radius, cy - L.radius, L.radius * 2, L.radius * 2);
+        }
+      }
+    }
+    ctx.restore();
+  }
+
+  private readonly spriteSuasana = new Map<string, HTMLCanvasElement>();
+
+  /** Sprite pendar radial berwarna untuk suasana (dibuat sekali per warna). */
+  private ambilSpriteWarna(kunci: string, rgb: readonly number[]): HTMLCanvasElement | null {
+    const ada = this.spriteSuasana.get(kunci);
+    if (ada) return ada;
+    if (typeof document === "undefined") return null;
+    const k = document.createElement("canvas");
+    k.width = 64;
+    k.height = 64;
+    const c = k.getContext("2d");
+    if (!c) return null;
+    const [r, g, bl] = rgb;
+    const grad = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grad.addColorStop(0, `rgba(${r}, ${g}, ${bl}, 1)`);
+    grad.addColorStop(0.45, `rgba(${r}, ${g}, ${bl}, 0.45)`);
+    grad.addColorStop(1, `rgba(${r}, ${g}, ${bl}, 0)`);
+    c.fillStyle = grad;
+    c.fillRect(0, 0, 64, 64);
+    this.spriteSuasana.set(kunci, k);
+    return k;
+  }
+
+  /**
+   * Lubang sorot senter: tengah bening, makin ke tepi makin gelap sampai sama pekat dengan
+   * lapisan gelap di sekitarnya, sehingga sambungannya tidak terlihat.
+   */
+  private ambilSpriteSenter(): HTMLCanvasElement | null {
+    const ada = this.spriteSuasana.get("senter");
+    if (ada) return ada;
+    if (typeof document === "undefined") return null;
+    const P = SUASANA_BALANCE.padam;
+    const k = document.createElement("canvas");
+    k.width = 128;
+    k.height = 128;
+    const c = k.getContext("2d");
+    if (!c) return null;
+    const [r, g, bl] = P.warnaGelap;
+    const grad = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+    grad.addColorStop(0, `rgba(${r}, ${g}, ${bl}, 0)`);
+    grad.addColorStop(P.intiTerang, `rgba(${r}, ${g}, ${bl}, 0)`);
+    grad.addColorStop(0.75, `rgba(${r}, ${g}, ${bl}, 0.7)`);
+    grad.addColorStop(1, `rgba(${r}, ${g}, ${bl}, 1)`);
+    c.fillStyle = grad;
+    c.fillRect(0, 0, 128, 128);
+    this.spriteSuasana.set("senter", k);
+    return k;
+  }
+
+  /** Vinyet waspada: tengah bening, tepi layar berwarna (dibuat sekali per warna). */
+  private ambilSpriteVinyet(kunci: string, rgb: readonly number[]): HTMLCanvasElement | null {
+    const nama = `vinyet-${kunci}`;
+    const ada = this.spriteSuasana.get(nama);
+    if (ada) return ada;
+    if (typeof document === "undefined") return null;
+    const k = document.createElement("canvas");
+    k.width = 128;
+    k.height = 128;
+    const c = k.getContext("2d");
+    if (!c) return null;
+    const [r, g, bl] = rgb;
+    const grad = c.createRadialGradient(64, 64, 20, 64, 64, 92);
+    grad.addColorStop(0, `rgba(${r}, ${g}, ${bl}, 0)`);
+    grad.addColorStop(0.55, `rgba(${r}, ${g}, ${bl}, 0.25)`);
+    grad.addColorStop(1, `rgba(${r}, ${g}, ${bl}, 1)`);
+    c.fillStyle = grad;
+    c.fillRect(0, 0, 128, 128);
+    this.spriteSuasana.set(nama, k);
+    return k;
+  }
+
+  private gambarSuasanaRuang(
+    ctx: CanvasRenderingContext2D,
+    k: KeadaanSuasana,
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+  ): void {
+    const diam = this.hintSystem.isReducedMotion();
+    const waktu = this.worldAnimSeconds;
+    const lebar = x1 - x0;
+    const tinggi = y1 - y0;
+    ctx.save();
+    switch (k.jenis) {
+      case "padam": {
+        const P = SUASANA_BALANCE.padam;
+        const { tileSize, gridOffsetY } = CANVAS_BALANCE;
+        const arah = this.player.facing;
+        const maju = P.majuSorotTile * tileSize;
+        const dx = arah === "left" ? -maju : arah === "right" ? maju : 0;
+        const dy = arah === "up" ? -maju : arah === "down" ? maju : 0;
+        const pusatX = (this.player.x + 0.5) * tileSize + dx;
+        const pusatY = gridOffsetY + (this.player.y + 0.5) * tileSize - 10 + dy;
+        const kedip = diam ? 0 : P.kedipSenter * Math.sin(waktu * P.kecepatanKedipSenter);
+        const r = Math.round(P.radiusSenterTile * tileSize * (1 + kedip));
+        const lx = Math.round(pusatX - r);
+        const ly = Math.round(pusatY - r);
+        const sisi = r * 2;
+        const [gr, gg, gb] = P.warnaGelap;
+        ctx.globalAlpha = P.kegelapan * k.kekuatan;
+        ctx.fillStyle = `rgb(${gr}, ${gg}, ${gb})`;
+        // Empat persegi gelap di sekitar lubang sorot, lalu lubangnya sendiri
+        const atasB = Math.min(Math.max(ly, y0), y1);
+        const bawahA = Math.max(Math.min(ly + sisi, y1), y0);
+        if (atasB > y0) ctx.fillRect(x0, y0, lebar, atasB - y0);
+        if (y1 > bawahA) ctx.fillRect(x0, bawahA, lebar, y1 - bawahA);
+        if (bawahA > atasB) {
+          const kiriB = Math.min(Math.max(lx, x0), x1);
+          const kananA = Math.max(Math.min(lx + sisi, x1), x0);
+          if (kiriB > x0) ctx.fillRect(x0, atasB, kiriB - x0, bawahA - atasB);
+          if (x1 > kananA) ctx.fillRect(kananA, atasB, x1 - kananA, bawahA - atasB);
+        }
+        const lubang = this.ambilSpriteSenter();
+        if (lubang) ctx.drawImage(lubang, lx, ly, sisi, sisi);
+        // Cahaya hangat senter
+        const sorot = this.ambilSpriteWarna("sorot", P.warnaSorot);
+        if (sorot) {
+          ctx.globalCompositeOperation = "lighter";
+          ctx.globalAlpha = P.alphaSorot * k.kekuatan;
+          ctx.drawImage(sorot, lx, ly, sisi, sisi);
+        }
+        break;
+      }
+      case "tegang":
+      case "darurat":
+      case "alarm_dingin": {
+        const V =
+          k.jenis === "alarm_dingin"
+            ? { warna: SUASANA_BALANCE.alarmDingin.warna, alphaMaks: SUASANA_BALANCE.alarmDingin.vinyet, kecepatan: SUASANA_BALANCE.alarmDingin.kecepatan }
+            : SUASANA_BALANCE[k.jenis];
+        const v = this.ambilSpriteVinyet(k.jenis, V.warna);
+        if (v) {
+          ctx.globalAlpha = V.alphaMaks * k.kekuatan * (0.4 + 0.6 * denyut(waktu, V.kecepatan, diam));
+          ctx.drawImage(v, -this.viewOffsetX, -this.viewOffsetY, this.pandang.lebar, this.pandang.tinggi);
+        }
+        break;
+      }
+      case "inspeksi":
+      case "sambutan": {
+        const W = SUASANA_BALANCE[k.jenis];
+        const [r, g, bl] = W.warna;
+        ctx.globalCompositeOperation = "screen";
+        ctx.globalAlpha = W.alpha * k.kekuatan;
+        ctx.fillStyle = `rgb(${r}, ${g}, ${bl})`;
+        ctx.fillRect(x0, y0, lebar, tinggi);
+        break;
+      }
+      case "layar_gangguan":
+        // Efeknya ada pada layar stasiun (lihat pendar sumber cahaya)
+        break;
     }
     ctx.restore();
   }
@@ -4590,7 +5282,93 @@ export class PharmacyGameEngine {
       case JENIS_GAMBAR.paket:
         this.renderTumpukanPaket(ctx, item.obj as TumpukanPaket);
         return;
+      case JENIS_GAMBAR.daunPintu:
+        this.gambarDaun(ctx, item.obj as DaunPintu);
+        return;
     }
+  }
+
+  /** Daun pintu antar ruangan (dua daun untuk celah 2 tile, satu untuk celah 1 tile). */
+  private bangunDaunPintu(peta: PetaDunia): DaunPintu[] {
+    const { tileSize, gridOffsetY } = CANVAS_BALANCE;
+    this.pintuDunia = bangunPintuDunia(peta);
+    const hasil: DaunPintu[] = [];
+    for (const pintu of this.pintuDunia) {
+      const awal = pintu.awal * tileSize;
+      const akhir = pintu.akhir * tileSize;
+      const ganda = pintu.akhir - pintu.awal >= 2;
+      const panjang = (akhir - awal) / (ganda ? 2 : 1);
+      if (pintu.arah === "datar") {
+        const x = pintu.garis * tileSize;
+        const tinggi = TEMBOK_BALANCE.tinggi;
+        hasil.push({ pintu, engselX: x, engselY: gridOffsetY + awal, tutupX: 0, tutupY: 1, panjang, tinggi });
+        if (ganda) hasil.push({ pintu, engselX: x, engselY: gridOffsetY + akhir, tutupX: 0, tutupY: -1, panjang, tinggi });
+      } else {
+        const y = gridOffsetY + pintu.garis * tileSize;
+        const tinggi = TEMBOK_BALANCE.tinggiPintuUtara;
+        hasil.push({ pintu, engselX: awal, engselY: y, tutupX: 1, tutupY: 0, panjang, tinggi });
+        if (ganda) hasil.push({ pintu, engselX: akhir, engselY: y, tutupX: -1, tutupY: 0, panjang, tinggi });
+      }
+    }
+    return hasil;
+  }
+
+  /** Engsel daun di pintu sekat berada di muka tembok sisi bukaannya, agar daun tidak menembus tembok. */
+  private engselDaun(d: DaunPintu): { x: number; y: number } {
+    if (d.pintu.arah !== "datar") return { x: d.engselX, y: d.engselY };
+    const geser = TEMBOK_BALANCE.tebal - TEMBOK_BALANCE.tebalDaun / 2;
+    return { x: d.engselX + d.pintu.sisi * geser, y: d.engselY };
+  }
+
+  /** Arah daun saat ini: berputar dari arah tertutup menuju sisi buka pintu. */
+  private arahDaun(d: DaunPintu): { x: number; y: number } {
+    const sudut = sudutDaun(d.pintu.bukaan);
+    const cos = Math.cos(sudut);
+    const sin = Math.sin(sudut);
+    return d.pintu.arah === "datar"
+      ? { x: d.pintu.sisi * sin, y: d.tutupY * cos }
+      : { x: d.tutupX * cos, y: d.pintu.sisi * sin };
+  }
+
+  /** Perbarui buka-tutup pintu dari posisi semua aktor, lalu masukkan daunnya ke urutan-Y. */
+  private tambahDaunPintu(visualNpcs: readonly QueuedVisualNpc[]): void {
+    if (this.daunPintu.length === 0) return;
+    const { tileSize, gridOffsetY } = CANVAS_BALANCE;
+    const aktor = this.titikAktor;
+    let n = 0;
+    const tambah = (x: number, y: number) => {
+      let t = aktor[n];
+      if (!t) {
+        t = { x: 0, y: 0 };
+        aktor.push(t);
+      }
+      t.x = x;
+      t.y = y;
+      n += 1;
+    };
+    tambah(this.player.x, this.player.y);
+    for (const q of visualNpcs) tambah(q.x, q.y);
+    for (const pt of this.ambientPatients) tambah(pt.x, pt.y);
+    for (const sv of this.stafDigambar()) tambah(sv.col, sv.row);
+    if (this.petaDunia) {
+      for (const r of this.petaDunia.ruang) {
+        const pengatur = this.stafTetangga.get(r.role);
+        if (!pengatur) continue;
+        for (const s of pengatur.staf) if (!s.dipinjamLuar) tambah(s.sv.col + r.ox, s.sv.row + r.oy);
+      }
+    }
+    aktor.length = n;
+    perbaruiPintu(this.pintuDunia, aktor, this.dtRender);
+    for (const d of this.daunPintu) {
+      const arah = this.arahDaun(d);
+      const alasY = Math.max(d.engselY, d.engselY + arah.y * d.panjang) + TEMBOK_BALANCE.tebalDaun / 2;
+      // Daun di dinding utara selalu di belakang aktor yang melewatinya saat tertutup
+      this.tambahGambar(alasY - gridOffsetY - (d.pintu.arah === "tegak" ? tileSize * 0.05 : 0), JENIS_GAMBAR.daunPintu, d);
+    }
+  }
+
+  private gambarDaun(ctx: CanvasRenderingContext2D, d: DaunPintu): void {
+    gambarDaunPintu(ctx, this.engselDaun(d), this.arahDaun(d), d.panjang, d.tinggi);
   }
 
   /** Tumpukan kotak paket di atas meja, dengan bayangan kontak di permukaan meja (D-42). */
@@ -5114,8 +5892,22 @@ export class PharmacyGameEngine {
     const { tileSize, gridOffsetY } = CANVAS_BALANCE;
     const ix = st.interactTile.col * tileSize;
     const iy = gridOffsetY + st.interactTile.row * tileSize;
-    ctx.fillStyle = "rgba(91, 179, 147, 0.20)";
-    ctx.fillRect(ix + 8, iy + 8, tileSize - 16, tileSize - 16);
+    // Penanda titik berdiri: empat siku kecil di pojok tile (bukan kotak penuh yang terbaca seperti bayangan)
+    ctx.fillStyle = "rgba(91, 179, 147, 0.55)";
+    const m = 9;
+    const p = 6;
+    const kiri = ix + m;
+    const kanan = ix + tileSize - m;
+    const atas = iy + m;
+    const bawah = iy + tileSize - m;
+    ctx.fillRect(kiri, atas, p, 2);
+    ctx.fillRect(kiri, atas, 2, p);
+    ctx.fillRect(kanan - p, atas, p, 2);
+    ctx.fillRect(kanan - 2, atas, 2, p);
+    ctx.fillRect(kiri, bawah - 2, p, 2);
+    ctx.fillRect(kiri, bawah - p, 2, p);
+    ctx.fillRect(kanan - p, bawah - 2, p, 2);
+    ctx.fillRect(kanan - 2, bawah - p, 2, p);
 
     this.renderStationSpriteOnly(ctx, st);
 
@@ -5145,7 +5937,7 @@ export class PharmacyGameEngine {
     if (st.kind === "counter" || st.kind === "window") {
       const counterKey: AtlasSpriteKey =
         st.id === "counter2" ? "counterWood" : "counterWhiteBlue";
-      this.drawAtlas(ctx, counterKey, x, y + 4, w, h - 2);
+      this.drawAtlasMelebar(ctx, counterKey, x, y + 4, w, h - 2);
       this.drawAtlasDiAtas(ctx, "monitorDesktop", x + 16, y - 10, 32, 26);
       if (w >= 140) {
         this.drawAtlasDiAtas(ctx, "phoneHospital", x + w - 44, y - 6, 26, 26);
@@ -5177,7 +5969,7 @@ export class PharmacyGameEngine {
     }
 
     if (st.kind === "pantry") {
-      this.drawAtlas(ctx, "tablePantryWood", x, y, w, h);
+      this.drawAtlasMelebar(ctx, "tablePantryWood", x, y, w, h);
       this.drawAtlasDiAtas(ctx, "pantryCoffee", x + 14, y - 10, 32, 32);
       this.drawAtlasDiAtas(ctx, "pantrySnack", x + 56, y - 10, 32, 32);
       if (w >= 130) {
@@ -5189,7 +5981,7 @@ export class PharmacyGameEngine {
     if (st.kind === "desk" || st.kind === "phone") {
       const deskKey: AtlasSpriteKey =
         st.kind === "phone" ? "deskWoodWarm" : "deskBlueClinical";
-      this.drawAtlas(ctx, deskKey, x, y + 4, w, h - 4);
+      this.drawAtlasMelebar(ctx, deskKey, x, y + 4, w, h - 4);
       if (st.kind === "phone") {
         // Getar kecil ±1–2 px saat berdering (dibulatkan ke piksel logis)
         this.drawAtlasDiAtas(
@@ -5231,7 +6023,7 @@ export class PharmacyGameEngine {
     }
 
     if (st.kind === "sink") {
-      this.drawAtlas(ctx, "deskBlueClinical", x, y + 8, w, h - 8);
+      this.drawAtlasMelebar(ctx, "deskBlueClinical", x, y + 8, w, h - 8);
       this.drawAtlasDiAtas(ctx, "sinkHospital", x + 10, y - 8, 36, 36);
       for (let i = 0; i < 3; i += 1) {
         this.drawItemDiAtas(
@@ -5248,7 +6040,7 @@ export class PharmacyGameEngine {
     }
 
     if (st.kind === "dock" || st.kind === "pallets") {
-      this.drawAtlas(ctx, "tablePantryWood", x, y + 6, w, h - 6);
+      this.drawAtlasMelebar(ctx, "tablePantryWood", x, y + 6, w, h - 6);
       const count = Math.max(1, Math.floor(w / 46));
       for (let i = 0; i < count; i += 1) {
         this.drawAtlasDiAtas(ctx, "crateWood", x + 6 + i * 44, y - 8, 36, 36);
@@ -5259,7 +6051,7 @@ export class PharmacyGameEngine {
     if (st.kind === "lab") {
       // Lab Racik: rak bahan di belakang, meja klinis dengan wadah racikan di depan (sprite atlas pemilik)
       this.drawAtlas(ctx, "rackPharmacySingle", x + 2, y - 26, 42, 52);
-      this.drawAtlas(ctx, "deskBlueClinical", x, y + 6, w, h - 6);
+      this.drawAtlasMelebar(ctx, "deskBlueClinical", x, y + 6, w, h - 6);
       this.drawItemDiAtas(
         ctx,
         "item-drug-boxes",
@@ -5496,7 +6288,11 @@ export class PharmacyGameEngine {
       this.renderChibiStaff(ctx, sv, this.tutorialGuideMoving, null);
       return;
     }
-    const staf = this.tamuJauh.find((t) => t.staf.sv === sv)?.staf ?? this.pengaturStaf?.stafDari(sv) ?? null;
+    const staf =
+      this.tamuJauh.find((t) => t.staf.sv === sv)?.staf ??
+      (this.pengantar?.staf.sv === sv ? this.pengantar.staf : null) ??
+      this.pengaturStaf?.stafDari(sv) ??
+      null;
     this.renderChibiStaff(ctx, sv, staf?.bergerak ?? false, staf);
   }
 
@@ -5563,6 +6359,35 @@ export class PharmacyGameEngine {
     return this.paketStafSementara;
   }
 
+  /** HP piksel kecil di tangan karakter; `p` 0..1 = tangan → depan wajah. */
+  private gambarPonselDiTangan(
+    ctx: CanvasRenderingContext2D,
+    drawX: number,
+    drawY: number,
+    renderSize: number,
+    p: number,
+  ): void {
+    const { lebar, tinggi, tangan, wajah } = PONSEL_BALANCE.gambar;
+    const ax = tangan.x + (wajah.x - tangan.x) * p;
+    const ay = tangan.y + (wajah.y - tangan.y) * p;
+    const x = Math.round(drawX + renderSize * ax - lebar / 2);
+    const y = Math.round(drawY + renderSize * ay - tinggi / 2);
+    ctx.save();
+    ctx.fillStyle = "#121526";
+    ctx.fillRect(x, y, lebar, tinggi);
+    ctx.fillStyle = p > 0.6 ? "#B9F3E4" : "#5E6B8C";
+    ctx.fillRect(x + 2, y + 2, lebar - 4, tinggi - 5);
+    ctx.fillStyle = "#F2C94C";
+    ctx.fillRect(x + Math.floor(lebar / 2) - 1, y + tinggi - 2, 2, 1);
+    if (p > 0.6) {
+      // Pendar layar ke wajah
+      ctx.globalAlpha = 0.18 * p;
+      ctx.fillStyle = "#B9F3E4";
+      ctx.fillRect(x - 3, y - 5, lebar + 6, 5);
+    }
+    ctx.restore();
+  }
+
   private renderPlayer(ctx: CanvasRenderingContext2D): void {
     const { tileSize, gridOffsetY, playerWalkAnimFps, playerIdleAnimFps } =
       CANVAS_BALANCE;
@@ -5572,7 +6397,7 @@ export class PharmacyGameEngine {
     const py = gridOffsetY + this.player.y * tileSize;
 
     const assetId = getCharacterAssetId(
-      this.character,
+      this.spriteKarakter,
       this.player.facing,
       this.player.moving,
     );
@@ -5621,6 +6446,10 @@ export class PharmacyGameEngine {
         "tel",
       );
     }
+
+    // HP dalam game: dari tangan naik ke depan wajah, layar menyala biru muda
+    const pPonsel = this.progresPonsel();
+    if (pPonsel > 0) this.gambarPonselDiTangan(ctx, drawX, drawY, renderSize, pPonsel);
 
     // Indikator kotak obat yang sedang dibawa Doc Susi
     const carried = this.roleController.getCarriedItemBadge();

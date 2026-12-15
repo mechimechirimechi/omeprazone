@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore, type CSSProperties } from "react";
+import { type EkspresiPotret, srcPotret } from "@/lib/game/potret";
 
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
@@ -34,6 +35,8 @@ interface TalkingBustProps {
   size: number;
   /** Mulut bergerak selama teks sedang "diucapkan". */
   talking: boolean;
+  /** "kesal" memakai potret `-talk-emotion` bila ada; Kahoca selalu memakai wajah biasa. */
+  ekspresi?: EkspresiPotret;
   className?: string;
 }
 
@@ -42,6 +45,7 @@ export function TalkingBust({
   id,
   size,
   talking,
+  ekspresi = "biasa",
   className = "",
 }: TalkingBustProps) {
   const reduceMotion = useSyncExternalStore(
@@ -50,7 +54,7 @@ export function TalkingBust({
     getReducedMotionServerSnapshot
   );
   const animate = talking && !reduceMotion;
-  const src = `/assets/portraits/${id}-talk.webp`;
+  const src = srcPotret(id, ekspresi);
   // Mulut digerakkan animasi CSS bertangga (steps), bukan setState tiap 95 ms: tidak ada render
   // React berulang selama layar pembuka/dialog terbuka (D-47).
   const gaya: CSSProperties & Record<"--bicara-jarak", string> = {

@@ -356,6 +356,7 @@ export class PengarahCutscenePengenalan {
       event,
       speakerId,
       speakerName: namaPembicaraFn(speakerId),
+      speakerEkspresi: "biasa",
       keterangan: null,
       remainingSeconds: 99,
       totalSeconds: 99,

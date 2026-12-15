@@ -586,9 +586,8 @@ export class KasirRoleController implements RoleSessionController {
     this.updateLoket2(dt, walkable, seats, callbacks, dict);
 
     // 5. Update NPC yang sedang berdiri keluar / menunggu pasangan / berjalan keluar pintu
-    for (let i = this.departingNpcs.length - 1; i >= 0; i -= 1) {
-      const dep = this.departingNpcs[i];
-      if (!dep) continue;
+    const sampaiPintu = new Set<string>();
+    for (const dep of [...this.departingNpcs]) {
       this.stepDepartingPatient(dep, dt, walkable, seats);
       if (
         !dep.waitingForPartnerExit &&
@@ -596,19 +595,20 @@ export class KasirRoleController implements RoleSessionController {
         !dep.moving &&
         dep.path.length === 0
       ) {
-        const departingPartner = dep.partnerOrderId
-          ? this.departingNpcs.find((other) => other.id === dep.partnerOrderId)
-          : undefined;
-        const partnerStillWalking =
-          departingPartner !== undefined &&
-          (Boolean(departingPartner.waitingForPartnerExit) ||
-            departingPartner.phase !== "leaving" ||
-            departingPartner.moving ||
-            departingPartner.path.length > 0);
-        if (!partnerStillWalking) {
-          this.departingNpcs.splice(i, 1);
-        }
+        sampaiPintu.add(dep.id);
       }
+    }
+    // Pasangan (Riel & Rein) hilang dari layar bersamaan: yang sampai duluan menunggu di pintu
+    // sampai pasangannya juga sampai, atau pasangannya sudah tidak ada di ruangan.
+    if (sampaiPintu.size > 0) {
+      const masihDiRuangan = (id: string) =>
+        this.queue.some((q) => q.id === id) || this.departingNpcs.some((d) => d.id === id);
+      this.departingNpcs = this.departingNpcs.filter((dep) => {
+        if (!sampaiPintu.has(dep.id)) return true;
+        const mitra = dep.partnerOrderId;
+        if (!mitra || sampaiPintu.has(mitra) || !masihDiRuangan(mitra)) return false;
+        return true;
+      });
     }
 
     // 6. Countdown pertanyaan Patient Counseling
@@ -2125,9 +2125,12 @@ export class KasirRoleController implements RoleSessionController {
       kacau: KASIR_BALANCE.penalties.patientWalkoutKacau,
     });
     callbacks.showToast(
-      formatTemplate(dict.gameplay.toastPatientWalkout, {
-        patient: pt.patientName,
-      }),
+      formatTemplate(
+        pt.spriteId === "kahoca"
+          ? dict.gameplay.toastPatientWalkoutKahoca
+          : dict.gameplay.toastPatientWalkout,
+        { patient: pt.patientName },
+      ),
     );
 
     const wasActive = this.activePatientId === pt.id;
@@ -2253,10 +2256,15 @@ export class KasirRoleController implements RoleSessionController {
       stamina: efek.stamina,
     });
     callbacks.showToast(
-      formatTemplate(dict.lab.toastDiserahkan[bintang], {
-        pemesan: pt.patientName,
-        nama: ambilResep(pt.racikanId ?? "")?.nama ?? "",
-      }),
+      formatTemplate(
+        bintang === 1 && pt.spriteId === "kahoca"
+          ? dict.lab.toastDiserahkanKahoca1
+          : dict.lab.toastDiserahkan[bintang],
+        {
+          pemesan: pt.patientName,
+          nama: ambilResep(pt.racikanId ?? "")?.nama ?? "",
+        },
+      ),
     );
     this.removeAndSendPatientToExit(pt, this.lastWalkable, this.lastSeats);
     this.resetActiveWorkflow();

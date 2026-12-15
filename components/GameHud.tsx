@@ -91,7 +91,6 @@ export function GameHud({
   const selectedRole = useGameStore((s) => s.selectedRole);
   const selectedDifficulty = useGameStore((s) => s.selectedDifficulty);
   const setActiveModal = useGameStore((s) => s.setActiveModal);
-  const toggleHpOpen = useGameStore((s) => s.toggleHpOpen);
   const hud = useGameStore((s) => s.hud);
   const fullscreen = useSyncExternalStore(
     subscribeFullscreen,
@@ -261,21 +260,7 @@ export function GameHud({
             </span>
           </div>
 
-          <PixelButton
-            variant="secondary"
-            sfxCue="panel_open"
-            data-ui="tombol-hp-hud"
-            aria-label={dict.hp.tombolSentuhAria}
-            title={dict.hp.tombolSentuhAria}
-            onClick={(e) => {
-              e.currentTarget.blur();
-              toggleHpOpen();
-            }}
-            className={`text-xs ${hud.resepAktifRacik ? "px-kilau" : ""}`}
-          >
-            <PixelIcon name="phone" size={16} />
-            <span className="hidden xl:inline">{dict.hp.tombolHud}</span>
-          </PixelButton>
+          
 
           {hud.adaLabRacik ? (
             <PixelButton
@@ -299,6 +284,24 @@ export function GameHud({
               <span className="hidden xl:inline">{dict.lab.buku.tombolBuka}</span>
             </PixelButton>
           ) : null}
+
+          {tutorialView ? null : (
+            <PixelButton
+              variant="secondary"
+              sfxCue="panel_open"
+              data-ui="tombol-ponsel"
+              aria-label={dict.ponsel.tombolAria}
+              title={dict.ponsel.tombolAria}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                useGameStore.getState().setActiveModal("ponsel");
+              }}
+              className="text-xs"
+            >
+              <PixelIcon name="phone" size={16} />
+              <span className="hidden lg:inline">{dict.ponsel.tombol}</span>
+            </PixelButton>
+          )}
 
           <PixelButton
             variant="primary"

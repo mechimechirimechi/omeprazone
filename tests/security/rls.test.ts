@@ -46,6 +46,9 @@ beforeAll(async () => {
   // Migrasi harus idempoten (aman dijalankan ulang).
   await db.exec(readFileSync("supabase/migrations/0002_auth_progress.sql", "utf8"));
   await db.exec(readFileSync("supabase/migrations/0003_admin.sql", "utf8"));
+  // 0005 (simpanan kampanye) hanya bergantung pada auth.users; dijalankan dua kali untuk uji idempoten.
+  await db.exec(readFileSync("supabase/migrations/0005_kampanye.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/0005_kampanye.sql", "utf8"));
   await db.exec(`
     insert into auth.users values ('${A}'), ('${B}');
     insert into public.profiles (id, username, username_lower) values ('${A}', 'alfa', 'alfa'), ('${B}', 'beta', 'beta');
@@ -54,6 +57,8 @@ beforeAll(async () => {
       values ('alfa', 'susi', 'kasir', 'mudah', 'pendek', 10, '${A}', 'nonce-a');
     insert into public.admin_users (user_id, catatan) values ('${A}', 'uji');
     insert into public.admin_audit_log (admin_id, aksi, target) values ('${A}', 'masuk_admin', null);
+    insert into public.campaign_saves (user_id, data, auto_save)
+      values ('${A}', '{"versi":1,"tingkatDasar":"mudah","riwayat":[]}', true), ('${B}', null, false);
   `);
 }, 60_000);
 
@@ -168,6 +173,33 @@ describe("mode admin: peran hanya di database, tak tersentuh klien", () => {
       insert into public.admin_users (user_id) values ('55555555-5555-4555-8555-555555555555');
       delete from auth.users where id = '55555555-5555-4555-8555-555555555555';`);
     const r = await db.query("select count(*)::int as n from public.admin_users where user_id = '55555555-5555-4555-8555-555555555555'");
+    expect(r.rows).toEqual([{ n: 0 }]);
+  });
+});
+
+describe("campaign_saves (simpanan kampanye 7 hari): hanya pemilik membaca, tulis lewat server", () => {
+  it("authenticated hanya melihat simpanannya sendiri; anon ditolak", async () => {
+    expect((await sebagai("authenticated", A, "select user_id, auto_save from public.campaign_saves")).rows).toEqual([
+      { user_id: A, auto_save: true },
+    ]);
+    expect((await sebagai("authenticated", B, "select user_id from public.campaign_saves")).rows).toEqual([{ user_id: B }]);
+    expect(await ditolak("anon", null, "select * from public.campaign_saves")).toBe(true);
+  });
+  it("klien tidak bisa menulis atau menghapus simpanan (termasuk miliknya sendiri)", async () => {
+    expect(await ditolak("authenticated", A, `update public.campaign_saves set data = null where user_id = '${A}'`)).toBe(true);
+    expect(await ditolak("authenticated", B, `insert into public.campaign_saves (user_id) values ('${B}')`)).toBe(true);
+    expect(await ditolak("authenticated", A, `delete from public.campaign_saves where user_id = '${B}'`)).toBe(true);
+    expect(await ditolak("anon", null, `insert into public.campaign_saves (user_id) values ('${A}')`)).toBe(true);
+  });
+  it("service_role bisa upsert; data terlalu besar ditolak; hapus akun ikut menghapus simpanan", async () => {
+    await sebagai("service_role", null, `insert into public.campaign_saves (user_id, data) values ('${B}', '{"versi":1}')
+      on conflict (user_id) do update set data = excluded.data`);
+    const besar = JSON.stringify({ isi: "x".repeat(6000) });
+    await expect(sebagai("service_role", null, `update public.campaign_saves set data = '${besar}' where user_id = '${B}'`)).rejects.toThrow();
+    await db.exec(`insert into auth.users values ('66666666-6666-4666-8666-666666666666');
+      insert into public.campaign_saves (user_id) values ('66666666-6666-4666-8666-666666666666');
+      delete from auth.users where id = '66666666-6666-4666-8666-666666666666';`);
+    const r = await db.query("select count(*)::int as n from public.campaign_saves where user_id = '66666666-6666-4666-8666-666666666666'");
     expect(r.rows).toEqual([{ n: 0 }]);
   });
 });

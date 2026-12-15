@@ -32,9 +32,21 @@ export async function bukaMenu(page: Page, query = "e2e=1&events=0") {
   await expect(page.getByRole("button", { name: /MULAI MAIN/i })).toBeVisible();
 }
 
-export async function mulaiShift(page: Page, opsi: { peran?: RegExp; kesulitan?: RegExp; durasi?: RegExp } = {}) {
+export async function mulaiShift(
+  page: Page,
+  opsi: { karakter?: "susi" | "sensei"; peran?: RegExp; kesulitan?: RegExp; durasi?: RegExp } = {},
+) {
   await page.getByRole("button", { name: /MULAI MAIN/i }).click();
+  // Langkah 1: nama → Lanjut; 2: karakter → Lanjut; 3: tempat bekerja → Lanjut; 4: kesulitan & durasi
+  // Tunggu langkah Nama tampil (kolom nama, atau nama akun bila sudah masuk) sebelum mengisi
+  const nama = page.locator('[data-ui="input-nama-pemain"]');
+  await expect(nama.or(page.locator('[data-ui="nama-akun"]')).first()).toBeVisible();
+  if (await nama.isVisible()) await nama.fill("Tester");
+  await page.locator('[data-ui="tombol-lanjut-setup"]').click();
+  if (opsi.karakter) await page.locator(`[data-karakter="${opsi.karakter}"]`).click();
+  await page.locator('[data-ui="tombol-lanjut-setup"]').click();
   if (opsi.peran) await page.getByRole("button", { name: opsi.peran }).first().click();
+  await page.locator('[data-ui="tombol-lanjut-setup"]').click();
   if (opsi.kesulitan) await page.getByRole("button", { name: opsi.kesulitan }).first().click();
   if (opsi.durasi) await page.getByRole("button", { name: opsi.durasi }).first().click();
   await page.getByRole("button", { name: /Mulai Shift/i }).click();

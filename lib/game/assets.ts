@@ -1,6 +1,8 @@
 import { fontKanvas } from "./font-kanvas";
+import { berkasSpriteRekan, PASANGAN_KERJA } from "./pasangan-kerja";
 import {
-  type CharacterId,
+  SPRITE_PEMAIN_IDS,
+  type SpritePemainId,
   type ChibiCharacterId,
   STAFF_CHARACTER_IDS,
   type StaffCharacterId,
@@ -68,67 +70,31 @@ function chibiStrip(
 }
 
 export const ASSET_MANIFEST: readonly AssetDefinition[] = [
-  // 1. Playable Pharmacist: Doc Susi (8 frames @ 176x176)
-  {
-    id: "char-susi-idle",
-    src: "/assets/characters/susi-idle.webp",
-    category: "characters",
-    width: 1408,
-    height: 176,
-    frameWidth: 176,
-    frameHeight: 176,
-    columns: 8,
-    rows: 1,
-    generated: false,
-  },
-  {
-    id: "char-susi-down",
-    src: "/assets/characters/susi-walk-down.webp",
-    category: "characters",
-    width: 1408,
-    height: 176,
-    frameWidth: 176,
-    frameHeight: 176,
-    columns: 8,
-    rows: 1,
-    generated: false,
-  },
-  {
-    id: "char-susi-up",
-    src: "/assets/characters/susi-walk-up.webp",
-    category: "characters",
-    width: 1408,
-    height: 176,
-    frameWidth: 176,
-    frameHeight: 176,
-    columns: 8,
-    rows: 1,
-    generated: false,
-  },
-  {
-    id: "char-susi-left",
-    src: "/assets/characters/susi-walk-left.webp",
-    category: "characters",
-    width: 1408,
-    height: 176,
-    frameWidth: 176,
-    frameHeight: 176,
-    columns: 8,
-    rows: 1,
-    generated: false,
-  },
-  {
-    id: "char-susi-right",
-    src: "/assets/characters/susi-walk-right.webp",
-    category: "characters",
-    width: 1408,
-    height: 176,
-    frameWidth: 176,
-    frameHeight: 176,
-    columns: 8,
-    rows: 1,
-    generated: false,
-  },
+  // 1. Pemain: Susi (P) & Sensei (L), masing-masing seragam doc (jas putih) & VAS (8 frame @ 176x176)
+  ...SPRITE_PEMAIN_IDS.flatMap((id) =>
+    (
+      [
+        ["idle", "idle"],
+        ["down", "walk-down"],
+        ["up", "walk-up"],
+        ["left", "walk-left"],
+        ["right", "walk-right"],
+      ] as const
+    ).map(
+      ([key, file]): AssetDefinition => ({
+        id: `char-${id}-${key}`,
+        src: `/assets/characters/${id}-${file}.webp`,
+        category: "characters",
+        width: 1408,
+        height: 176,
+        frameWidth: 176,
+        frameHeight: 176,
+        columns: 8,
+        rows: 1,
+        generated: false,
+      }),
+    ),
+  ),
 
   // 2. Owner Chibi Patients: Kahoca & Rime (semua animasi idle + 4 arah jalan, 8 frame @ 176x176)
   {
@@ -327,6 +293,9 @@ export const ASSET_MANIFEST: readonly AssetDefinition[] = [
   // 3d. Potret bicara setengah badan asli pemilik untuk seluruh 15 karakter aktif (8 frame @ 176×176, generated: false)
   ...([
     "susi",
+    "sensei",
+    "vas-susi",
+    "vas-sensei",
     "don",
     "towa",
     "ciel",
@@ -341,10 +310,19 @@ export const ASSET_MANIFEST: readonly AssetDefinition[] = [
     "miko",
     "riel",
     "rein",
+    "edmin",
   ] as const).map((name): AssetDefinition =>
     chibiStrip(
       `portrait-${name}-talk`,
       `/assets/portraits/${name}-talk.webp`,
+      "ui",
+    ),
+  ),
+  // 3e. Potret ekspresi (wajah kesal/lelah) untuk karakter yang punya variannya (lihat potret.ts)
+  ...(["edmin", "vas-susi"] as const).map((name): AssetDefinition =>
+    chibiStrip(
+      `portrait-${name}-talk-emotion`,
+      `/assets/portraits/${name}-talk-emotion.webp`,
       "ui",
     ),
   ),
@@ -547,7 +525,7 @@ export type AssetRegistry = Map<string, LoadedAssetEntry>;
 export type FacingDirection = "down" | "up" | "left" | "right";
 
 export function getCharacterAssetId(
-  characterId: CharacterId,
+  characterId: SpritePemainId,
   facing: FacingDirection,
   moving: boolean,
 ): string {
@@ -589,8 +567,8 @@ export function isCriticalAsset(def: AssetDefinition): boolean {
 
 /** Urutan tahap 2: sprite tokoh utama & strip ikon HUD dulu, lalu sisanya. */
 function prioritasTahapDua(def: AssetDefinition): number {
-  if (def.id.startsWith("char-susi") || def.id === "portrait-susi-talk" || def.id === "ui-game-icon-strip") return 0;
-  if (def.id.startsWith("char-")) return 1;
+  if (def.id.startsWith("char-") || def.id === "ui-game-icon-strip") return 0;
+  if (SPRITE_PEMAIN_IDS.some((id) => def.id === `portrait-${id}-talk`)) return 1;
   return 2;
 }
 
@@ -645,6 +623,20 @@ function pasangMuatUlangSaatOnline(registry: AssetRegistry): void {
   );
 }
 
+/**
+ * Aset opsional: sprite rekan kerja (mis. Edmin, rekan Ezra) yang baru dipakai bila pemilik sudah
+ * menaruh berkasnya di `public/assets/characters/`. Dicoba sekali tanpa percobaan ulang; bila
+ * berkasnya belum ada, game berjalan seperti biasa (Ezra sendiri yang mengantar).
+ */
+export const ASET_OPSIONAL: readonly AssetDefinition[] = PASANGAN_KERJA.flatMap((p) =>
+  berkasSpriteRekan(p.rekan).map((b) => chibiStrip(b.id, b.src, "npc")),
+);
+
+async function muatAsetOpsional(def: AssetDefinition, registry: AssetRegistry): Promise<void> {
+  const img = await muatGambar(def.src);
+  if (img) registry.set(def.id, { def, image: img, status: "loaded" });
+}
+
 let asetTertunda: { selesai: Promise<void>; mulaiSekarang: () => void } | null = null;
 
 /**
@@ -689,9 +681,10 @@ export async function preloadAllAssets(
     const selesai = new Promise<void>((resolve) => {
       mulai = () => {
         mulai = null;
-        void Promise.all(
-          deferred.map((def) => loadAssetIntoRegistry(def, registry)),
-        ).then(() => resolve());
+        void Promise.all([
+          ...deferred.map((def) => loadAssetIntoRegistry(def, registry)),
+          ...ASET_OPSIONAL.map((def) => muatAsetOpsional(def, registry)),
+        ]).then(() => resolve());
       };
     });
     asetTertunda = {

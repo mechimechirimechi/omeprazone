@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { ASSET_MANIFEST } from "@/lib/game/assets";
 import type { RoleControllerCallbacks } from "@/lib/game/gameplay-types";
 import { KASIR_ROOM_LAYOUT, KasirRoleController } from "@/lib/game/roles/kasir";
@@ -8,6 +8,22 @@ import { pasangWindowPalsu } from "../support/headless";
 beforeAll(() => {
   pasangWindowPalsu("?e2e=1");
 });
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+/** Acak berbenih (mulberry32) agar urutan kedatangan pasien sama di setiap run tes. */
+function pasangAcakBerbenih(benih: number): void {
+  let a = benih >>> 0;
+  vi.spyOn(Math, "random").mockImplementation(() => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  });
+}
 
 function buatKursiKasir(): WaitingSeat[] {
   return (KASIR_ROOM_LAYOUT.seats ?? []).map((s) => ({
@@ -72,6 +88,7 @@ describe("Pasangan pasien Riel & Rein + anti-duplikasi NPC + kurir angkat paket"
   });
 
   it("Riel & Rein selalu datang bersamaan, duduk berdampingan, dan berdekatan kecuali saat antre/dilayani obat di loket", () => {
+    pasangAcakBerbenih(Number(process.env.BENIH_PASANGAN ?? 20261216));
     const controller = new KasirRoleController("mudah");
     const walkable = buildWalkableMatrix(KASIR_ROOM_LAYOUT);
     const seats = buatKursiKasir();
@@ -87,7 +104,7 @@ describe("Pasangan pasien Riel & Rein + anti-duplikasi NPC + kurir angkat paket"
       departingNpcs: { spriteId: string; phase: string; returningFromCounter?: boolean }[];
     };
 
-    for (let tick = 0; tick < 1800; tick += 1) {
+    for (let tick = 0; tick < 3600; tick += 1) {
       controller.update(0.1, walkable, cb, seats);
       const visuals = controller.getVisualNpcs();
       const riel = visuals.find((v) => v.patientId === "riel");
