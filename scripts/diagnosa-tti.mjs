@@ -21,6 +21,7 @@ for (let run = 0; run < RUNS; run += 1) {
     const m = a.metrics.details.items[0];
     console.log(`\n=== RUN ${run + 1}: TTI ${tti} | FCP ${Math.round(a["first-contentful-paint"].numericValue)} | LCP ${Math.round(a["largest-contentful-paint"].numericValue)} | obsTTI? ${m.observedInteractive ?? "-"} obsFCP ${m.observedFirstContentfulPaint} obsLCP ${m.observedLargestContentfulPaint} obsLoad ${m.observedLoad}`);
     for (const it of (a["long-tasks"]?.details?.items ?? []).slice(0, 12)) console.log(`  LT ${Math.round(it.duration)} ms @${Math.round(it.startTime)} ${String(it.url).replace(BASE, "").slice(0, 60)}`);
+    for (const it of (a["user-timings"]?.details?.items ?? []).filter((x) => x.timingType === "Measure").slice(0, 40)) console.log(`  UT ${it.name} @${Math.round(it.startTime)} ${it.duration?.toFixed(1)}ms`);
     // Trace: tugas top-level > 6 ms di thread utama renderer (teramati, tanpa throttle) dan isinya
     const ev = r.artifacts?.Trace?.traceEvents ?? [];
     const names = new Map();

@@ -894,15 +894,15 @@ export function mulaiDiorama(
       alasCtx.setTransform(dpr, 0, 0, dpr, dpr * viewOffsetX, dpr * viewOffsetY);
       alasCtx.imageSmoothingEnabled = false;
       if (tahapAlas === 0) {
-        gambarLantai(alasCtx, padCols, padRows);
+        performance.mark("a0");gambarLantai(alasCtx, padCols, padRows);performance.measure("omz:lantai","a0");
         tahapAlas = 1;
         return;
       } else if (tahapAlas === 1) {
-        gambarBayanganStatis(alasCtx);
+        performance.mark("a1");gambarBayanganStatis(alasCtx);performance.measure("omz:bayangan","a1");
         tahapAlas = 2;
         return;
       } else if (tahapAlas === 2) {
-        gambarDinding(alasCtx, padCols);
+        performance.mark("a2");gambarDinding(alasCtx, padCols);performance.measure("omz:dinding","a2");
         tahapAlas = 3;
         kunciAlas = kunciCache;
         return;
