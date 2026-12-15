@@ -4,8 +4,11 @@ export const BATAS_AUTH = {
   gagalPerUsername: { jendelaDetik: 15 * 60, maks: 5 },
   /** Gagal login per username dalam sehari: 20 (menahan tebakan pelan 5 per 15 menit sepanjang hari). */
   gagalPerUsernameHarian: { jendelaDetik: 24 * 60 * 60, maks: 20 },
-  /** Percobaan login per IP: 30 per 15 menit. */
-  loginPerIp: { jendelaDetik: 15 * 60, maks: 30 },
+  /**
+   * Percobaan login per IP: 200 per 15 menit (berhasil maupun gagal). Longgar supaya satu kelas di jaringan
+   * sekolah yang sama bisa login bersamaan; tebakan password tetap ditahan batas per username.
+   */
+  loginPerIp: { jendelaDetik: 15 * 60, maks: 200 },
   /**
    * Akun baru di seluruh server: 100 per jam (rem darurat spam). Tidak ada batas pendaftaran per IP,
    * atas permintaan pemilik: game diuji satu kelas dari jaringan sekolah yang sama.
@@ -17,6 +20,8 @@ export const BATAS_AUTH = {
   hapusAkunPerAkun: { jendelaDetik: 60 * 60, maks: 5 },
   /** Kirim skor per akun: 1 per 30 detik. */
   skorPerAkun: { jendelaDetik: 30, maks: 1 },
+  /** Kirim skor ke papan peringkat untuk seluruh server: 120 per menit (cukup untuk beberapa kelas selesai bersamaan). */
+  skorGlobal: { jendelaDetik: 60, maks: 120 },
   /** Simpan progres per akun: 30 per menit. */
   progresPerAkun: { jendelaDetik: 60, maks: 30 },
   /** Simpan kampanye per akun: 20 per menit (manual + otomatis). */
