@@ -115,4 +115,18 @@ Pekerjaan di atas awalnya di-push ke branch lama `audit/mobile-lab-auth` (tertin
 - Layar pembuka tidak punya tombol layar penuh; tombol itu tetap ada di menu.
 - Judul di layar pembuka memakai huruf monospace bawaan sistem, bukan Silkscreen, supaya tidak perlu mengunduh font.
 - Di iPhone, musik menu baru mulai setelah sentuhan pertama di `/main` (aturan putar otomatis browser).
+
+---
+
+## Pasien Kasir datang dari luar gedung — 16 Des 2026
+
+### Sudah selesai
+- Pasien Kasir tidak lagi muncul tiba-tiba di ruang tunggu. Di peta gabungan mereka muncul di luar gedung (di bawah tembok selatan Unit VAS), masuk lewat pintu luar baru di tembok itu (kolom 9–10, dekat jalur drive-thru), menyeberang jalur, memutar di depan kursi merah, naik lewat pintu Unit VAS → ruang tunggu Kasir, lalu lanjut ke kursi/loket seperti biasa.
+- Pulang lewat jalan yang sama: keluar pintu ruang tunggu, lewat pintu luar, lalu hilang setelah di luar gedung. Riel & Rein berjalan beriringan dan hilang bersamaan.
+- Pintu luar: celah di tembok bawah Unit VAS dengan ambang & kusen kayu, dua daun pintu yang membuka sendiri saat pasien mendekat. Pemain tetap tidak bisa keluar gedung.
+- Kesabaran pasien belum berkurang selama berjalan dari luar gedung. Pasien yang dipanggil ke loket saat masih di jalan langsung menuju loket setelah masuk. Kecepatan jalan di rute ini 1,5× (`KASIR_BALANCE.pintuLuar.kaliKecepatanJalan`).
+- Tutorial tetap seperti dulu (pasien muncul di ruang tunggu) karena tutorial tidak memakai peta gabungan.
+- File diubah: `lib/game/peta-dunia.ts` (`PINTU_LUAR`, `ruteDariLuarGedung`), `lib/game/roles/kasir.ts`, `lib/game/gameplay-types.ts` (`aturRuteLuarGedung`), `lib/game/engine.ts`, `lib/game/pintu-ruang.ts`, `lib/game/tembok-ruang.ts`, `lib/game/balance.ts`, `tests/unit/pasien-luar-gedung.test.ts` (baru), `tests/unit/pintu-ruang.test.ts`, `tests/unit/pengenalan-cutscene.test.ts` (pasien pertama kini butuh beberapa detik lebih lama untuk tiba).
+
+### Belum selesai
 - Tidak ada migrasi Supabase.

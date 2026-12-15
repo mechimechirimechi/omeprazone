@@ -7,7 +7,7 @@
  * Daun pintu digambar hidup tiap frame (lihat `gambarDaunPintu`) karena bisa membuka-menutup.
  */
 import { CANVAS_BALANCE, type RoleId } from "./balance";
-import { DENAH_GABUNGAN, adaTetangga, tilePintuRuang } from "./peta-dunia";
+import { DENAH_GABUNGAN, PINTU_LUAR, adaTetangga, tilePintuRuang } from "./peta-dunia";
 
 export const TEMBOK_BALANCE = {
   /** Tebal tembok per sisi ruangan (sekat bersama = 2 × tebal). */
@@ -142,17 +142,61 @@ export function segmenTembokGlobal(): SegmenTembok[] {
       }
     }
     if (!adaTetangga(role, "bawah")) {
-      hasil.push({
-        x0: asal.x,
-        x1: asal.x + lebar,
-        y0: yBaris(gridRows) - tebal,
-        y1: yBaris(gridRows),
-        arah: "datar",
-        pilarAtas: null,
-      });
+      // Tembok luar bawah; Unit VAS punya celah pintu luar tempat pasien datang & pulang
+      const celah = new Set(role === PINTU_LUAR.role ? PINTU_LUAR.posisi : []);
+      for (const [a, b] of rentangTanpaPintu(0, gridCols, celah)) {
+        hasil.push({
+          x0: asal.x + a * tileSize,
+          x1: asal.x + b * tileSize,
+          y0: yBaris(gridRows) - tebal,
+          y1: yBaris(gridRows),
+          arah: "datar",
+          pilarAtas: null,
+        });
+      }
     }
   }
   return hasil;
+}
+
+/** Celah pintu luar gedung di tembok bawah Unit VAS (piksel global denah). */
+export function celahPintuLuarPx(): { x0: number; x1: number; y0: number; y1: number } {
+  const { tileSize, gridRows, gridOffsetY } = CANVAS_BALANCE;
+  const asal = asalRuangPx(PINTU_LUAR.role);
+  const kolom = PINTU_LUAR.posisi;
+  const y1 = asal.y + gridOffsetY + gridRows * tileSize;
+  return {
+    x0: asal.x + Math.min(...kolom) * tileSize,
+    x1: asal.x + (Math.max(...kolom) + 1) * tileSize,
+    y0: y1 - TEMBOK_BALANCE.tebal,
+    y1,
+  };
+}
+
+/** Ambang pintu luar: lantai ambang gelap dan kusen kayu di kedua sisi celah. */
+function gambarAmbangPintuLuar(c: CanvasRenderingContext2D): void {
+  const { tinggi } = TEMBOK_BALANCE;
+  const W = WARNA_TEMBOK;
+  const P = WARNA_PINTU;
+  const g = celahPintuLuarPx();
+  const lebar = g.x1 - g.x0;
+  // Lantai ambang (tebal tembok) + garis tepi
+  c.fillStyle = W.alas;
+  c.fillRect(g.x0, g.y0, lebar, g.y1 - g.y0);
+  c.fillStyle = W.sisi;
+  c.fillRect(g.x0, g.y0, lebar, 2);
+  c.fillStyle = P.serat;
+  c.fillRect(g.x0 + 4, g.y1 - 6, lebar - 8, 2);
+  // Kusen kayu di kedua sisi celah, setinggi tembok
+  const kusen = 4;
+  for (const x of [g.x0, g.x1 - kusen]) {
+    c.fillStyle = P.depan;
+    c.fillRect(x, g.y0 - tinggi, kusen, g.y1 - g.y0 + tinggi);
+    c.fillStyle = P.garis;
+    c.fillRect(x === g.x0 ? x + kusen - 1 : x, g.y0 - tinggi, 1, g.y1 - g.y0 + tinggi);
+    c.fillStyle = P.sorot;
+    c.fillRect(x, g.y0 - tinggi, kusen, 2);
+  }
 }
 
 let cacheSegmen: SegmenTembok[] | null = null;
@@ -185,6 +229,7 @@ export function gambarTembokRuang(c: CanvasRenderingContext2D, role: RoleId): vo
   for (const s of segmen) gambarBayanganTembok(c, s);
   const urut = [...segmen].sort((a, b) => a.y1 - b.y1 || a.x0 - b.x0);
   for (const s of urut) gambarKotakTembok(c, s);
+  if (role === PINTU_LUAR.role && !adaTetangga(role, "bawah")) gambarAmbangPintuLuar(c);
   c.restore();
 }
 

@@ -118,7 +118,8 @@ describe("Sistem Pengenalan Fitur 2 Tahap via Event Cutscene", () => {
     h.aksi({ type: "choose_random_event", choiceId: "onboarding_confirm" });
     expect(h.modal().kind).toBe("none");
 
-    for (let i = 0; i < 20 && h.modal().kind === "none"; i += 1) {
+    // Pasien pertama datang dari luar gedung (lewat pintu Unit VAS), jadi butuh beberapa detik
+    for (let i = 0; i < 40 && h.modal().kind === "none"; i += 1) {
       h.advance(0.5);
     }
     const mLoket = h.modal();

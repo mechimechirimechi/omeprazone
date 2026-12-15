@@ -6,7 +6,8 @@ import { segmenTembokGlobal } from "@/lib/game/tembok-ruang";
 describe("pintu antar ruangan", () => {
   it("setiap sambungan denah punya satu pintu", () => {
     const pintu = bangunPintuDunia(bangunPetaDunia("kasir"));
-    expect(pintu).toHaveLength(5);
+    expect(pintu).toHaveLength(6);
+    expect(pintu.filter((p) => p.luar)).toHaveLength(1);
     expect(pintu.every((p) => p.bukaan === 0)).toBe(true);
   });
 
