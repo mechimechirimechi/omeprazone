@@ -352,7 +352,7 @@ export function LabRacikModal({
             <li
               key={tahap}
               aria-current={i === indeksTahap ? "step" : undefined}
-              className={`flex flex-1 items-center justify-center gap-1 truncate border border-[var(--px-ink)] px-1 py-1 text-center text-xs font-bold ${
+              className={`flex min-w-0 flex-1 items-center justify-center gap-1 border border-[var(--px-ink)] px-1 py-1 text-center text-xs font-bold leading-tight ${
                 i < indeksTahap
                   ? "bg-[var(--px-mint)] text-[var(--px-ink)]"
                   : i === indeksTahap
@@ -364,7 +364,7 @@ export function LabRacikModal({
                 name={i < indeksTahap ? "check" : IKON_TAHAP[tahap]}
                 size={16}
               />
-              <span className="truncate">
+              <span className="min-w-0 [overflow-wrap:anywhere]">
                 {i + 1}. {t.tahap[tahap]}
               </span>
             </li>
