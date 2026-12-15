@@ -27,10 +27,10 @@ Semua angka di dokumen ini berasal dari tes yang benar-benar dijalankan. Tidak a
 | Keamanan | `npm run test:security` | 109 tes Vitest lulus, 2 tes browser lulus, pemindai rahasia 0 temuan (330 berkas, riwayat git, 31 berkas bundle) |
 | Sistem / E2E (Playwright) | `npm run test:e2e` | **56 lulus, 16 dilewati, 0 gagal** (12 skenario × 6 perangkat) |
 | Tata letak dan aksesibilitas | `npm run test:layout` | **35 lulus, 1 dilewati, 0 gagal** (6 skenario × 6 perangkat) |
-| Kinerja | `npm run test:perf` | 10 dari 11 metrik memenuhi target; **waktu sampai interaktif belum** (median 1950 ms, target ≤ 1000 ms; lihat §6.5) |
+| Kinerja | `npm run test:perf` | 11 dari 11 metrik memenuhi target; waktu sampai interaktif median 625 ms (target ≤ 1000 ms) sejak layar pembuka tanpa React (PR #22, 16 Des 2026; lihat §6.5) |
 | Kerentanan dependensi | `npm audit` | 0 kerentanan (CI) |
 
-Kesimpulan: semua tes fungsional, keamanan, E2E, dan tata letak lulus, termasuk 56 tes Vitest baru untuk fitur 14–15 Desember. Waktu sampai interaktif pada simulasi ponsel 4G turun dari 3510 ms ke median 1950 ms (3 run), tetapi masih di atas target 1000 ms dan tetap dicatat sebagai insiden terbuka (§7).
+Kesimpulan: semua tes fungsional, keamanan, E2E, dan tata letak lulus, termasuk 56 tes Vitest baru untuk fitur 14–15 Desember. Waktu sampai interaktif pada simulasi ponsel 4G turun dari 3510 ms ke median 1950 ms (3 run), lalu ke median 625 ms setelah layar pembuka dibuat tanpa React (PR #22, 16 Des 2026), sehingga target 1000 ms tercapai dan INC-06 ditutup (§7).
 
 ---
 
@@ -344,7 +344,7 @@ Diukur oleh `scripts/perf.mjs` di runner CI dengan simulasi Lighthouse mobile (j
 | TBT | 1041 ms | 52 ms | 34 ms | ≤ 200 ms | memenuhi |
 | CLS | 0,006 | 0,006 | 0,006 | ≤ 0,05 | memenuhi |
 | Transfer awal (total byte Lighthouse) | 1207 KB | 916 KB | 626 KB | ≤ 1024 KB | memenuhi |
-| Waktu sampai interaktif (4G simulasi) | 7337 ms | 3510 ms | 2828 ms | ≤ 1000 ms (sebelumnya ≤ 2500 ms) | **belum** (median 3 run 1950 ms di CI 49626464345, 16 Des 2026) |
+| Waktu sampai interaktif (4G simulasi) | 7337 ms | 3510 ms | 2828 ms | ≤ 1000 ms (sebelumnya ≤ 2500 ms) | memenuhi (median 3 run 625 ms: 671, 621, 625 ms di CI 49668753223, PR #22, 16 Des 2026) |
 | FPS bermain (desktop) | 60 | 60 | 60 | ≥ 55 | memenuhi |
 | FPS bermain (CPU 4×) | 54 | 43 | 46 | ≥ 30 | memenuhi |
 | Rata-rata long task saat bermain (CPU 4×) | 302 ms | 64 ms | 58 ms | ≤ 100 ms | memenuhi |
@@ -354,6 +354,8 @@ Diukur oleh `scripts/perf.mjs` di runner CI dengan simulasi Lighthouse mobile (j
 Transfer awal turun dari 916 KB ke 626 KB; di antara kedua run, sprite dan potret dikompres (PR #9). Di run `cdcb38c`, ukuran bundle tercatat: JS awal 165,2 KB gzip, CSS 10,9 KB gzip, font 0 KB, seluruh chunk JS 442,1 KB gzip. Angka TTI berubah-ubah antar-run di runner CI (run pembanding sebelumnya pada kode yang sama dengan `6bb3e72` mendapat 3037 ms), jadi satu run belum cukup untuk menyimpulkan perbaikan.
 
 Sejak 16 Des 2026 `test:perf` menjalankan Lighthouse 3 kali dan melaporkan run dengan TTI median; profil uji tidak diubah. Pada kode yang sama dengan `e896c21`, ketiga run CI 49626464345 mendapat 1957, 1948, dan 1950 ms, jadi angka 2828 ms sebelumnya adalah run yang kebetulan lambat. Target TTI diperketat menjadi ≤ 1000 ms atas permintaan pemilik proyek, dan target itu belum tercapai. Pada profil 4G lambat simulasi (RTT 150 ms, 1,6 Mbps, CPU 4×), halaman pertama baru tampil (FCP) sekitar 760 ms, dan JS awal 165,2 KB gzip butuh sekitar 0,8 detik lagi hanya untuk diunduh; tugas terakhir yang dihitung Lighthouse adalah evaluasi chunk React DOM (71 KB) dan komponen menu. Menunda pemanggilan akun dan unduhan menu sampai pemain meninggalkan layar pembuka tidak mengubah angka (median 1956 ms), jadi TTI 1 detik hanya mungkin bila sebagian besar JS awal dihapus, misalnya menu pembuka tanpa React, dan itu mengubah cara game dimuat.
+
+Sejak PR #22 (16 Des 2026) halaman `/` adalah layar pembuka berupa HTML statis dari `app/route.ts` dengan satu skrip kecil (`public/pembuka/pembuka.js`, sekitar 8,6 KB gzip) yang menggambar diorama bergerak, memutar tips, dan membuka game di `/main` saat SIAP ditekan. React dan kode menu baru diunduh di `/main`; selama itu tampil panel "Memuat game...", lalu menu terbuka tanpa menekan SIAP lagi. Kanvas diorama di layar pembuka digambar pada resolusi 1× supaya gambar pertama ringan, dan kode game diunduh lebih dulu sejak sentuhan pertama atau setelah 8 detik. Hasil `test:perf` di CI 49668753223: TTI 671, 621, dan 625 ms (median 625 ms), LCP 625 ms, TBT 0 ms, CLS 0, transfer awal 333 KB, skor Lighthouse 100; FPS bermain 60 (desktop) dan 35 (CPU 4×), rata-rata long task 59 ms, heap +0,7 MB, jadi 11 dari 11 metrik memenuhi target. Lighthouse kini mengukur layar pembuka, jadi metrik JS awal dihitung sebagai skrip pembuka ditambah JS awal `/main` (8,6 + 167,1 = 175,7 KB gzip, di bawah target 200 KB).
 
 ---
 
@@ -366,7 +368,7 @@ Sejak 16 Des 2026 `test:perf` menjalankan Lighthouse 3 kali dan melaporkan run d
 | INC-03 | pemeriksaan kode | satu nilai `localStorage` rusak mereset semua pengaturan | Rendah | **Selesai** (commit `88621ef`, tes `store-penyimpanan.test.ts`) |
 | INC-04 | CI `b5d4982`, 13 Des 2026 | 5 metrik kinerja di luar target: Lighthouse 78, TBT 1041 ms, transfer awal 1207 KB, TTI 7337 ms, long task 302 ms | Sedang | **Sebagian selesai**: Lighthouse, TBT, transfer awal, dan long task memenuhi target setelah perbaikan kinerja 13 dan 14 Des 2026. Lihat INC-06 untuk TTI |
 | INC-05 | analisis white box | jalur bintang skor tidak diuji dengan nilai pasti; cakupan cabang `scoring.ts` 72,72 % | Rendah | **Terbuka** (saran: tambah tes tabel keputusan untuk 6 jalur) |
-| INC-06 | CI `e8c03e0` dan `6bb3e72`, 13 Des 2026 | waktu sampai interaktif (4G simulasi) 3037 ms dan 3510 ms, target ≤ 2500 ms. Catatan pengembang menyebut 2051–2055 ms di run lokal dengan browser | Rendah | **Terbuka**: target sekarang ≤ 1000 ms; median 3 run 1950 ms di CI 49626464345 (16 Des 2026). Lihat §6.5 untuk penyebab |
+| INC-06 | CI `e8c03e0` dan `6bb3e72`, 13 Des 2026 | waktu sampai interaktif (4G simulasi) 3037 ms dan 3510 ms, target ≤ 2500 ms. Catatan pengembang menyebut 2051–2055 ms di run lokal dengan browser | Rendah | **Selesai**: median 3 run 625 ms di CI 49668753223 (PR #22, 16 Des 2026) setelah layar pembuka dibuat tanpa React; target ≤ 1000 ms. Lihat §6.5 |
 | INC-07 | analisis white box | modul baru (`peta-dunia`, `kesadaran-npc`, `cahaya`, `shadows`, `lib/skor`, `lib/admin`, dan sejak 15 Des juga `kampanye`, `suasana`, `pasangan-kerja`, `pintu-ruang`, `tembok-ruang`, `potret`, `kahoca`, `kampanye-store`) tidak masuk daftar cakupan `vitest.config.ts` | Rendah | **Terbuka** (saran: tambahkan ke daftar cakupan) |
 | INC-08 | CI `4ae6dd7` (main, run 49165606671) dan `92250dd` (run 49165591242, dua percobaan), 14 Des 2026 WITA | `test:layout` kasus "HUD, modal pertanyaan, event, telepon, rekap" gagal di cek kontras tombol modal event: rasio 1,25 sampai 2,66 (target 4,5:1), di `mobile-640` lalu `iphone-844`. Warna yang terbaca berbeda tiap run, sehingga kemungkinan terukur saat animasi modal belum selesai. Kode aplikasi sama dengan `e8c03e0` dan `6bb3e72` yang lulus | Sedang | **Tidak muncul** di run 49391044000 (`test:layout` 35 lulus, 1 dilewati). Tetap dipantau karena penyebabnya belum dipastikan di kode |
 
@@ -379,7 +381,7 @@ Riwayat run CI di cabang ini: `51922f7` gagal di uji tata letak (11 kasus), `529
 | Karakteristik | Sub-karakteristik yang diuji | Bukti | Penilaian |
 |---|---|---|---|
 | Kesesuaian fungsional | kelengkapan, ketepatan | 283 tes Vitest, 56 kasus E2E, 74 kasus black box di §3 | Baik: semua lulus |
-| Efisiensi kinerja | perilaku waktu, pemakaian sumber daya | §6.5: Lighthouse 100, FPS 60 / 46, heap +0,8 MB, JS awal 165,2 KB, transfer awal 626 KB | Baik, kecuali waktu sampai interaktif di simulasi 4G (median 1950 ms, target 1000 ms) |
+| Efisiensi kinerja | perilaku waktu, pemakaian sumber daya | §6.5: Lighthouse 100, FPS 60 / 46, heap +0,8 MB, JS awal 165,2 KB, transfer awal 626 KB | Baik; waktu sampai interaktif di simulasi 4G median 625 ms (target 1000 ms) |
 | Kompatibilitas | koeksistensi, interoperabilitas | 6 profil perangkat Playwright; API JSON standar | Baik |
 | Kemampuan interaksi (dulu *usability*) | operabilitas, perlindungan dari kesalahan, keterlibatan, inklusivitas | `test:layout` 35 lulus dan 1 dilewati di `cdcb38c` (teks ≥ 12 px, tanpa terpotong, kontras ≥ 4,5:1, axe), tutorial bisa diselesaikan | Baik; cek kontras modal event pernah tidak stabil (INC-08) dan lulus di run terbaru |
 | Keandalan | kematangan, toleransi kesalahan | bot 10/10, game tetap jalan tanpa Supabase, layanan gagal-tertutup 503, `localStorage` rusak tidak mereset semua, aset gagal dicoba ulang dengan gambar cadangan | Baik |
