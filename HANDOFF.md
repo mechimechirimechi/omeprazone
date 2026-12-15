@@ -73,7 +73,7 @@ Pekerjaan di atas awalnya di-push ke branch lama `audit/mobile-lab-auth` (tertin
 - File diubah: `components/HpModal.tsx`, `components/LabRacikModal.tsx`, `lib/game/engine.ts`, `lib/game/resep-progress.ts`, `lib/store/game-store.ts`, `lib/i18n/id.ts`, `app/globals.css`, `tests/unit/buku-resep-hp.test.ts`.
 
 ### Belum selesai
-- Dikerjakan bagian lain: menu pembuka tanpa React, menu Status di HP, layar putih/hitam/stuck.
+- Menu Status di HP dan layar putih/hitam/stuck selesai di PR #19; menu pembuka tanpa React selesai di PR #22 (lihat bagian di bawah).
 - Daftar tunggu: desain ulang Figma (menunggu kabar Mechi).
 
 ---
@@ -89,12 +89,32 @@ Pekerjaan di atas awalnya di-push ke branch lama `audit/mobile-lab-auth` (tertin
 - Batas pendaftaran per IP sengaja DIHAPUS (permintaan Mechi, 16 Des): game diuji satu kelas dari jaringan sekolah yang sama. Jangan pasang lagi tanpa kata Mechi.
 - IP dinormalisasi (IPv6 per awalan /64) untuk batas login per IP.
 - Login: selain batas per IP dan per username per 15 menit, kini ada batas gagal harian per username.
-- Batas login per IP (30 percobaan per 15 menit) masih berlaku dan bisa menahan satu kelas yang login bersamaan dari satu IP; belum diubah, menunggu keputusan Mechi.
+- Batas login per jaringan dinaikkan ke 200 percobaan per 15 menit dan batas kiriman skor seluruh server ke 120 per menit (atas persetujuan Mechi), supaya satu kelas di wifi sekolah bisa login dan selesai bersamaan. Batas per akun tetap.
 - Angka batas ada di `lib/auth/konfigurasi.ts` (`BATAS_AUTH`). Tes di `tests/security/api.test.ts`.
 
 ### Belum selesai / langkah pemilik
 - Matikan "Allow new users to sign up" di Supabase (README bagian 6.0 langkah 4).
 - Tidak ada migrasi Supabase baru untuk pekerjaan ini.
+
+---
+
+## Layar pembuka tanpa React — 16 Des 2026 (PR #22)
+
+### Sudah selesai
+- `/` sekarang HTML statis dari `app/route.ts` (CSP nonce dari `proxy.ts`, `Cache-Control: no-store`). Game pindah ke `app/main/page.tsx` (`/main`).
+- Skrip layar pembuka ada di `lib/pembuka/pembuka.ts` dan dibangun ke `public/pembuka/pembuka.js` oleh `scripts/bangun-pembuka.mjs` (dijalankan otomatis oleh `predev` dan `prebuild`). Skrip ini memakai `vite` yang sudah ikut terpasang bersama `vitest`; tidak ada dependensi baru. `public/pembuka/` diabaikan git.
+- Kode diorama lobi dipindah ke `lib/game/diorama-lobi.ts` (`mulaiDiorama`); `LobbyDioramaCanvas` tinggal pembungkus React. Di layar pembuka kanvas digambar 1× resolusi.
+- Tombol SIAP menyimpan tanda `omz_dari_pembuka` di sessionStorage (`lib/pembuka/sinyal.ts`), lalu `LoadingScreen` membuka menu sendiri setelah shift siap. Membuka `/main` langsung tetap meminta SIAP.
+- Posisi diorama dibawa ke `/main` lewat sessionStorage `omz_diorama_v1` (berlaku 30 detik).
+- Kode game diunduh lebih dulu (`<link rel=prefetch>`) sejak sentuhan pertama, saat tombol SIAP disorot, atau setelah 8 detik.
+- Service worker v8 menyimpan `/main` dan `/pembuka/pembuka.js` untuk mode offline.
+- Tes: `tests/e2e/pembuka.spec.ts` baru; `tests/helpers.ts`, tes tata letak, tes header keamanan, dan `scripts/perf.mjs` mengikuti alur baru.
+- `test:perf`: TTI median 625 ms (target ≤ 1000 ms).
+
+### Catatan
+- Layar pembuka tidak punya tombol layar penuh; tombol itu tetap ada di menu.
+- Judul di layar pembuka memakai huruf monospace bawaan sistem, bukan Silkscreen, supaya tidak perlu mengunduh font.
+- Di iPhone, musik menu baru mulai setelah sentuhan pertama di `/main` (aturan putar otomatis browser).
 
 ---
 

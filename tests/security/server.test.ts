@@ -41,8 +41,8 @@ afterAll(() => {
 const asal = { Origin: BASE, "Content-Type": "application/json" };
 
 describe.skipIf(!ADA_BUILD)("server produksi (butuh `npm run build`)", () => {
-  it("halaman: CSP ketat ber-nonce + header keamanan", async () => {
-    const r = await fetch(`${BASE}/`);
+  it.each(["/", "/main"])("halaman %s: CSP ketat ber-nonce + header keamanan", async (jalur) => {
+    const r = await fetch(`${BASE}${jalur}`);
     expect(r.status).toBe(200);
     const csp = r.headers.get("content-security-policy") ?? "";
     for (const d of [
@@ -75,7 +75,7 @@ describe.skipIf(!ADA_BUILD)("server produksi (butuh `npm run build`)", () => {
     expect(skrip.length).toBeGreaterThan(0);
     for (const tag of skrip) expect(tag).toContain(`nonce="${nonce}"`);
     // Nonce berbeda di setiap permintaan
-    const r2 = await fetch(`${BASE}/`);
+    const r2 = await fetch(`${BASE}${jalur}`);
     expect(r2.headers.get("content-security-policy")).not.toBe(csp);
   });
 

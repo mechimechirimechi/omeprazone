@@ -97,9 +97,9 @@ describe("daftar & masuk", () => {
 
   it("brute force dibatasi per IP lintas username", async () => {
     let terakhir = 0;
-    for (let i = 0; i < 31; i++) terakhir = (await masuk(`akun_${i}`, "apa saja boleh 123", "10.3.3.3")).status;
+    for (let i = 0; i <= BATAS_AUTH.loginPerIp.maks; i++) terakhir = (await masuk(`akun_${i}`, "apa saja boleh 123", "10.3.3.3")).status;
     expect(terakhir).toBe(429);
-  });
+   }, 60_000);
 
   it("tanpa batas pendaftaran per IP: satu kelas di jaringan sekolah yang sama bisa mendaftar bersamaan", async () => {
     for (let i = 0; i < 40; i++) expect((await daftar(`murid_${i}`, PW, "10.4.4.4")).status).toBe(201);
@@ -150,7 +150,7 @@ describe("daftar & masuk", () => {
     expect(terakhir).toBe(429);
     // /64 tetangga dihitung terpisah.
     expect((await masuk("tak_ada_lain", "apa saja boleh 123", "2001:db8:1:3::1")).status).toBe(401);
-  });
+   }, 60_000);
 
   it("gagal login per username juga dibatasi harian (tebakan pelan sepanjang hari)", async () => {
     await daftar("apoteker_pelan", PW, "10.10.0.1");
