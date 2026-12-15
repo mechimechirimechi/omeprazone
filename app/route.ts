@@ -39,8 +39,8 @@ h1{margin:0;font:700 24px/1.1 ui-monospace,"Courier New",monospace;letter-spacin
 .bar{height:10px;margin-top:4px;border:2px solid var(--ink);background:#1a275f;overflow:hidden}
 .bar span{display:block;width:40%;height:100%;background:repeating-linear-gradient(90deg,var(--mint) 0 12px,var(--mint-hi) 12px 14px);animation:jalan 1.1s steps(11,end) infinite}
 [hidden]{display:none!important}
-@keyframes turun{from{transform:translateY(-12px);opacity:0}}
-@keyframes naik{from{transform:translateY(12px);opacity:0}}
+@keyframes turun{from{transform:translateY(-12px)}}
+@keyframes naik{from{transform:translateY(12px)}}
 @keyframes jalan{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
 @media (min-width:640px){
 .lapis{padding:12px}
@@ -65,7 +65,6 @@ export function GET(request: Request) {
 <title>${esc(GAME_TITLE)}</title>
 <link rel="icon" href="/favicon.ico?v=2" sizes="64x64" type="image/x-icon">
 <link rel="apple-touch-icon" href="/assets/ui/icon-192.png?v=2">
-<link rel="manifest" href="/manifest.webmanifest">
 <link rel="preload" as="image" href="/assets/tiles/hospital-tileset.webp">
 <style>${GAYA}</style>
 </head><body>
