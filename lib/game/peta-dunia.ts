@@ -37,6 +37,70 @@ export const PINTU_GABUNGAN: readonly PintuPenghubung[] = [
   { a: "kasir", b: "vas", arah: "tegak", posisi: [12, 13] },
 ];
 
+/**
+ * Pintu masuk gedung dari luar: di dinding selatan Unit VAS, dekat jalur drive-thru.
+ * Pasien Kasir datang dari luar lewat pintu ini, menyeberang jalur drive-thru, lalu naik ke
+ * ruang tunggu Kasir. Pemain tidak bisa keluar lewat pintu ini (hanya rute pasien yang membukanya).
+ */
+export const PINTU_LUAR = {
+  role: "vas" as RoleId,
+  /** Kolom celah pintu di dinding selatan (2 tile, dua daun). */
+  posisi: [9, 10] as readonly number[],
+  /**
+   * Tile lokal ruangan pintu yang dihindari rute pasien: mobil drive-thru dan sisinya, serta
+   * tile tepat di kiri meja drive-thru (pasien memutar lewat depan kursi merah).
+   */
+  hindari: [
+    { col: 12, row: 8 },
+    { col: 13, row: 8 },
+    { col: 14, row: 8 },
+    { col: 12, row: 9 },
+    { col: 13, row: 9 },
+    { col: 14, row: 9 },
+    { col: 10, row: 7 },
+  ] as readonly GridPoint[],
+} as const;
+
+/**
+ * Rute pasien dari luar gedung ke `tujuan` (koordinat ruangan aktif): mulai dua tile di luar
+ * dinding selatan, lewat pintu luar kolom `kolomPintu` (kolom lokal ruangan pintu), lalu A*
+ * di peta gabungan. Titik pertama adalah titik muncul di luar gedung. `hindariTambahan` (koordinat
+ * ruangan aktif) ikut diblokir. Kosong bila tak terjangkau.
+ */
+export function ruteDariLuarGedung(
+  peta: PetaDunia,
+  kolomPintu: number,
+  tujuan: GridPoint,
+  hindariTambahan: readonly GridPoint[] = [],
+): GridPoint[] {
+  const { gridRows } = CANVAS_BALANCE;
+  const r = peta.ruang.find((x) => x.role === PINTU_LUAR.role);
+  if (!r || !PINTU_LUAR.posisi.includes(kolomPintu)) return [];
+  const walk = peta.walkable.map((baris) => [...baris]);
+  const set = (col: number, row: number, nilai: boolean) => {
+    const baris = walk[row - peta.row0];
+    if (baris && col - peta.col0 >= 0 && col - peta.col0 < baris.length) baris[col - peta.col0] = nilai;
+  };
+  for (const t of PINTU_LUAR.hindari) set(t.col + r.ox, t.row + r.oy, false);
+  for (const t of hindariTambahan) set(t.col, t.row, false);
+  const col = kolomPintu + r.ox;
+  const barisPintu = r.oy + gridRows - 1;
+  set(col, barisPintu, true);
+  const dalam = findPathAStar(
+    walk,
+    { col: col - peta.col0, row: barisPintu - peta.row0 },
+    { col: tujuan.col - peta.col0, row: tujuan.row - peta.row0 },
+  ).map((p) => ({ col: p.col + peta.col0, row: p.row + peta.row0 }));
+  const akhir = dalam.at(-1);
+  if (!akhir || akhir.col !== tujuan.col || akhir.row !== tujuan.row) return [];
+  return [
+    { col, row: barisPintu + 2 },
+    { col, row: barisPintu + 1 },
+    { col, row: barisPintu },
+    ...dalam,
+  ];
+}
+
 export interface RuangDunia {
   role: RoleId;
   layout: RoleRoomLayout;

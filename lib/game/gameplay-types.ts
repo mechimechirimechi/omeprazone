@@ -376,7 +376,19 @@ export interface RoleSessionController {
   getKirimanLintasRuang?(): KirimanLintasRuang | null;
   /** Kurir selesai menaruh satu paket kiriman di permukaan tujuan. */
   terimaKirimanLintasRuang?(): void;
+  /**
+   * Opsional (Kasir, peta gabungan): pasien datang dari luar gedung lewat pintu luar lalu masuk ke
+   * ruang tunggu, dan pulang lewat jalan yang sama. `buatRute` memberi rute dari titik muncul di luar
+   * gedung ke `tujuan` (koordinat ruangan aktif), atau kosong bila tak terjangkau.
+   */
+  aturRuteLuarGedung?(buatRute: BuatRuteLuarGedung): void;
 }
+
+/** Rute dari luar gedung ke `tujuan`; `hindari` ikut diblokir (koordinat ruangan aktif). */
+export type BuatRuteLuarGedung = (
+  tujuan: GridPoint,
+  hindari?: readonly GridPoint[],
+) => GridPoint[];
 
 /** Permintaan antar barang ke ruangan aktif (koordinat ruangan aktif). */
 export interface KirimanLintasRuang {

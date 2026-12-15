@@ -116,6 +116,8 @@ import {
   cariJalurDunia,
   geserStasiun,
   periksaAksesStasiun,
+  PINTU_LUAR,
+  ruteDariLuarGedung,
   type PetaDunia,
   type RuangDunia,
   ruangDiTile,
@@ -658,7 +660,14 @@ export class PharmacyGameEngine {
       this.difficulty,
     );
     // Di peta gabungan kiriman Gudang dibawa kurir dari Unit VAS lewat pintu (tidak ada kurir kembar)
-    if (this.petaDunia) this.roleController.aktifkanKurirLintasRuang?.();
+    if (this.petaDunia) {
+      this.roleController.aktifkanKurirLintasRuang?.();
+      const peta = this.petaDunia;
+      const kolomPintuLuar = PINTU_LUAR.posisi[0] ?? 9;
+      this.roleController.aturRuteLuarGedung?.((tujuan, hindari) =>
+        ruteDariLuarGedung(peta, kolomPintuLuar, tujuan, hindari),
+      );
+    }
     this.stats = createInitialStats();
 
     const interactables = buildRoomInteractableRegistry(this.layout.stations);
@@ -5317,7 +5326,8 @@ export class PharmacyGameEngine {
         if (ganda) hasil.push({ pintu, engselX: x, engselY: gridOffsetY + akhir, tutupX: 0, tutupY: -1, panjang, tinggi });
       } else {
         const y = gridOffsetY + pintu.garis * tileSize;
-        const tinggi = TEMBOK_BALANCE.tinggiPintuUtara;
+        // Pintu luar di tembok bawah yang rendah: daun setinggi tembok itu
+        const tinggi = pintu.luar ? TEMBOK_BALANCE.tinggi : TEMBOK_BALANCE.tinggiPintuUtara;
         hasil.push({ pintu, engselX: awal, engselY: y, tutupX: 1, tutupY: 0, panjang, tinggi });
         if (ganda) hasil.push({ pintu, engselX: akhir, engselY: y, tutupX: -1, tutupY: 0, panjang, tinggi });
       }

@@ -442,6 +442,10 @@ export const SEAT_ANIM_BALANCE = {
 
 export const KASIR_BALANCE = {
   maxQueueSize: 6,
+  /** Pasien datang/pulang lewat pintu luar gedung (Unit VAS): jalan sedikit lebih cepat di rute luar. */
+  pintuLuar: {
+    kaliKecepatanJalan: 1.5,
+  },
   shelfGridSize: 9,
   initialSpawnDelaySeconds: 1.0,
   secondPatientSpawnDelaySeconds: 2.2,

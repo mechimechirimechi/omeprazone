@@ -4,7 +4,7 @@
  * Pintu hanya visual; tile pintu tetap bisa dilalui sehingga jalur NPC tidak bergantung padanya.
  */
 import { CANVAS_BALANCE } from "./balance";
-import { PINTU_GABUNGAN, type PetaDunia } from "./peta-dunia";
+import { PINTU_GABUNGAN, PINTU_LUAR, type PetaDunia } from "./peta-dunia";
 
 export const PINTU_BALANCE = {
   /** Detik untuk membuka penuh / menutup penuh. */
@@ -31,6 +31,8 @@ export interface PintuDunia {
   /** Arah daun membuka: +1 ke kanan/bawah, -1 ke kiri/atas. */
   sisi: 1 | -1;
   sisaJeda: number;
+  /** Pintu luar gedung (di tembok bawah yang rendah), bukan pintu antar ruangan. */
+  luar?: boolean;
 }
 
 export interface TitikAktor {
@@ -40,7 +42,7 @@ export interface TitikAktor {
 }
 
 export function bangunPintuDunia(peta: PetaDunia): PintuDunia[] {
-  const { gridCols } = CANVAS_BALANCE;
+  const { gridCols, gridRows } = CANVAS_BALANCE;
   const hasil: PintuDunia[] = [];
   for (const p of PINTU_GABUNGAN) {
     const ra = peta.ruang.find((r) => r.role === p.a);
@@ -72,6 +74,22 @@ export function bangunPintuDunia(peta: PetaDunia): PintuDunia[] {
         sisaJeda: 0,
       });
     }
+  }
+  // Pintu luar gedung di tembok bawah Unit VAS (pasien datang & pulang lewat sini)
+  const rl = peta.ruang.find((r) => r.role === PINTU_LUAR.role);
+  if (rl && PINTU_LUAR.posisi.length > 0) {
+    hasil.push({
+      id: `luar-${PINTU_LUAR.role}`,
+      arah: "tegak",
+      // Di muka tembok bawah (sedikit di atas garis luar ruangan)
+      garis: rl.oy + gridRows - 0.05,
+      awal: rl.ox + Math.min(...PINTU_LUAR.posisi),
+      akhir: rl.ox + Math.max(...PINTU_LUAR.posisi) + 1,
+      bukaan: 0,
+      sisi: -1,
+      sisaJeda: 0,
+      luar: true,
+    });
   }
   return hasil;
 }
