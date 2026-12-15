@@ -608,7 +608,7 @@ export function LabRacikModal({
                     }}
                     className={`min-h-11 text-xs ${
                       takarPas
-                        ? "shadow-[0_0_0_2px_var(--px-gold)] motion-safe:animate-pulse"
+                        ? "px-sorot"
                         : ""
                     }`}
                   >
@@ -896,7 +896,7 @@ function TahapAmbil({
                 <span
                   className={`font-pixel-num shrink-0 border border-[var(--px-ink)] px-1 text-xs font-bold ${
                     giliranSekarang
-                      ? "bg-[var(--px-gold-hi)] text-[var(--px-ink)] motion-safe:animate-pulse"
+                      ? "px-sorot bg-[var(--px-gold-hi)] text-[var(--px-ink)]"
                       : "bg-[var(--px-sterile)] text-[var(--px-ink)]"
                   }`}
                 >

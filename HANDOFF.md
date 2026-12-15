@@ -67,6 +67,11 @@ Pekerjaan di atas awalnya di-push ke branch lama `audit/mobile-lab-auth` (tertin
 - Label langkah Lab Racik boleh turun baris agar tidak terpotong di layar sempit.
 - File diubah: `app/globals.css`, `components/*.tsx`, `components/ui/*.tsx`.
 
+### Buku Resep terbuka bertahap (PR #17) & petunjuk Lab Racik (PR #18), sudah di `main`
+- Buku Resep di HP: resep yang belum terbuka tampil terkunci dengan syarat pencapaiannya; resep pesanan racikan aktif selalu terbaca dan dipin paling atas; ada penghitung "n/total resep terbuka". Memakai progres resep yang sudah ada (`player_progress.unlocked_recipes`), tanpa migrasi.
+- Lab Racik: pita petunjuk menampilkan "Langkah n/4", satu kalimat aksi singkat, dan progres langkah (bahan diambil, bahan ditakar, persen homogen, wadah + etiket). Bahan giliran berikutnya dan tombol Takaran pas diberi cincin emas berdenyut (`.px-sorot`).
+- File diubah: `components/HpModal.tsx`, `components/LabRacikModal.tsx`, `lib/game/engine.ts`, `lib/game/resep-progress.ts`, `lib/store/game-store.ts`, `lib/i18n/id.ts`, `app/globals.css`, `tests/unit/buku-resep-hp.test.ts`.
+
 ### Belum selesai
-- Uji ulang UX racik obat terhadap spesifikasi.
-- Database Buku Resep: `HpModal` saat ini membaca resep statis dari `lib/game/recipes.ts`; tabel `player_progress.unlocked_recipes` sudah ada. Perubahan database apa yang dibutuhkan masih menunggu keputusan Mechi; migrasi Supabase selalu dijalankan Mechi sendiri.
+- Dikerjakan bagian lain: menu pembuka tanpa React, menu Status di HP, layar putih/hitam/stuck.
+- Daftar tunggu: desain ulang Figma (menunggu kabar Mechi), audit keamanan.
