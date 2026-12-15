@@ -4,13 +4,14 @@
  */
 import type { SimpananKampanye } from "@/lib/game/kampanye";
 import type { ProgresResep } from "@/lib/game/resep-progress";
+import { fetchBatas } from "@/lib/jaringan/fetch-batas";
 
 export type HasilAkun =
   | { ok: true; username: string | null }
   | { ok: false; status: number; pesan: string | null };
 
 async function panggil(url: string, init?: RequestInit): Promise<{ status: number; json: Record<string, unknown> }> {
-  const res = await fetch(url, {
+  const res = await fetchBatas(url, {
     ...init,
     credentials: "same-origin",
     cache: "no-store",

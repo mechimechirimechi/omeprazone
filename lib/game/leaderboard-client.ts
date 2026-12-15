@@ -1,3 +1,4 @@
+import { fetchBatas } from "@/lib/jaringan/fetch-batas";
 import { isE2eMode } from "./e2e";
 import type { EarlyGameOverReason } from "./stats";
 import type {
@@ -73,7 +74,7 @@ export async function fetchShiftSessionToken(
       difficulty,
       length: shiftLength,
     });
-    const res = await fetch(`/api/scores?${params.toString()}`, {
+    const res = await fetchBatas(`/api/scores?${params.toString()}`, {
       method: "GET",
       cache: "no-store",
     });
@@ -194,7 +195,7 @@ export async function fetchLeaderboardScores(
       difficulty,
       length: shiftLength,
     });
-    const res = await fetch(`/api/scores?${params.toString()}`, {
+    const res = await fetchBatas(`/api/scores?${params.toString()}`, {
       method: "GET",
       cache: "no-store",
     });
@@ -266,7 +267,7 @@ export async function submitLeaderboardScore(
   }
 
   try {
-    const res = await fetch("/api/scores", {
+    const res = await fetchBatas("/api/scores", {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },

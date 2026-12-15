@@ -156,21 +156,25 @@ export function ShiftSetup() {
       if (!vp.ok) return setGalatNama(pesanPassword(vp.alasan, g));
       if (pw !== pw2) return setGalatNama(g.passwordTidakSama);
       setSibuk(true);
-      const h = await daftarAkun(vu.username, pw);
-      setSibuk(false);
-      if (!h.ok) {
+      try {
+        const h = await daftarAkun(vu.username, pw);
+        if (!h.ok) {
+          setPw("");
+          setPw2("");
+          return setGalatNama(pesanServer(h, g));
+        }
+        const akhir = h.username ?? vu.username;
         setPw("");
         setPw2("");
-        return setGalatNama(pesanServer(h, g));
+        setBuatAkun(false);
+        setNamaPemain(akhir);
+        saveLastPlayerName(akhir);
+        // Sinkron simpanan akun tidak boleh menahan langkah berikutnya bila jaringan lambat.
+        void setAkunMasuk(akhir);
+        return majuLangkah();
+      } finally {
+        setSibuk(false);
       }
-      const akhir = h.username ?? vu.username;
-      setPw("");
-      setPw2("");
-      setBuatAkun(false);
-      setNamaPemain(akhir);
-      saveLastPlayerName(akhir);
-      await setAkunMasuk(akhir);
-      return majuLangkah();
     }
     setNamaPemain(nama);
     saveLastPlayerName(nama);
@@ -712,7 +716,15 @@ function LayarBersiap({
     let asetSiap = false;
     let batal = false;
     let rafId = 0;
-    void percepatAsetTertunda().then(() => {
+    // Tunggu aset DAN kode layar permainan, supaya sesudah bilah penuh tidak ada layar kosong
+    // selagi kode GameStage masih diunduh. Keduanya dibatasi waktu agar tidak pernah macet.
+    void Promise.all([
+      percepatAsetTertunda(),
+      Promise.race([
+        import("./GameStage").catch(() => undefined),
+        new Promise((r) => window.setTimeout(r, 10_000)),
+      ]),
+    ]).then(() => {
       asetSiap = true;
     });
     const langkah = () => {

@@ -13,15 +13,51 @@ import { AnimatedBrowserIcon } from "./AnimatedBrowserIcon";
 import { LoadingScreen } from "./LoadingScreen";
 import { LobbyDioramaCanvas } from "./LobbyDioramaCanvas";
 import { OrientationGuard } from "./OrientationGuard";
+import { PenjagaGalat, TandaMemuat } from "./PenjagaGalat";
 import { TiraiTransisi } from "./TiraiTransisi";
 
 // Dimuat malas: hanya layar pembuka & kanvas latar yang masuk JS awal untuk hidrasi cepat;
 // MainMenu, ShiftSetup, MenuModals, GameStage, dan framer-motion menyusul sesudah pembuka tampil.
-const MainMenu = dynamic(() => import("./MainMenu").then((x) => x.MainMenu), { ssr: false });
-const MotionHost = dynamic(() => import("./MotionHost").then((x) => x.MotionHost), { ssr: false });
-const GameStage = dynamic(() => import("./GameStage").then((x) => x.GameStage), { ssr: false });
-const MenuModals = dynamic(() => import("./MenuModals").then((x) => x.MenuModals), { ssr: false });
-const ShiftSetup = dynamic(() => import("./ShiftSetup").then((x) => x.ShiftSetup), { ssr: false });
+// Unduhan kode yang gagal (jaringan HP putus-sambung) dicoba sekali lagi sebelum diserahkan ke
+// PenjagaGalat; selama diunduh tampil tanda "Memuat…" alih-alih layar kosong.
+function denganUlang<T>(muat: () => Promise<T>): () => Promise<T> {
+  return () =>
+    muat().catch(
+      () =>
+        new Promise<T>((ok, gagal) =>
+          setTimeout(() => muat().then(ok, gagal), 800),
+        ),
+    );
+}
+const MainMenu = dynamic(
+  denganUlang(() => import("./MainMenu").then((x) => x.MainMenu)),
+  {
+    ssr: false,
+    loading: () => <TandaMemuat />,
+  },
+);
+const MotionHost = dynamic(
+  denganUlang(() => import("./MotionHost").then((x) => x.MotionHost)),
+  { ssr: false },
+);
+const GameStage = dynamic(
+  denganUlang(() => import("./GameStage").then((x) => x.GameStage)),
+  {
+    ssr: false,
+    loading: () => <TandaMemuat />,
+  },
+);
+const MenuModals = dynamic(
+  denganUlang(() => import("./MenuModals").then((x) => x.MenuModals)),
+  { ssr: false },
+);
+const ShiftSetup = dynamic(
+  denganUlang(() => import("./ShiftSetup").then((x) => x.ShiftSetup)),
+  {
+    ssr: false,
+    loading: () => <TandaMemuat />,
+  },
+);
 
 // Latar diorama tidak ikut dirender ulang setiap kali komponen akar berubah (TTI menu, D-47).
 const DioramaLatar = memo(LobbyDioramaCanvas);
@@ -101,7 +137,9 @@ export function GameClientApp() {
   const sudahLewatPembuka = screen !== "loading";
   useEffect(() => {
     if (!sudahLewatPembuka) return;
-    void import("@/lib/game/assets").then(({ mulaiAsetGame }) => mulaiAsetGame());
+    void import("@/lib/game/assets").then(({ mulaiAsetGame }) =>
+      mulaiAsetGame(),
+    );
     if (
       process.env.NODE_ENV === "production" &&
       typeof window !== "undefined" &&
@@ -192,23 +230,35 @@ export function GameClientApp() {
         </Suspense>
       )}
 
-      {screen === "loading" && (
-        <Suspense fallback={null}>
-          <LoadingScreen />
-        </Suspense>
-      )}
-      {screen === "menu" && (
-        <Suspense fallback={null}>
-          <MainMenu />
-        </Suspense>
-      )}
-      {perluMotion ? (
-        <MotionHost>
-          {screen === "setup" && <ShiftSetup />}
-          {screen === "playing" && <GameStage assetRegistry={assetRegistry} />}
-          {activeModal !== "none" && activeModal !== "ponsel" && <MenuModals />}
-        </MotionHost>
-      ) : null}
+      <PenjagaGalat
+        onPulihkan={() => {
+          const s = useGameStore.getState();
+          s.setActiveModal("none");
+          s.setScreen("menu");
+        }}
+      >
+        {screen === "loading" && (
+          <Suspense fallback={null}>
+            <LoadingScreen />
+          </Suspense>
+        )}
+        {screen === "menu" && (
+          <Suspense fallback={null}>
+            <MainMenu />
+          </Suspense>
+        )}
+        {perluMotion ? (
+          <MotionHost>
+            {screen === "setup" && <ShiftSetup />}
+            {screen === "playing" && (
+              <GameStage assetRegistry={assetRegistry} />
+            )}
+            {activeModal !== "none" && activeModal !== "ponsel" && (
+              <MenuModals />
+            )}
+          </MotionHost>
+        ) : null}
+      </PenjagaGalat>
       <TiraiTransisi />
     </div>
   );
