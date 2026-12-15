@@ -24,7 +24,7 @@ function Baris<T extends string>({
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">
       <span className="text-sm font-bold text-[var(--px-ink)]">{label}</span>
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap gap-1">
         {pilihan.map((p) => (
           <PixelButton
             key={p.id}
@@ -47,8 +47,8 @@ export function TouchSettingsPanel() {
   const s = useKontrolSentuh();
   const langkah = 0.1;
   return (
-    <div className="px-inset space-y-2.5 p-3" data-ui="pengaturan-sentuh">
-      <div className="flex items-center gap-1.5 text-sm font-bold text-[var(--px-slate-shad)]">
+    <div className="px-inset space-y-2 p-3" data-ui="pengaturan-sentuh">
+      <div className="flex items-center gap-1 text-sm font-bold text-[var(--px-slate-shad)]">
         <PixelIcon name="play" size={16} />
         <span>{t.judulPengaturan}</span>
       </div>
@@ -92,7 +92,7 @@ export function TouchSettingsPanel() {
       />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-sm font-bold text-[var(--px-ink)]">{t.opasitas}</span>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1">
           <PixelButton
             variant="secondary"
             aria-label={`${t.opasitas} −`}

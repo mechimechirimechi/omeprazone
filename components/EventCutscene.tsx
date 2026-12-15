@@ -188,7 +188,7 @@ export function EventCutscene({
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.16 }}
             data-ui="pilihan-event"
-            className="relative z-20 mr-2 mb-[10px] flex min-h-0 w-[min(600px,calc(100%-140px))] shrink flex-col gap-1.5 self-end overflow-x-hidden overflow-y-auto p-0.5 pr-1.5 pb-1.5 sm:w-[min(600px,calc(100%-230px))]"
+            className="relative z-20 mr-2 mb-[10px] flex min-h-0 w-[min(600px,calc(100%-140px))] shrink flex-col gap-1 self-end overflow-x-hidden overflow-y-auto p-1 pr-1 pb-1 sm:w-[min(600px,calc(100%-230px))]"
           >
             {modal.event.choices.map((ch, idx) => (
               <PixelButton
@@ -201,7 +201,7 @@ export function EventCutscene({
                 onClick={() => onChoose(ch.id)}
                 className="min-h-11 w-full text-xs sm:text-sm"
               >
-                <span className="font-pixel-num shrink-0 border border-[var(--px-ink)] bg-[var(--px-slate)] px-1.5 py-0.5 text-xs font-bold text-[var(--px-paper)]">
+                <span className="font-pixel-num shrink-0 border border-[var(--px-ink)] bg-[var(--px-slate)] px-1 py-1 text-xs font-bold text-[var(--px-paper)]">
                   {idx + 1}
                 </span>
                 <span className="leading-snug">{ch.label}</span>
@@ -218,11 +218,11 @@ export function EventCutscene({
           onClick={finish}
           className="relative shrink-0 cursor-pointer border-4 border-[var(--px-ink)] bg-[var(--px-ink-dark)]/95 shadow-[0_0_0_2px_var(--px-gold),6px_6px_0_var(--px-ink)] pl-[128px] sm:pl-[214px]"
         >
-          <div className="absolute -top-4 left-[136px] flex items-center gap-1.5 sm:left-[222px]">
-            <span className="border-2 border-[var(--px-ink)] bg-[var(--px-gold)] px-2 py-0.5 text-xs font-bold text-[var(--px-ink)] shadow-[2px_2px_0_var(--px-ink)]">
+          <div className="absolute -top-4 left-[136px] flex items-center gap-1 sm:left-[222px]">
+            <span className="border-2 border-[var(--px-ink)] bg-[var(--px-gold)] px-2 py-1 text-xs font-bold text-[var(--px-ink)] shadow-[2px_2px_0_var(--px-ink)]">
               {modal.speakerName}
             </span>
-            <span className="border-2 border-[var(--px-ink)] bg-[var(--px-red-shad)] px-1.5 py-0.5 text-xs font-bold text-[var(--px-gold-hi)]">
+            <span className="border-2 border-[var(--px-ink)] bg-[var(--px-red-shad)] px-1 py-1 text-xs font-bold text-[var(--px-gold-hi)]">
               {modal.event.badge}
             </span>
           </div>
@@ -230,7 +230,7 @@ export function EventCutscene({
             {modal.keterangan ? (
               <p
                 data-ui="keterangan-npc"
-                className="mb-0.5 text-xs leading-snug font-bold text-[var(--px-mint-hi)]"
+                className="mb-1 text-xs leading-snug font-bold text-[var(--px-mint-hi)]"
               >
                 {modal.keterangan}
               </p>
@@ -241,14 +241,14 @@ export function EventCutscene({
             {modal.visualSteps && modal.visualSteps.length > 0 ? (
               <div
                 data-ui="cutscene-ikon-strip"
-                className="mt-1.5 flex flex-wrap items-center gap-1.5"
+                className="mt-1 flex flex-wrap items-center gap-1"
               >
                 {modal.visualSteps.map((step, idx) => (
                   <span key={`${step.icon}-${step.label}`} className="flex items-center gap-1">
                     {idx > 0 ? (
                       <PixelIcon name="arrow-right" size={16} />
                     ) : null}
-                    <span className="inline-flex items-center gap-1.5 border-2 border-[var(--px-ink)] bg-[var(--px-slate-shad)] px-2 py-1 text-xs font-bold text-[var(--px-paper)]">
+                    <span className="inline-flex items-center gap-1 border-2 border-[var(--px-ink)] bg-[var(--px-slate-shad)] px-2 py-1 text-xs font-bold text-[var(--px-paper)]">
                       <PixelIcon name={step.icon as PixelIconName} size={16} />
                       <span>{step.label}</span>
                     </span>
@@ -257,7 +257,7 @@ export function EventCutscene({
               </div>
             ) : null}
             <p
-              className="mt-1.5 min-h-[2.4em] text-sm leading-relaxed text-[var(--px-paper)] sm:text-sm"
+              className="mt-1 min-h-[2.4em] text-sm leading-relaxed text-[var(--px-paper)] sm:text-sm"
               aria-label={fullText}
             >
               {fullText.slice(0, shown)}

@@ -176,13 +176,13 @@ export function HpModal({
             className="flex max-h-[92vh] w-full max-w-xl flex-col overflow-hidden border-4 border-[var(--px-ink)] bg-[#1A2234] text-left text-[var(--px-paper)] shadow-[0_0_0_2px_var(--px-mint),8px_8px_0_var(--px-ink)]"
           >
             {/* Bezel Atas HP */}
-            <div className="flex items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] bg-[#0F1422] px-3 py-1.5">
+            <div className="flex items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] bg-[#0F1422] px-3 py-1">
               <div className="flex min-w-0 items-center gap-2">
                 <PixelIcon name="phone" size={20} />
                 <span className="truncate text-sm font-bold text-[var(--px-mint-hi)]">
                   {h.judulHp}
                 </span>
-                <span className="border border-[var(--px-ink)] bg-[var(--px-mint)] px-1.5 py-0.5 text-xs font-bold text-[var(--px-ink)]">
+                <span className="border border-[var(--px-ink)] bg-[var(--px-mint)] px-1 py-1 text-xs font-bold text-[var(--px-ink)]">
                   {h.sinyal}
                 </span>
               </div>
@@ -199,7 +199,7 @@ export function HpModal({
             </div>
 
             {/* Menu Aplikasi HP: Buku Resep Online vs Tupoksi */}
-            <div className="grid grid-cols-2 gap-1.5 border-b-2 border-[var(--px-ink)] bg-[#141B2B] p-2">
+            <div className="grid grid-cols-2 gap-1 border-b-2 border-[var(--px-ink)] bg-[#141B2B] p-2">
               <PixelButton
                 variant={tab === "resep" ? "primary" : "slate"}
                 selected={tab === "resep"}
@@ -225,7 +225,7 @@ export function HpModal({
             {tab === "resep" ? (
               <>
                 {/* Bilah Cari & Filter Bentuk Icon-First */}
-                <div className="space-y-1.5 border-b-2 border-[var(--px-ink)] bg-[#1F2940] p-2">
+                <div className="space-y-1 border-b-2 border-[var(--px-ink)] bg-[#1F2940] p-2">
                   <input
                     type="search"
                     value={cari}
@@ -233,7 +233,7 @@ export function HpModal({
                     placeholder={h.cariPlaceholder}
                     aria-label={h.cariPlaceholder}
                     data-ui="hp-cari-resep"
-                    className="min-h-11 w-full border-2 border-[var(--px-ink)] bg-[var(--px-paper)] px-2.5 py-1.5 text-xs font-bold text-[var(--px-ink)] placeholder:text-[var(--px-ink-muted)]"
+                    className="min-h-11 w-full border-2 border-[var(--px-ink)] bg-[var(--px-paper)] px-2 py-1 text-xs font-bold text-[var(--px-ink)] placeholder:text-[var(--px-ink-muted)]"
                   />
                   <div className="grid grid-cols-4 gap-1">
                     {(
@@ -249,7 +249,7 @@ export function HpModal({
                         variant={filter === id ? "secondary" : "slate"}
                         selected={filter === id}
                         onClick={() => setFilter(id)}
-                        className="min-h-11 px-1.5 text-xs"
+                        className="min-h-11 px-1 text-xs"
                       >
                         <PixelIcon name={icon} size={16} />
                         <span className="truncate">{label}</span>
@@ -261,7 +261,7 @@ export function HpModal({
                 {/* Daftar Kartu Resep Icon-First (Perpustakaan Online) */}
                 <div
                   data-ui="hp-daftar-resep"
-                  className="min-h-0 flex-1 space-y-2 overflow-y-auto p-2.5"
+                  className="min-h-0 flex-1 space-y-2 overflow-y-auto p-2"
                 >
                   {daftarResep.length === 0 ? (
                     <p className="border-2 border-[var(--px-ink)] bg-[var(--px-paper)] p-3 text-center text-xs font-bold text-[var(--px-ink-muted)]">
@@ -278,15 +278,15 @@ export function HpModal({
                           data-ui="hp-kartu-resep"
                           data-resep={resep.id}
                           data-aktif={isTugas ? "true" : "false"}
-                          className={`space-y-1.5 border-2 border-[var(--px-ink)] p-2.5 text-[var(--px-ink)] ${
+                          className={`space-y-1 border-2 border-[var(--px-ink)] p-2 text-[var(--px-ink)] ${
                             isTugas
                               ? "bg-[#FFF6D6] shadow-[0_0_0_2px_var(--px-gold)]"
                               : "bg-[var(--px-paper)]"
                           }`}
                         >
                           {/* Baris Hasil Sediaan + Wadah */}
-                          <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-[var(--px-sterile-shad)] pb-1.5">
-                            <div className="flex min-w-0 items-center gap-1.5">
+                          <div className="flex flex-wrap items-center justify-between gap-1 border-b border-[var(--px-sterile-shad)] pb-1">
+                            <div className="flex min-w-0 items-center gap-1">
                               <PixelIcon
                                 name={ikonBentukSediaan(resep.bentuk)}
                                 size={20}
@@ -295,17 +295,17 @@ export function HpModal({
                                 {resep.nama}
                               </h3>
                               {kali > 1 ? (
-                                <span className="border border-[var(--px-ink)] bg-[var(--px-gold)] px-1 py-0.5 text-xs font-bold text-[var(--px-ink)]">
+                                <span className="border border-[var(--px-ink)] bg-[var(--px-gold)] px-1 py-1 text-xs font-bold text-[var(--px-ink)]">
                                   ×{kali}
                                 </span>
                               ) : null}
                               {isTugas ? (
-                                <span className="border border-[var(--px-ink)] bg-[var(--px-mint)] px-1.5 py-0.5 text-xs font-bold text-[var(--px-ink)]">
+                                <span className="border border-[var(--px-ink)] bg-[var(--px-mint)] px-1 py-1 text-xs font-bold text-[var(--px-ink)]">
                                   {h.sedangTugas}
                                 </span>
                               ) : null}
                             </div>
-                            <span className="inline-flex items-center gap-1 border border-[var(--px-ink)] bg-[var(--px-sterile)] px-1.5 py-0.5 text-xs font-bold text-[var(--px-ink)]">
+                            <span className="inline-flex items-center gap-1 border border-[var(--px-ink)] bg-[var(--px-sterile)] px-1 py-1 text-xs font-bold text-[var(--px-ink)]">
                               <PixelIcon name={ikonWadahSediaan(wadah)} size={16} />
                               <span>{tLab.wadah[wadah]}</span>
                             </span>
@@ -318,7 +318,7 @@ export function HpModal({
                                 {idx > 0 ? (
                                   <PixelIcon name="arrow-right" size={16} />
                                 ) : null}
-                                <span className="inline-flex items-center gap-1 border border-[var(--px-ink)] bg-white px-1.5 py-1 text-xs font-bold text-[var(--px-ink)]">
+                                <span className="inline-flex items-center gap-1 border border-[var(--px-ink)] bg-white px-1 py-1 text-xs font-bold text-[var(--px-ink)]">
                                   <span className="font-pixel-num bg-[var(--px-ink)] px-1 text-xs text-[var(--px-gold-hi)]">
                                     #{idx + 1}
                                   </span>
@@ -333,9 +333,9 @@ export function HpModal({
                           </div>
 
                           {/* Tag Jebakan Mirip & Peringatan Ringkas */}
-                          <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-xs">
+                          <div className="flex flex-wrap items-center gap-1 pt-1 text-xs">
                             {resep.jebakan.length > 0 ? (
-                              <span className="inline-flex items-center gap-1 border border-[var(--px-ink)] bg-[#FCE2DE] px-1.5 py-0.5 font-bold text-[#6E1A14]">
+                              <span className="inline-flex items-center gap-1 border border-[var(--px-ink)] bg-[#FCE2DE] px-1 py-1 font-bold text-[#6E1A14]">
                                 <PixelIcon name="alert" size={16} />
                                 <span>
                                   {h.jebakanLabel}:{" "}
@@ -346,7 +346,7 @@ export function HpModal({
                             {resep.peringatan.map((p) => (
                               <span
                                 key={p}
-                                className="inline-flex items-center gap-1 border border-[var(--px-ink)] bg-[var(--px-sterile)] px-1.5 py-0.5 font-bold text-[var(--px-ink)]"
+                                className="inline-flex items-center gap-1 border border-[var(--px-ink)] bg-[var(--px-sterile)] px-1 py-1 font-bold text-[var(--px-ink)]"
                               >
                                 <span>{h.peringatanSingkat[p]}</span>
                               </span>
@@ -361,15 +361,15 @@ export function HpModal({
             ) : (
               /* Aplikasi 2: Daftar Tupoksi Unit & Putar Ulang Cutscene */
               <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
-                <section className="space-y-1.5">
+                <section className="space-y-1">
                   <h3 className="text-xs font-bold text-[var(--px-mint-hi)]">
                     {h.tupoksiJudul} · {dict.roles[selectedRole].name}
                   </h3>
-                  <div className="grid grid-cols-2 gap-1.5">
+                  <div className="grid grid-cols-2 gap-1">
                     {tupoksiList.map((item) => (
                       <div
                         key={item.id}
-                        className={`flex items-center gap-2 border-2 border-[var(--px-ink)] px-2.5 py-2 text-xs font-bold text-[var(--px-ink)] ${
+                        className={`flex items-center gap-2 border-2 border-[var(--px-ink)] px-2 py-2 text-xs font-bold text-[var(--px-ink)] ${
                           item.done ? "bg-[var(--px-mint)]" : "bg-[var(--px-paper)]"
                         }`}
                       >
@@ -383,7 +383,7 @@ export function HpModal({
                   </div>
                 </section>
 
-                <section className="space-y-1.5">
+                <section className="space-y-1">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="text-xs font-bold text-[var(--px-gold-hi)]">
                       {h.panduanJudul}
@@ -404,7 +404,7 @@ export function HpModal({
                     </PixelButton>
                   </div>
 
-                  <div className="grid gap-1.5 sm:grid-cols-2">
+                  <div className="grid gap-1 sm:grid-cols-2">
                     <PixelButton
                       variant="primary"
                       sfxCue="confirm"

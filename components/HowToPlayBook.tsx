@@ -92,7 +92,7 @@ export function HowToPlayBook({ onClose, onStartTutorial }: HowToPlayBookProps) 
         </div>
 
         {/* Tab Icon-First */}
-        <div className="flex flex-wrap gap-1.5 border-b-2 border-[var(--px-ink)] bg-[var(--px-ink-dark)] p-2">
+        <div className="flex flex-wrap gap-1 border-b-2 border-[var(--px-ink)] bg-[var(--px-ink-dark)] p-2">
           <PixelButton
             variant={tab === "unit" ? "primary" : "slate"}
             selected={tab === "unit"}
@@ -129,7 +129,7 @@ export function HowToPlayBook({ onClose, onStartTutorial }: HowToPlayBookProps) 
               {ROLE_IDS.map((role) => (
                 <div
                   key={role}
-                  className="px-inset flex flex-col gap-1.5 p-2.5 text-[var(--px-ink)]"
+                  className="px-inset flex flex-col gap-1 p-2 text-[var(--px-ink)]"
                 >
                   <div className="text-xs font-bold text-[var(--px-slate-shad)]">
                     {dict.roles[role].name}
@@ -138,7 +138,7 @@ export function HowToPlayBook({ onClose, onStartTutorial }: HowToPlayBookProps) 
                     {dict.pengenalan.tupoksiUnit[role].map((step, i) => (
                       <span key={step.id} className="flex items-center gap-1">
                         {i > 0 ? <PixelIcon name="arrow-right" size={16} /> : null}
-                        <span className="inline-flex items-center gap-1 border border-[var(--px-ink)] bg-[var(--px-paper)] px-1.5 py-0.5 text-xs font-bold">
+                        <span className="inline-flex items-center gap-1 border border-[var(--px-ink)] bg-[var(--px-paper)] px-1 py-1 text-xs font-bold">
                           <PixelIcon name={step.icon as PixelIconName} size={16} />
                           <span>{step.label}</span>
                         </span>
@@ -187,7 +187,7 @@ export function HowToPlayBook({ onClose, onStartTutorial }: HowToPlayBookProps) 
                   ],
                 },
               ].map((card) => (
-                <div key={card.title} className="px-inset space-y-1.5 p-2.5">
+                <div key={card.title} className="px-inset space-y-1 p-2">
                   <div className="text-xs font-bold text-[var(--px-slate-shad)]">
                     {card.title}
                   </div>
@@ -195,7 +195,7 @@ export function HowToPlayBook({ onClose, onStartTutorial }: HowToPlayBookProps) 
                     {card.steps.map((s) => (
                       <span
                         key={s.label}
-                        className="inline-flex items-center gap-1 border border-[var(--px-ink)] bg-[var(--px-paper)] px-1.5 py-0.5 text-xs font-bold"
+                        className="inline-flex items-center gap-1 border border-[var(--px-ink)] bg-[var(--px-paper)] px-1 py-1 text-xs font-bold"
                       >
                         <PixelIcon name={s.icon} size={16} />
                         <span>{s.label}</span>
@@ -209,13 +209,13 @@ export function HowToPlayBook({ onClose, onStartTutorial }: HowToPlayBookProps) 
 
           {tab === "kontrol" ? (
             <div className="space-y-2">
-              <div className="grid gap-1.5 sm:grid-cols-2">
+              <div className="grid gap-1 sm:grid-cols-2">
                 {dict.controlsSummary.rows.map((r) => (
                   <div
                     key={r.keys}
-                    className="px-inset flex items-center justify-between gap-2 px-2.5 py-1.5 text-xs"
+                    className="px-inset flex items-center justify-between gap-2 px-2 py-1 text-xs"
                   >
-                    <span className="font-pixel-num border border-[var(--px-ink)] bg-[var(--px-sterile)] px-1.5 py-0.5 font-bold">
+                    <span className="font-pixel-num border border-[var(--px-ink)] bg-[var(--px-sterile)] px-1 py-1 font-bold">
                       {r.keys}
                     </span>
                     <span className="font-bold text-[var(--px-ink-muted)]">
@@ -229,13 +229,13 @@ export function HowToPlayBook({ onClose, onStartTutorial }: HowToPlayBookProps) 
                   <PixelIcon name="alert" size={16} />
                   <span>Gagal Dini:</span>
                 </span>
-                <span className="inline-flex items-center gap-1 border border-[var(--px-ink)] bg-[var(--px-paper)] px-1.5 py-0.5">
+                <span className="inline-flex items-center gap-1 border border-[var(--px-ink)] bg-[var(--px-paper)] px-1 py-1">
                   <PixelIcon name="tenaga" size={16} /> Tenaga 0
                 </span>
-                <span className="inline-flex items-center gap-1 border border-[var(--px-ink)] bg-[var(--px-paper)] px-1.5 py-0.5">
+                <span className="inline-flex items-center gap-1 border border-[var(--px-ink)] bg-[var(--px-paper)] px-1 py-1">
                   <PixelIcon name="moral" size={16} /> Moral 0
                 </span>
-                <span className="inline-flex items-center gap-1 border border-[var(--px-ink)] bg-[var(--px-paper)] px-1.5 py-0.5">
+                <span className="inline-flex items-center gap-1 border border-[var(--px-ink)] bg-[var(--px-paper)] px-1 py-1">
                   <PixelIcon name="kacau" size={16} /> Kacau 100
                 </span>
               </div>
@@ -243,14 +243,14 @@ export function HowToPlayBook({ onClose, onStartTutorial }: HowToPlayBookProps) 
           ) : null}
 
           {resetNotif ? (
-            <p className="mt-2 border-2 border-[var(--px-ink)] bg-[var(--px-mint)] px-2.5 py-1.5 text-xs font-bold text-[var(--px-ink)]">
+            <p className="mt-2 border-2 border-[var(--px-ink)] bg-[var(--px-mint)] px-2 py-1 text-xs font-bold text-[var(--px-ink)]">
               Cutscene pengenalan diaktifkan ulang untuk semua unit!
             </p>
           ) : null}
         </div>
 
         {/* Footer aksi */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-ink-dark)] p-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-ink-dark)] p-2">
           <PixelButton
             variant="secondary"
             sfxCue="confirm"

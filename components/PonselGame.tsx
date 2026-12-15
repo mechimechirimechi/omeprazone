@@ -295,7 +295,7 @@ export function PonselGame(props: PonselGameProps) {
         style={{ height: "min(40rem, 100%)" }}
       >
         {/* Kamera & speaker */}
-        <div className="mx-auto mb-1.5 flex shrink-0 items-center gap-1.5" aria-hidden="true">
+        <div className="mx-auto mb-1 flex shrink-0 items-center gap-1" aria-hidden="true">
           <span className="h-1.5 w-1.5 rounded-full bg-[#59a8ff]" />
           <span className="h-1 w-12 rounded-full bg-[#0f1638]" />
         </div>
@@ -305,11 +305,11 @@ export function PonselGame(props: PonselGameProps) {
           <div className="flex shrink-0 items-center justify-between bg-[var(--px-ink)] px-3 py-1 text-[11px] font-bold text-[var(--px-paper)]">
             <span className="font-pixel-num">{formatJam(hud.clockMinutes)}</span>
             <span>{cuaca}</span>
-            <span className="flex items-end gap-0.5" aria-label={t.sinyal}>
+            <span className="flex items-end gap-1" aria-label={t.sinyal}>
               {[3, 5, 7, 9].map((h) => (
                 <span key={h} className="w-1 bg-[var(--px-mint)]" style={{ height: `${h}px` }} />
               ))}
-              <span className="ml-1.5 inline-block h-2 w-4 border border-[var(--px-paper)] p-px">
+              <span className="ml-1 inline-block h-2 w-4 border border-[var(--px-paper)] p-px">
                 <span className="block h-full bg-[var(--px-mint)]" style={{ width: `${Math.max(10, Math.min(100, hud.stamina))}%` }} />
               </span>
             </span>
@@ -332,12 +332,12 @@ export function PonselGame(props: PonselGameProps) {
               <button
                 type="button"
                 onClick={salinId}
-                className="shrink-0 rounded border-2 border-[var(--px-ink)] bg-[var(--px-paper)] px-1.5 py-0.5 text-[10px] font-bold"
+                className="shrink-0 rounded border-2 border-[var(--px-ink)] bg-[var(--px-paper)] px-1 py-1 text-[10px] font-bold"
               >
                 {idTersalin ? t.idTersalin : t.salinId}
               </button>
             ) : null}
-            <span className="shrink-0 rounded border-2 border-[var(--px-ink)] bg-[var(--px-gold-hi)] px-1.5 py-0.5 text-[10px] font-bold">
+            <span className="shrink-0 rounded border-2 border-[var(--px-ink)] bg-[var(--px-gold-hi)] px-1 py-1 text-[10px] font-bold">
               {labelMode}
             </span>
           </div>
@@ -378,7 +378,7 @@ export function PonselGame(props: PonselGameProps) {
                     <button
                       type="button"
                       onClick={() => setTampilan("beranda")}
-                      className="self-start rounded border-2 border-[var(--px-ink)] bg-[var(--px-paper)] px-2 py-0.5 text-[11px] font-bold"
+                      className="self-start rounded border-2 border-[var(--px-ink)] bg-[var(--px-paper)] px-2 py-1 text-[11px] font-bold"
                     >
                       ‹ {t.kembali}
                     </button>
@@ -424,7 +424,7 @@ export function PonselGame(props: PonselGameProps) {
           </div>
 
           {/* Bilah bawah */}
-          <nav className="flex shrink-0 items-center justify-around bg-[var(--px-ink)] px-2 py-1.5">
+          <nav className="flex shrink-0 items-center justify-around bg-[var(--px-ink)] px-2 py-1">
             {(["pengaturan", "jeda", "keluar"] as const).map((a) => (
               <button
                 key={a}
@@ -481,7 +481,7 @@ function AplKontak({ hubungiUnit, sisaJedaBantuan }: PonselGameProps) {
           {pesan}
         </p>
       ) : null}
-      <ul className="flex flex-col gap-1.5">
+      <ul className="flex flex-col gap-1">
         {STAFF_CHARACTER_IDS.map((staf) => {
           const sisa = jeda[staf];
           return (
@@ -550,7 +550,7 @@ function AplCatatan() {
         <button
           type="button"
           onClick={() => simpan("")}
-          className="self-start rounded border-2 border-[var(--px-ink)] bg-[var(--px-red-tint)] px-2 py-0.5 text-[11px] font-bold"
+          className="self-start rounded border-2 border-[var(--px-ink)] bg-[var(--px-red-tint)] px-2 py-1 text-[11px] font-bold"
         >
           {t.hapus}
         </button>
@@ -622,7 +622,7 @@ function AplAgenda({ dasarCadangan }: { dasarCadangan: DifficultyId }) {
           <p>{formatTeks(k.tamatTeks, { skor: totalSkor(kampanye), bintang: totalBintang(kampanye) })}</p>
         </Kartu>
       ) : null}
-      <ol className="flex flex-col gap-1.5">
+      <ol className="flex flex-col gap-1">
         {hari.map((a, i) => {
           const selesai = kampanye?.riwayat[i];
           const kini = berjalan === a.hari;
@@ -708,7 +708,7 @@ function AplSimpan({ onMasuk }: { onMasuk: () => void }) {
             data-ui="ponsel-simpan-otomatis"
             disabled={statusSimpan === "menyimpan"}
             onClick={() => void setAutoSimpan(!autoSimpan)}
-            className={`shrink-0 rounded-full border-2 border-[var(--px-ink)] px-2 py-0.5 text-[11px] font-bold ${autoSimpan ? "bg-[var(--px-mint)]" : "bg-[var(--px-sterile-shad)]"}`}
+            className={`shrink-0 rounded-full border-2 border-[var(--px-ink)] px-2 py-1 text-[11px] font-bold ${autoSimpan ? "bg-[var(--px-mint)]" : "bg-[var(--px-sterile-shad)]"}`}
           >
             {autoSimpan ? t.autoNyala : t.autoMati}
           </button>

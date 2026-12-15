@@ -149,10 +149,10 @@ export function ShiftRecapModal({
       >
         {/* KOLOM KIRI (5 kolom): Stempel Hasil, Bintang Pixel, Skor Akhir, & Stat Akhir */}
         <section className="px-panel-slate flex flex-col justify-between space-y-2 p-3 text-[var(--px-paper)] sm:col-span-5 sm:p-3">
-          <div className="space-y-2.5">
+          <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span
-                className={`border-2 border-[var(--px-ink)] px-2 py-0.5 text-xs font-bold ${
+                className={`border-2 border-[var(--px-ink)] px-2 py-1 text-xs font-bold ${
                   isGameOver
                     ? "bg-[var(--px-red)] text-[var(--px-paper)]"
                     : "bg-[var(--px-mint)] text-[var(--px-ink)]"
@@ -164,7 +164,7 @@ export function ShiftRecapModal({
               </span>
 
               {recap.isNewPersonalBest ? (
-                <span className="border-2 border-[var(--px-ink)] bg-[var(--px-gold)] px-2 py-0.5 text-xs font-bold text-[var(--px-ink)]">
+                <span className="border-2 border-[var(--px-ink)] bg-[var(--px-gold)] px-2 py-1 text-xs font-bold text-[var(--px-ink)]">
                   {dict.recap.personalBestTag}
                 </span>
               ) : null}
@@ -191,7 +191,7 @@ export function ShiftRecapModal({
             </p>
 
             {/* Plakat Bintang Pixel & Skor Utama */}
-            <div className="px-inset-dark flex items-center justify-between p-2.5">
+            <div className="px-inset-dark flex items-center justify-between p-2">
               <div className="flex items-center gap-1">
                 {[1, 2, 3].map((idx) => (
                   <PixelIcon
@@ -213,7 +213,7 @@ export function ShiftRecapModal({
           </div>
 
           {/* Stat Akhir Shift */}
-          <div className="px-inset-dark space-y-1 p-2.5 text-xs">
+          <div className="px-inset-dark space-y-1 p-2 text-xs">
             <div className="mb-1 text-xs font-bold tracking-wider text-[var(--px-mint-hi)]">
               {dict.recap.finalStatsTitle}
             </div>
@@ -251,8 +251,8 @@ export function ShiftRecapModal({
         </section>
 
         {/* KOLOM KANAN (7 kolom): Buku Besar Kinerja, Kirim Skor Leaderboard, Lencana, & Aksi */}
-        <section className="px-panel-clinical flex flex-col justify-between space-y-2.5 p-3 text-[var(--px-ink)] sm:col-span-7 sm:p-3">
-          <div className="space-y-2.5">
+        <section className="px-panel-clinical flex flex-col justify-between space-y-2 p-3 text-[var(--px-ink)] sm:col-span-7 sm:p-3">
+          <div className="space-y-2">
             {/* Ringkasan Kinerja Pelayanan */}
             <div className="px-inset p-2 text-xs">
               <h3 className="mb-1 text-xs font-bold tracking-wider text-[var(--px-slate)]">
@@ -305,11 +305,11 @@ export function ShiftRecapModal({
             </div>
 
             {/* Rincian Perhitungan Skor */}
-            <div className="px-inset space-y-0.5 p-2 text-xs">
+            <div className="px-inset space-y-1 p-2 text-xs">
               <h3 className="mb-1 text-xs font-bold tracking-wider text-[var(--px-slate)]">
                 {dict.recap.scoreBreakdownTitle}
               </h3>
-              <div className="grid grid-cols-2 gap-x-4 gap-y-0.5">
+              <div className="grid grid-cols-2 gap-x-4 gap-y-1">
                 <div className="flex justify-between">
                   <span className="text-[var(--px-ink-muted)]">
                     {dict.recap.scoreServedRow}
@@ -374,16 +374,16 @@ export function ShiftRecapModal({
 
             {/* Lencana Baru */}
             <div className="px-panel-rx p-2">
-              <div className="mb-1 flex items-center gap-1.5 text-xs font-bold text-[var(--px-ink)]">
+              <div className="mb-1 flex items-center gap-1 text-xs font-bold text-[var(--px-ink)]">
                 <PixelIcon name="medal" size={20} />
                 <span>{dict.recap.newBadgesTitle}</span>
               </div>
               {unlockedBadgeItems.length > 0 ? (
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap gap-1">
                   {unlockedBadgeItems.map((b) => (
                     <span
                       key={b.id}
-                      className="inline-flex items-center gap-1.5 border-2 border-[var(--px-ink)] bg-[var(--px-gold)] px-2 py-0.5 text-xs font-bold text-[var(--px-ink)]"
+                      className="inline-flex items-center gap-1 border-2 border-[var(--px-ink)] bg-[var(--px-gold)] px-2 py-1 text-xs font-bold text-[var(--px-ink)]"
                     >
                       <PixelIcon name="medal" size={16} />
                       <span>{b.title}</span>
@@ -398,8 +398,8 @@ export function ShiftRecapModal({
             </div>
 
             {/* Formulir Pengiriman Skor ke Papan Peringkat (Fase 4: 1-20 Karakter -> POST /api/scores + Fallback Lokal) */}
-            <div className="px-inset space-y-2 p-2.5">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--px-slate-shad)]">
+            <div className="px-inset space-y-2 p-2">
+              <div className="flex items-center gap-1 text-xs font-bold text-[var(--px-slate-shad)]">
                 <PixelIcon name="trophy" size={16} />
                 <span>{dict.recap.submitBoxTitle}</span>
               </div>
@@ -409,7 +409,7 @@ export function ShiftRecapModal({
                   <div
                     data-ui="hasil-kirim-skor"
                     data-mode={submitState.mode}
-                    className="border-2 border-[var(--px-ink)] bg-[var(--px-mint)] px-2.5 py-1.5 text-xs font-bold text-[var(--px-ink)]"
+                    className="border-2 border-[var(--px-ink)] bg-[var(--px-mint)] px-2 py-1 text-xs font-bold text-[var(--px-ink)]"
                   >
                     {submitState.mode === "online"
                       ? dict.recap.submittedOnlineNotice
@@ -438,7 +438,7 @@ export function ShiftRecapModal({
                   </PixelButton>
                 </div>
               ) : (
-                <div className="space-y-1.5">
+                <div className="space-y-1">
                   {sudahMasuk && username ? (
                     <p data-ui="skor-sebagai" className="text-xs font-bold text-[var(--px-slate-shad)]">
                       {formatTemplate(dict.akun.skorSebagai, { username })}
@@ -566,7 +566,7 @@ function RekapKampanye() {
     <div
       data-ui="rekap-kampanye"
       data-lulus={hasil.lulus ? "true" : "false"}
-      className={`space-y-1.5 border-2 border-[var(--px-ink)] p-2 text-sm text-[var(--px-ink)] ${hasil.lulus ? "bg-[var(--px-mint-hi)]" : "bg-[var(--px-red-tint)]"}`}
+      className={`space-y-1 border-2 border-[var(--px-ink)] p-2 text-sm text-[var(--px-ink)] ${hasil.lulus ? "bg-[var(--px-mint-hi)]" : "bg-[var(--px-red-tint)]"}`}
     >
       <p className="font-bold">
         {formatTemplate(hasil.lulus ? r.lulus : r.gagal, { n: hasil.hari })}

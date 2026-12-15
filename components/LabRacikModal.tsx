@@ -294,7 +294,7 @@ export function LabRacikModal({
                 {state.kali > 1 ? (
                   <span
                     data-ui="label-grosir"
-                    className="ml-1.5 border border-[var(--px-ink)] bg-[var(--px-gold-hi)] px-1 text-xs text-[var(--px-ink)]"
+                    className="ml-1 border border-[var(--px-ink)] bg-[var(--px-gold-hi)] px-1 text-xs text-[var(--px-ink)]"
                   >
                     {formatTeks(t.grosirLabel, { kali: state.kali })}
                   </span>
@@ -310,7 +310,7 @@ export function LabRacikModal({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1">
             <PixelButton
               variant="secondary"
               sfxCue="panel_open"
@@ -347,12 +347,12 @@ export function LabRacikModal({
         </div>
 
         {/* Indikator 4 Langkah Visual Berikon */}
-        <ol className="flex shrink-0 gap-1 border-b-2 border-[var(--px-ink)] bg-[var(--px-ink-dark)] px-2 py-1.5">
+        <ol className="flex shrink-0 gap-1 border-b-2 border-[var(--px-ink)] bg-[var(--px-ink-dark)] px-2 py-1">
           {URUTAN_TAHAP.map((tahap, i) => (
             <li
               key={tahap}
               aria-current={i === indeksTahap ? "step" : undefined}
-              className={`flex flex-1 items-center justify-center gap-1 truncate border border-[var(--px-ink)] px-1 py-0.5 text-center text-xs font-bold ${
+              className={`flex min-w-0 flex-1 items-center justify-center gap-1 border border-[var(--px-ink)] px-1 py-1 text-center text-xs font-bold leading-tight ${
                 i < indeksTahap
                   ? "bg-[var(--px-mint)] text-[var(--px-ink)]"
                   : i === indeksTahap
@@ -364,14 +364,14 @@ export function LabRacikModal({
                 name={i < indeksTahap ? "check" : IKON_TAHAP[tahap]}
                 size={16}
               />
-              <span className="truncate">
+              <span className="min-w-0 [overflow-wrap:anywhere]">
                 {i + 1}. {t.tahap[tahap]}
               </span>
             </li>
           ))}
         </ol>
 
-        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2.5 sm:flex-row">
+        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 sm:flex-row">
           <div className="min-w-0 flex-1 space-y-2">
             {/* Pita Petunjuk Singkat */}
             <p className="px-inset flex items-center gap-2 p-2 text-xs font-bold text-[var(--px-ink)] sm:text-sm">
@@ -406,7 +406,7 @@ export function LabRacikModal({
               <p
                 role="alert"
                 data-ui="pesan-racik"
-                className="flex items-center gap-1.5 border-2 border-[var(--px-ink)] bg-[#F2B8B0] px-2 py-1 text-xs font-bold text-[#5C1712] sm:text-sm"
+                className="flex items-center gap-1 border-2 border-[var(--px-ink)] bg-[#F2B8B0] px-2 py-1 text-xs font-bold text-[#5C1712] sm:text-sm"
               >
                 <PixelIcon name="alert" size={16} />
                 <span>{pesan}</span>
@@ -427,15 +427,15 @@ export function LabRacikModal({
 
             {state.tahap === "takar" && ditakar ? (
               <div
-                className="px-inset space-y-2 p-2.5 text-[var(--px-ink)]"
+                className="px-inset space-y-2 p-2 text-[var(--px-ink)]"
                 data-ui="takar"
               >
                 {/* Header bahan yang sedang ditakar + Target jelas + Lencana Status PAS */}
-                <div className="flex flex-wrap items-center justify-between gap-1.5">
-                  <span className="flex items-center gap-1.5 text-sm font-bold">
+                <div className="flex flex-wrap items-center justify-between gap-1">
+                  <span className="flex items-center gap-1 text-sm font-bold">
                     <PixelIcon name={ikonBahanKimia(ditakar.id)} size={20} />
                     <span>{namaBahan(ditakar.id)}</span>
-                    <span className="border border-[var(--px-ink)] bg-[var(--px-gold-hi)] px-1.5 py-0.5 text-xs font-bold text-[var(--px-ink)]">
+                    <span className="border border-[var(--px-ink)] bg-[var(--px-gold-hi)] px-1 py-1 text-xs font-bold text-[var(--px-ink)]">
                       {formatTeks(t.visual.targetTakar, {
                         nilai: targetDitakar,
                         toleransi: ditakar.toleransi,
@@ -443,9 +443,9 @@ export function LabRacikModal({
                     </span>
                   </span>
 
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1">
                     <span
-                      className={`border border-[var(--px-ink)] px-1.5 py-0.5 text-xs font-bold ${
+                      className={`border border-[var(--px-ink)] px-1 py-1 text-xs font-bold ${
                         takarPas
                           ? "bg-[var(--px-mint)] text-[var(--px-ink)]"
                           : selisihTakar > ditakar.toleransi
@@ -512,7 +512,7 @@ export function LabRacikModal({
                 </div>
 
                 {/* Kontrol Takar: - / Isi Cepat / Konfirmasi / + */}
-                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                <div className="grid grid-cols-2 gap-1 sm:grid-cols-4">
                   <PixelButton
                     variant="secondary"
                     aria-label={t.takarKurang}
@@ -572,11 +572,11 @@ export function LabRacikModal({
 
             {state.tahap === "campur" ? (
               <div
-                className="px-inset space-y-2 p-2.5 text-[var(--px-ink)]"
+                className="px-inset space-y-2 p-2 text-[var(--px-ink)]"
                 data-ui="campur"
               >
                 <div className="flex items-center justify-between">
-                  <p className="flex items-center gap-1.5 text-sm font-bold" data-ui="homogen">
+                  <p className="flex items-center gap-1 text-sm font-bold" data-ui="homogen">
                     <PixelIcon name="rotate" size={20} />
                     <span>
                       {formatTeks(t.homogen, {
@@ -584,7 +584,7 @@ export function LabRacikModal({
                       })}
                     </span>
                   </p>
-                  <span className="font-pixel-num border border-[var(--px-ink)] bg-[var(--px-paper)] px-2 py-0.5 text-xs font-bold">
+                  <span className="font-pixel-num border border-[var(--px-ink)] bg-[var(--px-paper)] px-2 py-1 text-xs font-bold">
                     {Math.round(state.homogen * 100)}% / 100%
                   </span>
                 </div>
@@ -594,7 +594,7 @@ export function LabRacikModal({
                   fillHex={state.homogen >= 0.75 ? "#5BB393" : "#7A5BA0"}
                   hiHex={state.homogen >= 0.75 ? "#9BE3C6" : "#B9A2DA"}
                 />
-                <div className="grid grid-cols-2 gap-1.5">
+                <div className="grid grid-cols-2 gap-1">
                   <PixelButton
                     variant="primary"
                     data-ui="tombol-aduk"
@@ -625,11 +625,11 @@ export function LabRacikModal({
 
             {state.tahap === "kemas" ? (
               <div
-                className="px-inset space-y-2 p-2.5 text-[var(--px-ink)]"
+                className="px-inset space-y-2 p-2 text-[var(--px-ink)]"
                 data-ui="kemas"
               >
                 <h3 className="text-xs font-bold">{t.wadahJudul}</h3>
-                <div className="grid grid-cols-3 gap-1.5">
+                <div className="grid grid-cols-3 gap-1">
                   {SEMUA_WADAH.map((w, i) => {
                     const cocok = w === wadahBenar;
                     return (
@@ -662,7 +662,7 @@ export function LabRacikModal({
                   })}
                 </div>
                 <h3 className="text-xs font-bold">{t.etiketJudul}</h3>
-                <div className="grid gap-1.5 sm:grid-cols-3">
+                <div className="grid gap-1 sm:grid-cols-3">
                   {state.opsiEtiket.map((id, i) => {
                     const cocokEtiket = id === resep.id;
                     return (
@@ -700,7 +700,7 @@ export function LabRacikModal({
 
             {state.tahap === "selesai" && hasil ? (
               <div
-                className="px-inset space-y-2 p-2.5 text-center text-[var(--px-ink)]"
+                className="px-inset space-y-2 p-2 text-center text-[var(--px-ink)]"
                 data-ui="hasil-racik"
                 data-bintang={hasil.bintang}
               >
@@ -770,7 +770,7 @@ function TahapAmbil({
   )?.id;
 
   return (
-    <div className="px-inset space-y-2 p-2.5 text-[var(--px-ink)]" data-ui="rak-lab">
+    <div className="px-inset space-y-2 p-2 text-[var(--px-ink)]" data-ui="rak-lab">
       {/* Strip Slot Bahan Berurutan (Umpan Balik Visual Langsung) */}
       <div className="flex flex-wrap items-center gap-1 border-b border-[var(--px-sterile-shad)] pb-2">
         <span className="mr-1 text-xs font-bold text-[var(--px-ink-muted)]">
@@ -783,7 +783,7 @@ function TahapAmbil({
             <span key={b.id} className="flex items-center gap-1">
               {idx > 0 ? <PixelIcon name="arrow-right" size={16} /> : null}
               <span
-                className={`inline-flex items-center gap-1 border border-[var(--px-ink)] px-1.5 py-0.5 text-xs font-bold ${
+                className={`inline-flex items-center gap-1 border border-[var(--px-ink)] px-1 py-1 text-xs font-bold ${
                   terisi
                     ? "bg-[var(--px-mint)] text-[var(--px-ink)]"
                     : giliran
@@ -805,7 +805,7 @@ function TahapAmbil({
       </div>
 
       <h3 className="text-xs font-bold">{t.rakJudul}</h3>
-      <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-1 sm:grid-cols-3">
         {state.rak.map((bahan, i) => {
           const sudah = state.diambil.includes(bahan);
           const ditolak = state.ditolak.includes(bahan);

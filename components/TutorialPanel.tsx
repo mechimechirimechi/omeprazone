@@ -133,14 +133,14 @@ export function TutorialPanel({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 8 }}
             transition={PIXEL_STEP_TRANSITION}
-            className="px-panel-alert pointer-events-auto w-full max-w-md p-2.5 text-left text-[var(--px-ink)]"
+            className="px-panel-alert pointer-events-auto w-full max-w-md p-2 text-left text-[var(--px-ink)]"
           >
-            <div className="mb-1 flex items-center gap-1.5 text-sm font-bold text-[var(--px-red-shad)]">
+            <div className="mb-1 flex items-center gap-1 text-sm font-bold text-[var(--px-red-shad)]">
               <PixelIcon name="alert" size={20} />
               <span>{t.konfirmasiLewatiJudul}</span>
             </div>
             <p className="mb-2 text-sm leading-relaxed">{t.konfirmasiLewatiIsi}</p>
-            <div className="flex flex-wrap justify-end gap-1.5">
+            <div className="flex flex-wrap justify-end gap-1">
               <PixelButton
                 variant="secondary"
                 sfxCue="cancel"
@@ -181,7 +181,7 @@ export function TutorialPanel({
               talking={false}
               className="border-2 border-[var(--px-ink)] bg-[var(--px-mint)]"
             />
-            <span className="font-pixel-num shrink-0 border border-[var(--px-ink)] bg-[var(--px-gold)] px-1.5 py-0.5 text-xs font-bold text-[var(--px-ink)]">
+            <span className="font-pixel-num shrink-0 border border-[var(--px-ink)] bg-[var(--px-gold)] px-1 py-1 text-xs font-bold text-[var(--px-ink)]">
               {langkahLabel}
             </span>
             <span className="min-w-0 text-xs leading-snug font-bold text-[var(--px-paper)]">
@@ -232,11 +232,11 @@ export function TutorialPanel({
               className="relative cursor-pointer border-4 border-[var(--px-ink)] bg-[var(--px-ink-dark)]/95 shadow-[0_0_0_2px_var(--px-gold),6px_6px_0_var(--px-ink)] sm:pl-[150px]"
             >
               {/* Papan nama */}
-              <div className="absolute -top-4 left-3 flex items-center gap-1.5 sm:left-[158px]">
-                <span className="border-2 border-[var(--px-ink)] bg-[var(--px-gold)] px-2 py-0.5 text-xs font-bold text-[var(--px-ink)] shadow-[2px_2px_0_var(--px-ink)]">
+              <div className="absolute -top-4 left-3 flex items-center gap-1 sm:left-[158px]">
+                <span className="border-2 border-[var(--px-ink)] bg-[var(--px-gold)] px-2 py-1 text-xs font-bold text-[var(--px-ink)] shadow-[2px_2px_0_var(--px-ink)]">
                   {t.pemanduNama}
                 </span>
-                <span className="font-pixel-num border-2 border-[var(--px-ink)] bg-[var(--px-paper)] px-1.5 py-0.5 text-xs font-bold text-[var(--px-ink)]">
+                <span className="font-pixel-num border-2 border-[var(--px-ink)] bg-[var(--px-paper)] px-1 py-1 text-xs font-bold text-[var(--px-ink)]">
                   {langkahLabel}
                 </span>
               </div>
@@ -261,13 +261,13 @@ export function TutorialPanel({
                 </p>
 
                 {view.catatan ? (
-                  <p className="mt-1.5 border-2 border-[var(--px-ink)] bg-[var(--px-red-tint)] px-2 py-1 text-sm leading-relaxed font-bold text-[var(--px-red-shad)]">
+                  <p className="mt-1 border-2 border-[var(--px-ink)] bg-[var(--px-red-tint)] px-2 py-1 text-sm leading-relaxed font-bold text-[var(--px-red-shad)]">
                     {view.catatan}
                   </p>
                 ) : null}
 
                 <div
-                  className="mt-2 flex flex-wrap items-center justify-between gap-1.5 border-t border-[var(--px-slate)] pt-1.5"
+                  className="mt-2 flex flex-wrap items-center justify-between gap-1 border-t border-[var(--px-slate)] pt-1"
                   onClick={(e) => e.stopPropagation()}
                 >
                   <div className="flex flex-wrap items-center gap-1">
@@ -290,7 +290,7 @@ export function TutorialPanel({
                       <span>{t.tombolLewati}</span>
                     </PixelButton>
                   </div>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1">
                     <span className="hidden text-xs font-bold text-[var(--px-sterile-shad)] sm:inline">
                       {t.klikUntukLanjut}
                     </span>

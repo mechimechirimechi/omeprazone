@@ -178,7 +178,7 @@ export function ShiftSetup() {
   };
 
   return (
-    <div className="px-safe-pad relative z-10 flex h-full w-full items-center justify-center overflow-y-auto p-2.5 sm:p-3">
+    <div className="px-safe-pad relative z-10 flex h-full w-full items-center justify-center overflow-y-auto p-2 sm:p-3">
       <m.div
         key={langkah}
         initial={{ opacity: 0, x: 12 }}
@@ -186,7 +186,7 @@ export function ShiftSetup() {
         transition={PIXEL_STEP_TRANSITION}
         data-ui="setup-langkah"
         data-langkah={langkah + 1}
-        className="px-panel-rx flex max-h-[94vh] w-full max-w-5xl flex-col gap-2.5 overflow-y-auto p-2.5 text-left sm:p-3"
+        className="px-panel-rx flex max-h-[94vh] w-full max-w-5xl flex-col gap-2 overflow-y-auto p-2 text-left sm:p-3"
       >
         {/* Kepala: kembali, penanda langkah, jam shift */}
         <header className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] pb-2">
@@ -205,7 +205,7 @@ export function ShiftSetup() {
               <li
                 key={nama}
                 aria-current={i === langkah ? "step" : undefined}
-                className={`flex items-center gap-1 border-2 border-[var(--px-ink)] px-1.5 py-0.5 ${
+                className={`flex items-center gap-1 border-2 border-[var(--px-ink)] px-1 py-1 ${
                   i === langkah
                     ? "bg-[var(--px-gold)] text-[var(--px-ink)]"
                     : i < langkah
@@ -238,7 +238,7 @@ export function ShiftSetup() {
         ) : null}
 
         {langkah === 1 ? (
-          <section data-ui="langkah-karakter" className="flex flex-col gap-2.5">
+          <section data-ui="langkah-karakter" className="flex flex-col gap-2">
             <div>
               <h2 className="flex items-center gap-2 text-base font-bold text-[var(--px-ink)] sm:text-lg">
                 <PixelIcon name="star-full" size={20} />
@@ -260,7 +260,7 @@ export function ShiftSetup() {
                     className="h-full"
                   >
                     <span className="flex w-full flex-col items-center gap-1 py-1">
-                      <span className="border-2 border-[var(--px-ink)] bg-[var(--px-paper)] px-1.5 text-xs font-bold text-[var(--px-ink)]">
+                      <span className="border-2 border-[var(--px-ink)] bg-[var(--px-paper)] px-1 text-xs font-bold text-[var(--px-ink)]">
                         {ds.jenisKelamin[jk]}
                       </span>
                       <CharacterSpritePreview spriteId={charId} sizePx={104} />
@@ -278,7 +278,7 @@ export function ShiftSetup() {
         ) : null}
 
         {langkah === 2 ? (
-          <section data-ui="langkah-tempat" className="flex flex-col gap-2.5">
+          <section data-ui="langkah-tempat" className="flex flex-col gap-2">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0">
                 <h2 className="flex items-center gap-2 text-base font-bold text-[var(--px-ink)] sm:text-lg">
@@ -287,7 +287,7 @@ export function ShiftSetup() {
                 </h2>
                 <p className="text-sm text-[var(--px-ink-muted)]">{ds.pilihTempatHint}</p>
               </div>
-              <span className="border-2 border-[var(--px-ink)] bg-[var(--px-slate)] px-2 py-0.5 text-xs font-bold text-[var(--px-paper)]">
+              <span className="border-2 border-[var(--px-ink)] bg-[var(--px-slate)] px-2 py-1 text-xs font-bold text-[var(--px-paper)]">
                 {selectedRole === "kasir" ? ds.phaseNoticeKasir : ds.phaseNoticeSimple}
               </span>
             </div>
@@ -303,7 +303,7 @@ export function ShiftSetup() {
                     data-peran={roleId}
                     className="h-full"
                   >
-                    <span className="flex w-full flex-col items-center gap-0.5 py-0.5">
+                    <span className="flex w-full flex-col items-center gap-1 py-1">
                       <CharacterSpritePreview
                         spriteId={spritePemain(selectedCharacter, roleId)}
                         sizePx={72}
@@ -321,12 +321,12 @@ export function ShiftSetup() {
                 );
               })}
             </div>
-            <div className="px-inset flex items-start gap-2 p-2.5">
-              <RoleAssetSprite role={selectedRole} className="mt-0.5" />
+            <div className="px-inset flex items-start gap-2 p-2">
+              <RoleAssetSprite role={selectedRole} className="mt-1" />
               <div className="min-w-0 flex-1">
                 <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
                   <span className="text-sm font-bold text-[var(--px-ink)]">{activeRoleInfo.name}</span>
-                  <span className="border border-[var(--px-ink)] bg-[var(--px-mint)] px-2 py-0.5 text-xs font-bold text-[var(--px-ink)]">
+                  <span className="border border-[var(--px-ink)] bg-[var(--px-mint)] px-2 py-1 text-xs font-bold text-[var(--px-ink)]">
                     {activeRoleInfo.badge}
                   </span>
                 </div>
@@ -337,18 +337,18 @@ export function ShiftSetup() {
         ) : null}
 
         {langkah === 3 ? (
-          <section data-ui="langkah-kesulitan" className="flex flex-col gap-2.5">
+          <section data-ui="langkah-kesulitan" className="flex flex-col gap-2">
             <h2 className="flex items-center gap-2 text-base font-bold text-[var(--px-ink)] sm:text-lg">
               <PixelIcon name="kacau" size={20} />
               <span>{ds.pilihKesulitanJudul}</span>
             </h2>
             {/* Mode main: Shift Bebas atau 7 Hari di Apotek */}
             <div className="border-t-2 border-[var(--px-sterile-shad)] pt-3" data-ui="pilih-mode">
-              <h3 className="mb-1.5 flex items-center gap-1.5 text-xs font-bold tracking-wider text-[var(--px-slate-shad)]">
+              <h3 className="mb-1 flex items-center gap-1 text-xs font-bold tracking-wider text-[var(--px-slate-shad)]">
                 <PixelIcon name="star-full" size={16} />
                 <span>{k.pilihMode}</span>
               </h3>
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className="grid grid-cols-2 gap-1">
                 <PixelButton
                   variant="secondary"
                   selected={!modeKampanye}
@@ -370,7 +370,7 @@ export function ShiftSetup() {
               </div>
 
               {modeKampanye ? (
-                <div className="mt-2 space-y-1.5 border-2 border-[var(--px-ink)] bg-[var(--px-paper)] p-2 text-sm text-[var(--px-ink)]" data-ui="panel-kampanye">
+                <div className="mt-2 space-y-1 border-2 border-[var(--px-ink)] bg-[var(--px-paper)] p-2 text-sm text-[var(--px-ink)]" data-ui="panel-kampanye">
                   {tamat && kampanye ? (
                     <>
                       <p className="font-bold">{k.tamatJudul}</p>
@@ -398,7 +398,7 @@ export function ShiftSetup() {
                   {statusAkun !== "masuk" ? <p className="text-xs font-bold text-[var(--px-red)]">{k.tamuCatatan}</p> : null}
                   {kampanye && kampanye.riwayat.length > 0 ? (
                     konfirmasiBaru ? (
-                      <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                      <div className="flex flex-wrap items-center gap-1 text-xs">
                         <span>{k.konfirmasiBaru}</span>
                         <PixelButton
                           variant="danger"
@@ -426,11 +426,11 @@ export function ShiftSetup() {
             {/* 2. Baris Asimetris 7:5 — Tingkat Kesulitan & Durasi Shift */}
             <div className="grid gap-2 border-t-2 border-[var(--px-sterile-shad)] pt-3 sm:grid-cols-12">
               <div className="sm:col-span-7">
-                <h3 className="mb-1.5 flex items-center gap-1.5 text-xs font-bold tracking-wider text-[var(--px-slate-shad)]">
+                <h3 className="mb-1 flex items-center gap-1 text-xs font-bold tracking-wider text-[var(--px-slate-shad)]">
                   <PixelIcon name="kacau" size={16} />
                   <span>{modeKampanye ? k.tingkatAwal : dict.setup.difficultyLabel}</span>
                 </h3>
-                <div className="grid grid-cols-3 gap-1.5">
+                <div className="grid grid-cols-3 gap-1">
                   {DIFFICULTY_IDS.map((diffId) => {
                     const info = dict.difficulties[diffId];
                     const selected = selectedDifficulty === diffId;
@@ -454,17 +454,17 @@ export function ShiftSetup() {
                     );
                   })}
                 </div>
-                <p className="mt-1.5 text-sm text-[var(--px-ink-muted)]">
+                <p className="mt-1 text-sm text-[var(--px-ink-muted)]">
                   {dict.difficulties[selectedDifficulty].desc}
                 </p>
               </div>
 
               <div className="sm:col-span-5">
-                <h3 className="mb-1.5 flex items-center gap-1.5 text-xs font-bold tracking-wider text-[var(--px-slate-shad)]">
+                <h3 className="mb-1 flex items-center gap-1 text-xs font-bold tracking-wider text-[var(--px-slate-shad)]">
                   <PixelIcon name="clock" size={16} />
                   <span>{dict.setup.durationLabel}</span>
                 </h3>
-                <div className="grid grid-cols-3 gap-1.5">
+                <div className="grid grid-cols-3 gap-1">
                   {SHIFT_LENGTH_IDS.map((lenId) => {
                     const info = dict.shiftLengths[lenId];
                     const selected = selectedShiftLength === lenId;
@@ -490,7 +490,7 @@ export function ShiftSetup() {
                     );
                   })}
                 </div>
-                <p className="mt-1.5 text-sm text-[var(--px-ink-muted)]">
+                <p className="mt-1 text-sm text-[var(--px-ink-muted)]">
                   {dict.shiftLengths[selectedShiftLength].desc}
                 </p>
               </div>
@@ -524,7 +524,7 @@ export function ShiftSetup() {
         ) : null}
 
         {/* Aksi utama tiap langkah */}
-        <div className="flex justify-end border-t-2 border-[var(--px-sterile-shad)] pt-2.5">
+        <div className="flex justify-end border-t-2 border-[var(--px-sterile-shad)] pt-2">
           {langkah < JUMLAH_LANGKAH - 1 ? (
             <PixelButton
               variant="primary"
@@ -597,7 +597,7 @@ function LangkahNama({
 }) {
   const ta = ambilTeks().akun;
   return (
-    <section data-ui="langkah-nama" className="flex flex-col gap-2.5">
+    <section data-ui="langkah-nama" className="flex flex-col gap-2">
       <div>
         <h2 className="flex items-center gap-2 text-base font-bold text-[var(--px-ink)] sm:text-lg">
           <PixelIcon name="star-full" size={20} />
@@ -606,12 +606,12 @@ function LangkahNama({
         <p className="text-sm text-[var(--px-ink-muted)]">{teks.isiNamaHint}</p>
       </div>
       {username ? (
-        <p data-ui="nama-akun" className="px-inset p-2.5 text-sm font-bold text-[var(--px-ink)]">
+        <p data-ui="nama-akun" className="px-inset p-2 text-sm font-bold text-[var(--px-ink)]">
           {formatTeks(teks.namaMasuk, { username })}
         </p>
       ) : (
         <form
-          className="px-inset flex flex-col gap-2 bg-[var(--px-sterile)] p-2.5"
+          className="px-inset flex flex-col gap-2 bg-[var(--px-sterile)] p-2"
           onSubmit={(e) => e.preventDefault()}
           noValidate
         >
@@ -756,7 +756,7 @@ function LayarBersiap({
           {formatTeks(teks.bersiapJudul, { nama: namaPemain })}
         </h2>
         <p className="text-sm text-[var(--px-paper)]">{formatTeks(teks.bersiapSub, { unit })}</p>
-        <div className="px-inset w-full p-2.5 text-left">
+        <div className="px-inset w-full p-2 text-left">
           <div className="mb-1 text-xs font-bold tracking-wider text-[var(--px-ink)]">{teks.bersiapTugasJudul}</div>
           <ol className="space-y-1 text-sm text-[var(--px-ink)]">
             {tugas.map((t, i) => (

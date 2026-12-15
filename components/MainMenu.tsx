@@ -52,16 +52,16 @@ export function MainMenu() {
   );
 
   return (
-    <div className="px-safe-pad relative z-10 flex h-full w-full flex-col justify-between overflow-y-auto p-2.5 sm:p-3">
+    <div className="px-safe-pad relative z-10 flex h-full w-full flex-col justify-between overflow-y-auto p-2 sm:p-3">
       {/* ======================================================================
           1. BARIS ATAS RINGKAS: Plakat Judul di Kiri Atas + Utilitas Kanan Atas
              (Hanya berada di atas dinding utara sehingga tidak menutupi karakter)
          ====================================================================== */}
       <div className="flex flex-wrap items-start justify-between gap-2">
         <header
-          className="px-panel-slate px-masuk-turun flex items-center gap-2 px-3.5 py-2 text-left text-[var(--px-paper)]"
+          className="px-panel-slate px-masuk-turun flex items-center gap-2 px-3 py-2 text-left text-[var(--px-paper)]"
         >
-          <div className="flex items-center border-2 border-[var(--px-ink)] bg-[var(--px-ink-dark)] px-1 pt-0.5 shadow-[inset_0_0_0_2px_var(--px-gold)]">
+          <div className="flex items-center border-2 border-[var(--px-ink)] bg-[var(--px-ink-dark)] px-1 pt-1 shadow-[inset_0_0_0_2px_var(--px-gold)]">
             <GameIconBadge size={40} />
           </div>
 
@@ -126,7 +126,7 @@ export function MainMenu() {
             sfxCue="click"
             aria-label={dict.menu.fullscreenAria}
             onClick={toggleGameFullscreen}
-            className="px-1.5"
+            className="px-1"
           >
             <PixelIcon name="rotate" size={20} />
           </PixelButton>
@@ -140,7 +140,7 @@ export function MainMenu() {
       <div className="my-auto flex w-full items-center justify-center sm:justify-end">
         <nav
           aria-label={pembukaMenuControl.menuUtamaAria}
-          className="px-panel-clinical px-masuk-kanan flex w-full max-w-[320px] flex-col gap-2.5 p-3.5 text-left"
+          className="px-panel-clinical px-masuk-kanan flex w-full max-w-[320px] flex-col gap-2 p-3 text-left"
         >
           {/* Aksi utama: tamu langsung main (atau masuk akun); akun memilih Lanjutkan Game / Game Baru */}
           {statusAkun === "masuk" ? (
@@ -154,7 +154,7 @@ export function MainMenu() {
                 onClick={requestStartPlay}
                 className="min-h-14 w-full text-base sm:text-lg"
               >
-                <span className="flex items-center gap-2.5">
+                <span className="flex items-center gap-2">
                   <PixelIcon name="play" size={24} />
                   <span>{dict.menu.startPlay}</span>
                 </span>
@@ -186,7 +186,7 @@ export function MainMenu() {
               <span>{dict.tutorial.menuButton}</span>
             </span>
             <span
-              className={`border border-[var(--px-ink)] px-1.5 py-0.5 text-xs font-bold ${
+              className={`border border-[var(--px-ink)] px-1 py-1 text-xs font-bold ${
                 tutorialStatus === "selesai"
                   ? "bg-[var(--px-mint)] text-[var(--px-ink)]"
                   : "bg-[var(--px-gold)] text-[var(--px-ink)]"
@@ -209,7 +209,7 @@ export function MainMenu() {
               <PixelIcon name="book" size={20} />
               <span>{dict.menu.howToPlay}</span>
             </span>
-            <span className="font-pixel-num border border-[var(--px-ink)] bg-[var(--px-slate)] px-1.5 py-0.5 text-xs font-bold text-[var(--px-paper)]">
+            <span className="font-pixel-num border border-[var(--px-ink)] bg-[var(--px-slate)] px-1 py-1 text-xs font-bold text-[var(--px-paper)]">
               [H]
             </span>
           </PixelButton>
@@ -249,7 +249,7 @@ export function MainMenu() {
             <span>{dict.menu.settings}</span>
           </PixelButton>
 
-          <p className="border-t-2 border-[var(--px-sterile-shad)] pt-1.5 text-sm leading-snug text-[var(--px-ink-muted)]">
+          <p className="border-t-2 border-[var(--px-sterile-shad)] pt-1 text-sm leading-snug text-[var(--px-ink-muted)]">
             {dict.common.educationalDisclaimer}
           </p>
         </nav>
@@ -309,7 +309,7 @@ function PilihanSimpanan({ onMulai }: { onMulai: () => void }) {
         onClick={lanjutkan}
         className="min-h-14 w-full text-base sm:text-lg"
       >
-        <span className="flex items-center gap-2.5">
+        <span className="flex items-center gap-2">
           <PixelIcon name="play" size={24} />
           <span className="flex flex-col items-start leading-tight">
             <span>{t.loadGame}</span>
