@@ -28,6 +28,8 @@ export type HasilDaftar =
 export interface PenyediaAuth {
   readonly nama: "supabase" | "memori";
   daftar(username: string, password: string): Promise<HasilDaftar>;
+  /** true bila username (sudah dinormalisasi) sudah dipakai akun lain. */
+  usernameAda(username: string): Promise<boolean>;
   /** null untuk username tak dikenal ATAU password salah (sengaja tidak dibedakan). */
   masuk(username: string, password: string): Promise<SesiToken | null>;
   pengguna(akses: string): Promise<{ userId: string } | null>;

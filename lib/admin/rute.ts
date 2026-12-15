@@ -37,6 +37,7 @@ import {
   terbitkanTokenAdmin,
 } from "./token-admin";
 import { susunCsv } from "./csv";
+import { headerTunggu, teksTunggu } from "@/lib/auth/tunggu";
 
 const T = () => ambilTeks();
 const tidakDitemukan = () => galat(T().admin.tidakDitemukan, 404);
@@ -48,15 +49,7 @@ const OPSI_COOKIE = {
 };
 
 function terlaluBanyak(detik: number) {
-  return galat(
-    formatTeks(T().akun.galat.terlaluBanyak, {
-      menit: Math.max(1, Math.ceil(detik / 60)),
-    }),
-    429,
-    {
-      "Retry-After": String(Math.max(1, Math.ceil(detik))),
-    },
-  );
+  return galat(formatTeks(T().akun.galat.terlaluBanyak, { waktu: teksTunggu(detik) }), 429, headerTunggu(detik));
 }
 
 type Tangani = (req: NextRequest, l: LayananAkun) => Promise<Response>;

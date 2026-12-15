@@ -74,4 +74,21 @@ Pekerjaan di atas awalnya di-push ke branch lama `audit/mobile-lab-auth` (tertin
 
 ### Belum selesai
 - Dikerjakan bagian lain: menu pembuka tanpa React, menu Status di HP, layar putih/hitam/stuck.
-- Daftar tunggu: desain ulang Figma (menunggu kabar Mechi), audit keamanan.
+- Daftar tunggu: desain ulang Figma (menunggu kabar Mechi).
+
+---
+
+## Audit keamanan full-stack — 16 Des 2026
+
+### Sudah selesai
+- Rahasia: `.env*` diabaikan git, pemindaian seluruh riwayat git dan berkas kerja bersih, kunci Supabase hanya dibaca server.
+- Akses data: RLS di semua tabel, rute akun hanya memakai `user_id` dari sesi, mode admin dicek di server tiap permintaan.
+- Validasi server: badan JSON dibatasi dan divalidasi ketat (zod), skor dihitung ulang di server, progres dan kampanye dinormalisasi.
+- XSS/injection: tidak ada HTML mentah, query lewat klien Supabase berparameter, CSP ber-nonce. Tidak ada fitur unggah berkas atau AI.
+- Pembuatan akun: kuota akun baru per jaringan (per jam dan per hari) ditambah batas global server; isian salah dan username terpakai tidak menghabiskan kuota. IPv6 dihitung per awalan /64. Pesan ke pemain menyebut lama tunggu dalam menit atau jam.
+- Login: selain batas per IP dan per username per 15 menit, kini ada batas gagal harian per username.
+- Angka batas ada di `lib/auth/konfigurasi.ts` (`BATAS_AUTH`). Tes di `tests/security/api.test.ts`.
+
+### Belum selesai / langkah pemilik
+- Matikan "Allow new users to sign up" di Supabase (README bagian 6.0 langkah 4).
+- Tidak ada migrasi Supabase baru untuk pekerjaan ini.
