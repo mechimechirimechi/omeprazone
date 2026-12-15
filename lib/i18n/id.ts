@@ -1325,7 +1325,10 @@ export const idDictionary = {
     kekuatanLabel: "Kekuatan password: {nilai}",
     galat: {
       kredensial: "Username atau password salah.",
-      terlaluBanyak: "Terlalu banyak percobaan. Coba lagi dalam {menit} menit.",
+      terlaluBanyak: "Terlalu banyak percobaan. Coba lagi dalam {waktu}.",
+      akunBaruTerlaluBanyak:
+        "Sudah terlalu banyak akun baru dari jaringan ini. Coba lagi dalam {waktu}, atau masuk ke akun yang sudah ada.",
+      pendaftaranRamai: "Pendaftaran akun sedang ramai. Coba lagi dalam {waktu}.",
       usernameDipakai: "Username itu sudah dipakai. Pilih yang lain.",
       usernameKosong: "Isi username dulu.",
       usernamePendek: "Username minimal 3 karakter.",
@@ -1350,6 +1353,7 @@ export const idDictionary = {
       jaringan: "Tidak bisa terhubung ke server. Periksa koneksi.",
       akunDiblokir: "Akun ini diblokir oleh admin. Hubungi pengelola game.",
     },
+    waktuTunggu: { menit: "{n} menit", jam: "{n} jam" },
     tombolAdmin: "Buka Mode Admin",
     skorPerluMasuk:
       "Skor disimpan di perangkat ini. Masuk ke akun agar skor berikutnya tampil di papan peringkat global.",

@@ -44,6 +44,10 @@ class AuthMemori implements PenyediaAuth {
   private garamPalsu = randomBytes(16);
   private hashPalsu: Promise<Buffer> = hashPassword("password-palsu-untuk-waktu-sama", this.garamPalsu);
 
+  async usernameAda(username: string) {
+    return this.akun.has(username);
+  }
+
   async daftar(username: string, password: string) {
     if (this.akun.has(username)) return { ok: false as const, alasan: "username_dipakai" as const };
     const salt = randomBytes(16);

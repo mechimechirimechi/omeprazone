@@ -2,10 +2,18 @@
 export const BATAS_AUTH = {
   /** Gagal login per username: 5 kali per 15 menit, lalu terkunci sampai jendela habis. */
   gagalPerUsername: { jendelaDetik: 15 * 60, maks: 5 },
+  /** Gagal login per username dalam sehari: 20 (menahan tebakan pelan 5 per 15 menit sepanjang hari). */
+  gagalPerUsernameHarian: { jendelaDetik: 24 * 60 * 60, maks: 20 },
   /** Percobaan login per IP: 30 per 15 menit. */
   loginPerIp: { jendelaDetik: 15 * 60, maks: 30 },
-  /** Pendaftaran per IP: 5 per jam. */
-  daftarPerIp: { jendelaDetik: 60 * 60, maks: 5 },
+  /** Percobaan daftar per IP (termasuk yang ditolak karena username/password): 20 per jam. */
+  daftarPerIp: { jendelaDetik: 60 * 60, maks: 20 },
+  /** Akun baru per IP: 3 per jam. Angka kecil supaya satu jaringan tidak bisa membuat akun berulang. */
+  akunBaruPerIp: { jendelaDetik: 60 * 60, maks: 3 },
+  /** Akun baru per IP dalam sehari: 10 (cukup untuk satu keluarga/warnet kecil, terlalu sedikit untuk spam). */
+  akunBaruPerIpHarian: { jendelaDetik: 24 * 60 * 60, maks: 10 },
+  /** Akun baru di seluruh server: 100 per jam (rem darurat bila spam datang dari banyak IP). */
+  akunBaruGlobal: { jendelaDetik: 60 * 60, maks: 100 },
   /** Ganti password per akun: 5 per jam. */
   gantiPasswordPerAkun: { jendelaDetik: 60 * 60, maks: 5 },
   /** Percobaan hapus akun per akun: 5 per jam (password dicek ulang). */

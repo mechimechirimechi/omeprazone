@@ -45,6 +45,12 @@ function keSesi(s: { access_token: string; refresh_token: string; expires_in?: n
 class AuthSupabase implements PenyediaAuth {
   readonly nama = "supabase" as const;
 
+  async usernameAda(username: string) {
+    const { data, error } = await klien().from("profiles").select("id").eq("username_lower", username).limit(1);
+    if (error) throw new Error("profil tidak tersedia");
+    return Boolean(data && data.length > 0);
+  }
+
   async daftar(username: string, password: string) {
     const db = klien();
     const { data: ada } = await db.from("profiles").select("id").eq("username_lower", username).limit(1);

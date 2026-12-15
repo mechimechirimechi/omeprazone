@@ -91,10 +91,58 @@ async function bacaTeksTerbatas(req: Request, maksByte: number): Promise<string>
   return new TextDecoder().decode(gabung);
 }
 
-/** IP klien (header Vercel/proxy). Disimpan hanya sebagai hash, bukan IP mentah. */
+/**
+ * IP klien (header Vercel/proxy) untuk kunci batas laju. Disimpan hanya sebagai hash, bukan IP mentah.
+ * Vercel menimpa `x-forwarded-for` dengan IP asli pengunjung, jadi nilai pertama dapat dipercaya di sana.
+ */
 export function ipKlien(req: Request): string {
-  const fwd = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  return fwd || req.headers.get("x-real-ip")?.trim() || "lokal";
+  const mentah = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip")?.trim();
+  return mentah ? normalisasiIp(mentah) : "lokal";
+}
+
+/**
+ * Samakan bentuk IP supaya batas laju tidak bisa diakali dengan variasi penulisan:
+ * - port dan zona (`1.2.3.4:5678`, `[fe80::1%eth0]:443`) dibuang;
+ * - IPv4 dalam IPv6 (`::ffff:1.2.3.4`) menjadi IPv4 biasa;
+ * - IPv6 dipotong ke awalan /64, karena satu pelanggan biasanya memegang satu /64 utuh
+ *   dan bisa berganti alamat di dalamnya kapan saja.
+ */
+export function normalisasiIp(ip: string): string {
+  let s = ip.trim().toLowerCase();
+  if (s.startsWith("[")) {
+    const tutup = s.indexOf("]");
+    s = tutup > 0 ? s.slice(1, tutup) : s.slice(1);
+  } else if (/^\d{1,3}(\.\d{1,3}){3}:\d+$/.test(s)) {
+    s = s.slice(0, s.indexOf(":"));
+  }
+  const zona = s.indexOf("%");
+  if (zona >= 0) s = s.slice(0, zona);
+  const v4Dalam = /^(?:0{0,4}:){0,5}ffff:(\d{1,3}(?:\.\d{1,3}){3})$/.exec(s.replace(/^::/, "0:"));
+  if (v4Dalam) return v4Dalam[1]!;
+  if (!s.includes(":")) return s.slice(0, 64);
+  const grup = perluasIpv6(s);
+  return grup ? `${grup.slice(0, 4).join(":")}::/64` : s.slice(0, 64);
+}
+
+/** Uraikan IPv6 ke 8 grup heksadesimal (tanpa nol di depan). null bila bentuknya tidak sah. */
+function perluasIpv6(s: string): string[] | null {
+  let teks = s;
+  // Akhiran IPv4 (`64:ff9b::1.2.3.4`) menjadi dua grup heksadesimal.
+  const v4 = /(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(teks);
+  if (v4) {
+    const b = v4.slice(1).map(Number);
+    if (b.some((x) => x > 255)) return null;
+    teks = `${teks.slice(0, v4.index)}${((b[0]! << 8) | b[1]!).toString(16)}:${((b[2]! << 8) | b[3]!).toString(16)}`;
+  }
+  const potong = teks.split("::");
+  if (potong.length > 2) return null;
+  const kiri = potong[0] ? potong[0].split(":") : [];
+  const kanan = potong.length === 2 && potong[1] ? potong[1].split(":") : [];
+  const kosong = 8 - kiri.length - kanan.length;
+  if (potong.length === 1 ? kosong !== 0 : kosong < 1) return null;
+  const semua = [...kiri, ...Array<string>(potong.length === 2 ? kosong : 0).fill("0"), ...kanan];
+  if (semua.length !== 8 || semua.some((g) => !/^[0-9a-f]{1,4}$/.test(g))) return null;
+  return semua.map((g) => parseInt(g, 16).toString(16));
 }
 
 export function hashKunci(...bagian: string[]): string {

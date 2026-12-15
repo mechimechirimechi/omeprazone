@@ -48,11 +48,16 @@ let l: LayananAkun;
 
 type Kuki = Record<string, string>;
 
+let nomorIp = 0;
+
 async function daftar(username: string): Promise<{ kuki: Kuki; id: string }> {
+  // Tiap akun uji dari IP berbeda supaya kuota akun baru per IP tidak ikut teruji di sini.
+  nomorIp += 1;
+  const ip = `10.9.${(nomorIp >> 8) & 255}.${nomorIp & 255}`;
   const res = await denganLayanan(
     tanganiDaftar,
     l,
-  )(permintaan("/api/auth/register", { badan: { username, password: PW } }));
+  )(permintaan("/api/auth/register", { badan: { username, password: PW }, ip }));
   expect(res.status).toBe(201);
   const kuki = cookieDari(res);
   const u = await l.auth.pengguna(kuki[NAMA_COOKIE_AKSES]!);

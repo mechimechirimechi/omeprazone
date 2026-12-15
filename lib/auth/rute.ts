@@ -24,6 +24,7 @@ import type { LayananAkun } from "./penyedia";
 import { idPemainDari } from "./id-pemain";
 import { skemaGantiPassword, skemaHapusAkun, skemaKampanye, skemaKredensial, skemaProgres } from "./skema";
 import { ambilSesi, hapusCookieSesi, pasangCookieSesi } from "./sesi";
+import { headerTunggu, teksTunggu } from "./tunggu";
 
 const T = () => ambilTeks().akun;
 
@@ -50,10 +51,8 @@ function pesanPassword(a: AlasanPassword): string {
   }[a];
 }
 
-function terlaluBanyak(detik: number) {
-  return galat(formatTeks(T().galat.terlaluBanyak, { menit: Math.max(1, Math.ceil(detik / 60)) }), 429, {
-    "Retry-After": String(Math.max(1, Math.ceil(detik))),
-  });
+function terlaluBanyak(detik: number, pesan: string = T().galat.terlaluBanyak) {
+  return galat(formatTeks(pesan, { waktu: teksTunggu(detik) }), 429, headerTunggu(detik));
 }
 
 const belumTersedia = () => galat(T().galat.belumTersedia, 503);
@@ -80,13 +79,27 @@ export const tanganiDaftar: Tangani = async (req, l) => {
   const p = skemaKredensial.safeParse(badan.data);
   if (!p.success) return galat(T().galat.permintaan, 400);
 
-  const tungguIp = await l.batas.periksa(`daftar:ip:${hashKunci(ipKlien(req))}`, BATAS_AUTH.daftarPerIp.jendelaDetik, BATAS_AUTH.daftarPerIp.maks, true);
+  const ip = hashKunci(ipKlien(req));
+  const b = BATAS_AUTH;
+  // 1) Semua percobaan daftar dari IP ini (termasuk yang salah isi) dibatasi longgar.
+  const tungguIp = await l.batas.periksa(`daftar:ip:${ip}`, b.daftarPerIp.jendelaDetik, b.daftarPerIp.maks, true);
   if (tungguIp > 0) return terlaluBanyak(tungguIp);
 
   const u = validasiUsername(p.data.username);
   if (!u.ok) return galat(pesanUsername(u.alasan), 422);
   const pw = validasiPassword(p.data.password, u.username);
   if (!pw.ok) return galat(pesanPassword(pw.alasan), 422);
+  // Username terpakai ditolak sebelum kuota akun baru dipotong, supaya salah pilih nama tidak menghabiskan kuota.
+  if (await l.auth.usernameAda(u.username)) return galat(T().galat.usernameDipakai, 409);
+
+  // 2) Kuota akun baru dipotong SEBELUM akun dibuat (atomik di penyimpanan batas laju),
+  //    jadi banyak permintaan serentak dari satu IP tidak bisa lolos bersamaan.
+  const tungguAkunJam = await l.batas.periksa(`akunbaru:ip:${ip}`, b.akunBaruPerIp.jendelaDetik, b.akunBaruPerIp.maks, true);
+  if (tungguAkunJam > 0) return terlaluBanyak(tungguAkunJam, T().galat.akunBaruTerlaluBanyak);
+  const tungguAkunHari = await l.batas.periksa(`akunbaru:ip-hari:${ip}`, b.akunBaruPerIpHarian.jendelaDetik, b.akunBaruPerIpHarian.maks, true);
+  if (tungguAkunHari > 0) return terlaluBanyak(tungguAkunHari, T().galat.akunBaruTerlaluBanyak);
+  const tungguGlobal = await l.batas.periksa("akunbaru:global", b.akunBaruGlobal.jendelaDetik, b.akunBaruGlobal.maks, true);
+  if (tungguGlobal > 0) return terlaluBanyak(tungguGlobal, T().galat.pendaftaranRamai);
 
   const hasil = await l.auth.daftar(u.username, p.data.password);
   if (!hasil.ok) {
@@ -108,19 +121,26 @@ export const tanganiMasuk: Tangani = async (req, l) => {
   const username = normalisasiUsername(p.data.username).slice(0, 40);
   const kunciIp = `masuk:ip:${hashKunci(ipKlien(req))}`;
   const kunciUser = `masuk:user:${hashKunci(username)}`;
+  const kunciUserHari = `masuk:user-hari:${hashKunci(username)}`;
+  const gu = BATAS_AUTH.gagalPerUsername;
+  const guh = BATAS_AUTH.gagalPerUsernameHarian;
 
   const tungguIp = await l.batas.periksa(kunciIp, BATAS_AUTH.loginPerIp.jendelaDetik, BATAS_AUTH.loginPerIp.maks, true);
   if (tungguIp > 0) return terlaluBanyak(tungguIp);
-  const tungguUser = await l.batas.periksa(kunciUser, BATAS_AUTH.gagalPerUsername.jendelaDetik, BATAS_AUTH.gagalPerUsername.maks, false);
+  const tungguUser = await l.batas.periksa(kunciUser, gu.jendelaDetik, gu.maks, false);
   if (tungguUser > 0) return terlaluBanyak(tungguUser);
+  const tungguUserHari = await l.batas.periksa(kunciUserHari, guh.jendelaDetik, guh.maks, false);
+  if (tungguUserHari > 0) return terlaluBanyak(tungguUserHari);
 
   // Username yang formatnya mustahil tetap melewati jalur yang sama (tanpa pesan berbeda).
   const sesi = validasiUsername(username).ok ? await l.auth.masuk(username, p.data.password) : null;
   if (!sesi) {
-    await l.batas.periksa(kunciUser, BATAS_AUTH.gagalPerUsername.jendelaDetik, BATAS_AUTH.gagalPerUsername.maks, true);
+    await l.batas.periksa(kunciUser, gu.jendelaDetik, gu.maks, true);
+    await l.batas.periksa(kunciUserHari, guh.jendelaDetik, guh.maks, true);
     return galat(T().galat.kredensial, 401);
   }
   await l.batas.reset(kunciUser);
+  await l.batas.reset(kunciUserHari);
   if (await l.admin.diblokir(sesi.userId)) {
     await l.auth.keluar(sesi.akses, "lokal").catch(() => {});
     return galat(T().galat.akunDiblokir, 403);
