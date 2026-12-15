@@ -1671,6 +1671,8 @@ export const idDictionary = {
     wadahLabel: "Wadah",
     jebakanLabel: "Awas mirip",
     kosongCari: "Tidak ada resep cocok.",
+    syaratBuka: "Buka: {syarat}",
+    jumlahTerbuka: "{n}/{total} resep terbuka",
     tupoksiJudul: "Daftar Tupoksi Unit",
     panduanJudul: "Putar Ulang Cutscene",
     putarProlog: "Prolog Sekilas",
