@@ -9,7 +9,9 @@ import { KUNCI_DARI_PEMBUKA } from "@/lib/pembuka/sinyal";
 
 const alas = document.getElementById("diorama-alas") as HTMLCanvasElement | null;
 const anim = document.getElementById("diorama-anim") as HTMLCanvasElement | null;
-if (alas && anim) mulaiDiorama(anim, alas, () => "splash");
+// Resolusi kanvas dibatasi 1× di pembuka: seni piksel tetap tajam (diperbesar tanpa haluskan),
+// sedangkan kerja menggambar dan unggahan ke GPU jauh lebih ringan di HP.
+if (alas && anim) mulaiDiorama(anim, alas, () => "splash", { batasDpr: 1 });
 
 // Tips Doc Susi: klik panel untuk tip berikutnya, ganti sendiri tiap 4,5 detik.
 const tombolTip = document.getElementById("tombol-tip");
