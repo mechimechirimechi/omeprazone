@@ -685,7 +685,7 @@ export function LabRacikModal({
                         }`}
                       >
                         <PixelIcon name="rx" size={16} />
-                        <span className="truncate">
+                        <span className="min-w-0 leading-tight [overflow-wrap:anywhere]">
                           {state.wadah !== null && state.etiket === null
                             ? `${i + 1}. `
                             : ""}
@@ -840,7 +840,7 @@ function TahapAmbil({
                 size={16}
               />
               <span className="font-pixel-num text-xs">{i + 1}.</span>
-              <span className="min-w-0 flex-1 truncate text-xs">
+              <span className="min-w-0 flex-1 text-xs leading-tight [overflow-wrap:anywhere]">
                 {namaBahan(bahan)}
               </span>
               {dibutuhkan && !sudah ? (
