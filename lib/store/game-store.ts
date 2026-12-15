@@ -16,6 +16,7 @@ import type {
   ActiveGameplayModal,
   ActiveOrderHudChip,
   ShiftRecapData,
+  TupoksiHudItem,
 } from "@/lib/game/gameplay-types";
 import { enterGameFullscreen } from "@/lib/game/fullscreen";
 import { clearLocalLeaderboardStorage } from "@/lib/game/leaderboard-client";
@@ -83,6 +84,12 @@ export interface HudSnapshot {
   resepBaru: boolean;
   /** Langkah tutorial aktif (null di permainan biasa). */
   tutorial: TutorialHudView | null;
+  /** Daftar tupoksi unit aktif (icon-first + centang progres). */
+  tupoksi?: readonly TupoksiHudItem[];
+  /** Pesanan racikan aktif saat ini agar otomatis dipin di Buku Resep HP. */
+  resepAktifRacik?: { kode: string; resepId: string; kali: number } | null;
+  /** Status cutscene panduan otomatis (true = hidup, false = dilewati). */
+  panduanOtomatisAktif?: boolean;
 }
 
 let kunciHudTerakhir = "";
@@ -111,6 +118,10 @@ const STORAGE_KEYS = {
 export interface GameUiState {
   screen: AppScreen;
   activeModal: MenuModalId;
+  /** HP karakter (Buku Resep Perpustakaan Online & Daftar Tupoksi) — bisa dibuka kapan saja saat bermain, termasuk di dalam Lab Racik. */
+  hpOpen: boolean;
+  setHpOpen: (open: boolean) => void;
+  toggleHpOpen: () => void;
   loadProgress: number;
   assetsReady: boolean;
   portraitDismissed: boolean;
@@ -224,6 +235,9 @@ function createDefaultHud(role: RoleId = "kasir"): HudSnapshot {
     adaLabRacik: false,
     resepBaru: false,
     tutorial: null,
+    tupoksi: [],
+    resepAktifRacik: null,
+    panduanOtomatisAktif: true,
   };
 }
 
@@ -239,6 +253,9 @@ function saveTutorialStatus(status: TutorialStatus): void {
 export const useGameStore = create<GameUiState>((set, get) => ({
   screen: "loading",
   activeModal: "none",
+  hpOpen: false,
+  setHpOpen: (hpOpen) => set({ hpOpen }),
+  toggleHpOpen: () => set((s) => ({ hpOpen: !s.hpOpen })),
   loadProgress: 0,
   assetsReady: false,
   portraitDismissed: false,
@@ -504,6 +521,7 @@ export const useGameStore = create<GameUiState>((set, get) => ({
     set((state) => ({
       screen: "playing",
       activeModal: "none",
+      hpOpen: false,
       ponselKembali: false,
       tutorialMode: false,
       sessionRunId: state.sessionRunId + 1,
@@ -512,11 +530,8 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   },
 
   requestStartPlay: () => {
-    if (get().tutorialStatus === "belum") {
-      set({ activeModal: "tutorial_offer" });
-      return;
-    }
-    set({ screen: "setup", activeModal: "none", tutorialMode: false });
+    // Pengenalan fitur kini disampaikan natural via Event Cutscene 2 tahap langsung di setiap level
+    set({ screen: "setup", activeModal: "none", hpOpen: false, tutorialMode: false });
   },
 
   startTutorial: () => {
@@ -524,6 +539,7 @@ export const useGameStore = create<GameUiState>((set, get) => ({
     set((state) => ({
       screen: "playing",
       activeModal: "none",
+      hpOpen: false,
       ponselKembali: false,
       tutorialMode: true,
       sessionRunId: state.sessionRunId + 1,

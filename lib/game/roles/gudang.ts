@@ -738,6 +738,17 @@ export class GudangRoleController implements RoleSessionController {
     }
   }
 
+  public getOnboardingContext(): ReturnType<
+    NonNullable<RoleSessionController["getOnboardingContext"]>
+  > {
+    const active = this.orders[0];
+    return {
+      stage: this.stage,
+      hasOrder: active !== undefined,
+      requiresColdChain: Boolean(active?.drug.requiresColdChain),
+    };
+  }
+
   private spawnIndentOrder(): void {
     const dict = getDictionary();
     this.orderSequence += 1;

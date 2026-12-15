@@ -125,6 +125,7 @@ import { e2eEventAcakMati, isE2eMode } from "./e2e";
 import { bangunPintuDunia, perbaruiPintu, sudutDaun, type PintuDunia, type TitikAktor } from "./pintu-ruang";
 import { gambarDaunPintu, gambarTembokRuang, TEMBOK_BALANCE, WARNA_TEMBOK } from "./tembok-ruang";
 import { findPathAStar, type GridPoint, isWalkableTile } from "./pathfinding";
+import { PengarahCutscenePengenalan } from "./pengenalan-cutscene";
 import {
   arahHadap,
   caraNpcMenghubungi,
@@ -215,6 +216,7 @@ export interface EngineInitOptions {
   getVisualHintsEnabled?: () => boolean;
   isExternalOverlayOpen?: () => boolean;
   onToggleHowToPlay?: () => void;
+  onToggleHp?: () => void;
   onToggleMute?: () => boolean;
   /** Pintasan Q: buka/tutup HP. `bolehBuka` false = hanya boleh menutup. Mengembalikan true bila ditangani. */
   onTogglePonsel?: (bolehBuka: boolean) => boolean;
@@ -331,9 +333,9 @@ const PAKET_VISUAL = {
   /** Tepi bawah gambar kotak di dalam frame 32 px (kotak tidak memenuhi frame). */
   alasDalamFrame: 0.84,
   /** Tinggi tangan dari kaki saat menghadap depan/samping, dan saat menghadap atas. */
-  tanganPx: 18,
-  tanganAtasPx: 22,
-  tanganSampingPx: 11,
+  tanganPx: 14,
+  tanganAtasPx: 19,
+  tanganSampingPx: 12,
   /** Alas paket di atas meja, sebagai pecahan tile dari tepi atas tile meja. */
   alasDiMeja: 0.42,
   tinggiTumpukPx: 9,
@@ -380,6 +382,7 @@ export class PharmacyGameEngine {
   private getVisualHintsEnabled: () => boolean;
   private isExternalOverlayOpen: () => boolean;
   private onToggleHowToPlay?: () => void;
+  private onToggleHp?: () => void;
   private onToggleMute?: () => boolean;
   private onTogglePonsel?: (bolehBuka: boolean) => boolean;
   private onModalKeyCode?: (code: string, event: KeyboardEvent) => boolean;
@@ -537,6 +540,7 @@ export class PharmacyGameEngine {
 
   // Mode tutorial (mesin langkah hidup di dalam engine; React hanya menerima tampilan langkah aktif)
   private tutorial: TutorialDirector | null = null;
+  private readonly pengenalan: PengarahCutscenePengenalan;
   private tutorialEnded = false;
   private tutorialMarker: GridPoint | null = null;
   private tutorialGuideMoving = false;
@@ -585,8 +589,12 @@ export class PharmacyGameEngine {
     this.getVisualHintsEnabled = options.getVisualHintsEnabled ?? (() => true);
     this.isExternalOverlayOpen = options.isExternalOverlayOpen ?? (() => false);
     this.onToggleHowToPlay = options.onToggleHowToPlay;
+    this.onToggleHp = options.onToggleHp;
     this.onTogglePonsel = options.onTogglePonsel;
     this.onToggleMute = options.onToggleMute;
+    this.pengenalan = new PengarahCutscenePengenalan({
+      isTutorial: this.isTutorial,
+    });
     this.onModalKeyCode = options.onModalKeyCode;
     this.onTutorialFinished = options.onTutorialFinished;
     this.onPersistOutcome = options.onPersistOutcome;
@@ -1450,8 +1458,33 @@ export class PharmacyGameEngine {
       return;
     }
 
-    // 2. Aksi Modal Event Random
+    // 2. Aksi Modal Event Random & Cutscene Pengenalan 2 Tahap
+    if (action.type === "skip_all_onboarding") {
+      this.pengenalan.lewatiSemua();
+      this.emitHudSnapshot();
+      return;
+    }
+    if (action.type === "replay_onboarding") {
+      if (action.id === "toggle_auto") {
+        this.pengenalan.ubahPanduanOtomatis(!this.pengenalan.apakahPanduanOtomatisHidup());
+      } else {
+        this.pantryModalOpen = false;
+        this.bukuResep = null;
+        this.pengenalan.putarUlang(action.id);
+      }
+      this.emitHudSnapshot();
+      return;
+    }
     if (action.type === "choose_random_event") {
+      if (!this.activeRandomEvent && this.pengenalan.sedangTampil()) {
+        if (action.choiceId === "onboarding_skip_all") {
+          this.pengenalan.lewatiSemua();
+        } else {
+          this.pengenalan.konfirmasiSekarang();
+        }
+        this.emitHudSnapshot();
+        return;
+      }
       if (!this.activeRandomEvent) return;
       const picked = this.activeRandomEvent.choices.find(
         (c) => c.id === action.choiceId,
@@ -1490,6 +1523,7 @@ export class PharmacyGameEngine {
     // 4. Delegasikan ke RoleController
     this.roleController.handleModalAction(action, this.controllerCallbacks);
     this.prosesPeristiwaResep();
+    this.evaluasiCutscenePengenalan();
     this.checkAndHandleGameOver();
     this.emitHudSnapshot();
   }
@@ -1880,6 +1914,10 @@ export class PharmacyGameEngine {
       this.onToggleHowToPlay();
       return true;
     }
+    if (code === "KeyB" && this.onToggleHp) {
+      this.onToggleHp();
+      return true;
+    }
 
     // 2b. Pintasan Q: buka / tutup HP (tidak di tutorial; membuka hanya saat tidak ada jeda/modal)
     if (code === TOMBOL_PONSEL && this.onTogglePonsel && !this.tutorial) {
@@ -1888,7 +1926,7 @@ export class PharmacyGameEngine {
       if (this.onTogglePonsel(bolehBuka)) return true;
     }
 
-    // 3. Jika buku Cara Main / Pengaturan terbuka di atas kanvas, Esc menutup overlay tersebut
+    // 3. Jika buku Cara Main / Pengaturan / Buku Resep Online terbuka di atas kanvas, Esc menutup overlay tersebut
     if (this.isExternalOverlayOpen()) {
       if (code === "Escape" && this.onToggleHowToPlay) {
         this.onToggleHowToPlay();
@@ -1928,6 +1966,11 @@ export class PharmacyGameEngine {
         return true;
       }
       if (code === "Escape") {
+        // Cutscene pengenalan fitur mendukung tombol Skip (Esc = lewati semua panduan)
+        if (topModal.kind === "random_event" && topModal.isOnboardingCutscene) {
+          this.dispatchModalAction({ type: "skip_all_onboarding" });
+          return true;
+        }
         // Modal berbatas waktu (counseling & random_event) wajib dijawab; modal lain bisa ditutup dengan Esc
         if (
           topModal.kind !== "counseling" &&
@@ -2006,6 +2049,20 @@ export class PharmacyGameEngine {
 
   private update(dt: number): void {
     this.worldAnimSeconds += dt;
+
+    // Bekukan jam shift, kesabaran pasien, & stat pasif selama cutscene pengenalan fitur tampil
+    if (this.pengenalan.sedangTampil() && this.resolveTopActiveModal().kind === "random_event") {
+      this.keyboardInput.clearAll();
+      this.inputGerak.ambilPemicuAksi();
+      this.player.moving = false;
+      if (this.forceNextHudSync) {
+        this.forceNextHudSync = false;
+        this.hudSyncAccumulator = 0;
+        this.emitHudSnapshot();
+      }
+      return;
+    }
+
     this.detikBermain += dt;
 
     // 1. Jam shift 08:00 -> 17:00 (tutorial: jam berhenti)
@@ -2145,11 +2202,12 @@ export class PharmacyGameEngine {
       this.targetSaatIni(),
     );
 
-    // 5. Update Event Random (hanya muncul bila tidak sedang membuka modal lain)
+    // 5. Update Event Random & Cutscene Pengenalan Kontekstual (hanya muncul bila tidak membuka modal kerja lain)
     this.updateStaf(dt);
     this.updateRandomEvents(dt);
     this.updateSuasana(dt);
     if (this.shiftEnded) return;
+    this.evaluasiCutscenePengenalan();
 
     // 6. Stat pasif & cek Game Over dini (Tenaga = 0 | Moral = 0 | Kacau = 100)
     if (!this.tutorial) {
@@ -3555,8 +3613,48 @@ export class PharmacyGameEngine {
     );
     this.emitTutorialEvent("interaksi", station.id);
     this.prosesPeristiwaResep();
+    this.evaluasiCutscenePengenalan();
     this.checkAndHandleGameOver();
     this.emitHudSnapshot();
+  }
+
+  private adaModalKerjaAktif(): boolean {
+    if (
+      this.activeRandomEvent ||
+      this.pantryModalOpen ||
+      this.labRacik ||
+      this.bukuResep
+    ) {
+      return true;
+    }
+    return this.roleController.getActiveModal().kind !== "none";
+  }
+
+  private evaluasiCutscenePengenalan(): void {
+    const k = this.roleController.getOnboardingContext?.() ?? {
+      stage: "default",
+      hasOrder: this.roleController.getQueuedCount() > 0,
+    };
+    const baruTampil = this.pengenalan.evaluasi({
+      role: this.role,
+      ruangPemain: this.ruangPemain,
+      stats: this.stats,
+      phoneStatus: this.phone.status,
+      pantryOpen: this.pantryModalOpen,
+      libraryOpen: this.bukuResep?.mode === "lengkap",
+      servedCount: this.servedCount,
+      antreanMenunggu: this.roleController.getQueuedCount(),
+      konteksPeran: k,
+      adaModalLain: this.adaModalKerjaAktif() || this.phone.mengunciGerak,
+    });
+    if (baruTampil) {
+      this.player.path = [];
+      this.player.pendingStation = null;
+      this.player.pendingCustomAction = null;
+      this.player.moving = false;
+      this.keyboardInput.clearAll();
+      this.forceNextHudSync = true;
+    }
   }
 
   private speakerDisplayName(id: ChibiCharacterId): string {
@@ -3604,11 +3702,24 @@ export class PharmacyGameEngine {
         resepAktif: this.roleController.getPermintaanRacik?.()?.resepId ?? null,
       };
     }
-    return this.roleController.getActiveModal();
+    const roleModal = this.roleController.getActiveModal();
+    if (roleModal.kind !== "none") {
+      return roleModal;
+    }
+    if (this.pengenalan.sedangTampil()) {
+      const cutscene = this.pengenalan.buatModal(
+        ambilTeks(this.locale),
+        (id) => this.speakerDisplayName(id),
+      );
+      if (cutscene) return cutscene;
+    }
+    return { kind: "none" };
   }
 
   private emitHudSnapshot(): void {
+    const dict = ambilTeks(this.locale);
     const carried = this.roleController.getCarriedItemBadge();
+    const permintaanRacik = this.roleController.getPermintaanRacik?.() ?? null;
     this.onHudSnapshot({
       clockMinutes: Math.floor(this.clockMinutes),
       tenaga: Math.round(this.stats.tenaga),
@@ -3621,7 +3732,7 @@ export class PharmacyGameEngine {
       queuedCount: this.roleController.getQueuedCount(),
       currentTaskText:
         this.phone.status === "berdering" && this.phone.sumber !== "peran"
-          ? ambilTeks(this.locale).telepon.tugasAngkat
+          ? dict.telepon.tugasAngkat
           : this.roleController.getCurrentTaskText(),
       activeOrderChip: this.roleController.getActiveOrderChip(),
       carriedItemLabel: carried ? carried.label : null,
@@ -3633,8 +3744,17 @@ export class PharmacyGameEngine {
       resepBaru: this.resepBaruBelumDilihat,
       tutorial:
         this.tutorial && !this.tutorialEnded
-          ? this.tutorial.buatTampilan(ambilTeks(this.locale))
+          ? this.tutorial.buatTampilan(dict)
           : null,
+      tupoksi: this.pengenalan.daftarTupoksiHud(this.role, dict),
+      resepAktifRacik: permintaanRacik
+        ? {
+            kode: permintaanRacik.kode,
+            resepId: permintaanRacik.resepId,
+            kali: kaliAman(permintaanRacik.kali ?? 1),
+          }
+        : null,
+      panduanOtomatisAktif: this.pengenalan.apakahPanduanOtomatisHidup(),
     });
   }
 
@@ -5282,6 +5402,65 @@ export class PharmacyGameEngine {
     );
   }
 
+  /** Apakah kurir sedang aktif memegang paket di tangannya (termasuk paruh dekat-tangan saat ambil/taruh). */
+  private sedangPegangPaket(paket: PaketDibawa | undefined): boolean {
+    if (!paket) return false;
+    if (paket.gerak) {
+      return paket.gerak.ambil ? paket.gerak.t >= 0.45 : paket.gerak.t <= 0.55;
+    }
+    return paket.bawa;
+  }
+
+  /** Baris pada sheet `npc-ezra-carry` (0=idle, 1=down, 2=up, 3=left, 4=right). */
+  private ezraCarryRow(facing: FacingDirection, moving: boolean): number {
+    if (!moving && facing === "down") return 0;
+    if (facing === "down") return 1;
+    if (facing === "up") return 2;
+    if (facing === "left") return 3;
+    return 4;
+  }
+
+  /** Genggaman sarung tangan & jari kurir di tepi kotak paket saat paket dipegang di depan/samping badan. */
+  private gambarTanganPegangPaket(
+    ctx: CanvasRenderingContext2D,
+    tanganX: number,
+    tanganY: number,
+    facing: FacingDirection,
+  ): void {
+    const cx = Math.round(tanganX);
+    const by = Math.round(tanganY);
+    if (facing === "down") {
+      // Tangan kiri & kanan mencengkeram sisi kiri-kanan bawah kotak paket
+      ctx.fillStyle = "#1E2230";
+      ctx.fillRect(cx - 11, by - 7, 5, 6);
+      ctx.fillRect(cx + 6, by - 7, 5, 6);
+      ctx.fillStyle = "#6E412A";
+      ctx.fillRect(cx - 10, by - 6, 2, 2);
+      ctx.fillRect(cx + 8, by - 6, 2, 2);
+      ctx.fillStyle = "#FADAC3";
+      ctx.fillRect(cx - 9, by - 5, 3, 3);
+      ctx.fillRect(cx + 6, by - 5, 3, 3);
+      return;
+    }
+    if (facing === "right") {
+      ctx.fillStyle = "#1E2230";
+      ctx.fillRect(cx - 7, by - 5, 9, 5);
+      ctx.fillStyle = "#6E412A";
+      ctx.fillRect(cx - 6, by - 4, 3, 3);
+      ctx.fillStyle = "#FADAC3";
+      ctx.fillRect(cx - 3, by - 4, 4, 3);
+      return;
+    }
+    if (facing === "left") {
+      ctx.fillStyle = "#1E2230";
+      ctx.fillRect(cx - 2, by - 5, 9, 5);
+      ctx.fillStyle = "#6E412A";
+      ctx.fillRect(cx + 3, by - 4, 3, 3);
+      ctx.fillStyle = "#FADAC3";
+      ctx.fillRect(cx - 1, by - 4, 4, 3);
+    }
+  }
+
   /**
    * Paket yang dibawa karakter. Saat diam menghadap atas paket ada di balik badan (`depan` false);
    * selain itu di depan badan. Saat diambil/ditaruh, paket melengkung dari permukaan meja ke tangan
@@ -5304,6 +5483,9 @@ export class PharmacyGameEngine {
     const g = paket.gerak;
     if (!g) {
       this.gambarKotakPaket(ctx, tanganX, tanganY);
+      if (facing !== "up") {
+        this.gambarTanganPegangPaket(ctx, tanganX, tanganY, facing);
+      }
       return;
     }
     const mejaX = g.meja.col * tileSize + tileSize / 2;
@@ -5924,6 +6106,7 @@ export class PharmacyGameEngine {
     animTime: number,
     idlePose: "idle" | "phone" | "sit3",
     seatedPose?: SeatedActionKind,
+    carryingPackage = false,
   ): { topY: number; centerX: number } {
     const { tileSize, gridOffsetY, npcAnimFps, playerWalkAnimFps } =
       CANVAS_BALANCE;
@@ -5965,7 +6148,11 @@ export class PharmacyGameEngine {
       return { topY: drawY + 4, centerX };
     }
 
-    const assetId = getChibiPatientAssetId(patientId, facing, moving);
+    const useEzraCarry = carryingPackage && patientId === "ezra";
+    const assetId = useEzraCarry
+      ? "npc-ezra-carry"
+      : getChibiPatientAssetId(patientId, facing, moving);
+    const sheetRow = useEzraCarry ? this.ezraCarryRow(facing, moving) : 0;
     const fps = moving ? playerWalkAnimFps * 0.85 : npcAnimFps;
     // Diam menghadap atas/samping (mis. ke arah apoteker) = frame berdiri statis
     const frameIndex =
@@ -5978,7 +6165,7 @@ export class PharmacyGameEngine {
       this.assets,
       assetId,
       frameIndex,
-      0,
+      sheetRow,
       drawX,
       drawY,
       renderSize,
@@ -6015,8 +6202,11 @@ export class PharmacyGameEngine {
     ctx: CanvasRenderingContext2D,
     qNpc: QueuedVisualNpc,
   ): void {
-    const kakiNpcY = CANVAS_BALANCE.gridOffsetY + (qNpc.y + 1) * CANVAS_BALANCE.tileSize;
+    const idleBob = qNpc.moving ? 0 : Math.round(Math.sin(qNpc.animTime * 4.5) * 1);
+    const kakiNpcY =
+      CANVAS_BALANCE.gridOffsetY + (qNpc.y + 1) * CANVAS_BALANCE.tileSize + idleBob;
     const pusatNpcX = (qNpc.x + 0.5) * CANVAS_BALANCE.tileSize;
+    const pegangPaket = this.sedangPegangPaket(qNpc.paket);
     this.gambarPaketDibawa(ctx, qNpc.paket, pusatNpcX, kakiNpcY, qNpc.facing, false);
     const { topY, centerX } = this.drawPatientCharacterSprite(
       ctx,
@@ -6028,6 +6218,7 @@ export class PharmacyGameEngine {
       qNpc.animTime,
       "idle",
       qNpc.seatedPose,
+      pegangPaket,
     );
     this.gambarPaketDibawa(ctx, qNpc.paket, pusatNpcX, kakiNpcY, qNpc.facing, true);
 
@@ -6138,15 +6329,18 @@ export class PharmacyGameEngine {
     const py = gridOffsetY + sv.row * tileSize;
     const bob = moving ? 0 : Math.round(Math.sin(t * 4.2) * 1);
     const paket = staf && (staf.bawaPaket || staf.paketGerak) ? this.paketStaf(staf) : undefined;
+    const useEzraCarry = base === "npc-ezra" && this.sedangPegangPaket(paket);
+    const resolvedAssetId = useEzraCarry ? "npc-ezra-carry" : assetId;
+    const sheetRow = useEzraCarry ? this.ezraCarryRow(facing, moving) : 0;
     const pusatX = px + tileSize / 2;
     const kakiY = py + tileSize + bob;
     this.gambarPaketDibawa(ctx, paket, pusatX, kakiY, facing, false);
     drawSpriteFrameOrPlaceholder(
       ctx,
       this.assets,
-      assetId,
+      resolvedAssetId,
       frame,
-      0,
+      sheetRow,
       Math.round(px + (tileSize - renderSize) / 2),
       Math.round(py + tileSize - renderSize + 3 + bob),
       renderSize,

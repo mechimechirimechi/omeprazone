@@ -18,7 +18,9 @@ export type ChibiSpriteId =
   | "koko"
   | "sekai"
   | "haru"
-  | "miko";
+  | "miko"
+  | "riel"
+  | "rein";
 
 export type ChibiPreviewMotion =
   | "idle"

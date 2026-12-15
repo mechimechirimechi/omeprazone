@@ -7,7 +7,9 @@ export type PatientCharacterId =
   | "koko"
   | "sekai"
   | "haru"
-  | "miko";
+  | "miko"
+  | "riel"
+  | "rein";
 
 /** Staf rumah sakit bernama milik pemilik (sprite chibi 176 px, idle + jalan 4 arah). */
 export type StaffCharacterId = "don" | "towa" | "ciel" | "sooda" | "ezra";
@@ -62,6 +64,8 @@ export const PATIENT_CHARACTER_IDS: readonly PatientCharacterId[] = [
   "sekai",
   "haru",
   "miko",
+  "riel",
+  "rein",
 ];
 
 export const ROLE_IDS: readonly RoleId[] = [
@@ -486,6 +490,17 @@ export const KASIR_BALANCE = {
     ambangAntrean: { mudah: 3, sedang: 4, sulit: 4 } satisfies Record<DifficultyId, number>,
     /** Lama rekan melayani satu pasien di loket 2 (detik). */
     lamaLayanDetik: { mudah: 9, sedang: 11, sulit: 13 } satisfies Record<DifficultyId, number>,
+  },
+  /**
+   * Pasangan pasien Riel & Rein (D-49): selalu datang bersamaan, memilih dua kursi tunggu yang
+   * bersebelahan, dan berjalan/menunggu berdekatan kecuali saat salah satu sedang antre/dilayani obat di loket.
+   */
+  pasanganPasien: {
+    anggota: ["riel", "rein"] as const,
+    /** Selisih jarak maksimal saat berjalan bersama menuju kursi atau pintu keluar (tile). */
+    jarakJalanBersamaMaksTile: 1.55,
+    /** Jeda percobaan ulang spawn bila seluruh karakter pasien unik masih tampil di layar (detik). */
+    jedaTungguSlotUnikDetik: 0.35,
   },
 } as const;
 

@@ -32,7 +32,15 @@ export interface AssetDefinition {
   generated: boolean;
 }
 
-const NEW_CHIBI_PATIENTS = ["kaf", "koko", "sekai", "haru", "miko"] as const;
+const NEW_CHIBI_PATIENTS = [
+  "kaf",
+  "koko",
+  "sekai",
+  "haru",
+  "miko",
+  "riel",
+  "rein",
+] as const;
 const CHIBI_SHEET_KINDS = [
   ["idle", "idle"],
   ["down", "walk-down"],
@@ -268,8 +276,21 @@ export const ASSET_MANIFEST: readonly AssetDefinition[] = [
       ),
     ),
   ),
+  // 3c-2. Sheet pose tangan Kurir Ezra saat mengangkat paket (8 kol × 5 baris: idle, down, up, left, right)
+  {
+    id: "npc-ezra-carry",
+    src: "/assets/characters/ezra-carry.webp",
+    category: "npc",
+    width: 1408,
+    height: 880,
+    frameWidth: 176,
+    frameHeight: 176,
+    columns: 8,
+    rows: 5,
+    generated: true,
+  },
 
-  // 3d. Potret bicara setengah badan asli pemilik untuk seluruh 13 karakter (8 frame @ 176×176, generated: false)
+  // 3d. Potret bicara setengah badan asli pemilik untuk seluruh 15 karakter aktif (8 frame @ 176×176, generated: false)
   ...([
     "susi",
     "sensei",
@@ -287,6 +308,8 @@ export const ASSET_MANIFEST: readonly AssetDefinition[] = [
     "sekai",
     "haru",
     "miko",
+    "riel",
+    "rein",
     "edmin",
   ] as const).map((name): AssetDefinition =>
     chibiStrip(

@@ -724,4 +724,16 @@ export class RawatInapRoleController implements RoleSessionController {
       patienceMax: maxPatience,
     });
   }
+
+  public getOnboardingContext(): ReturnType<
+    NonNullable<RoleSessionController["getOnboardingContext"]>
+  > {
+    const active = this.orders[0];
+    return {
+      stage: this.stage,
+      hasOrder: active !== undefined,
+      isStatOrder: Boolean(active?.isStatOrder),
+      requiresColdChain: Boolean(active?.drug.requiresColdChain),
+    };
+  }
 }

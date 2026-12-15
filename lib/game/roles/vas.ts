@@ -585,4 +585,16 @@ export class VasRoleController implements RoleSessionController {
       patienceMax: maxPatience,
     });
   }
+
+  public getOnboardingContext(): ReturnType<
+    NonNullable<RoleSessionController["getOnboardingContext"]>
+  > {
+    const active = this.orders[0];
+    return {
+      stage: this.stage,
+      hasOrder: active !== undefined,
+      requiresColdChain: Boolean(active?.drug.requiresColdChain),
+      channel: active?.channel ?? null,
+    };
+  }
 }

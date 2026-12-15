@@ -18,6 +18,7 @@ export interface TouchControlsProps {
   onTap: (clientX: number, clientY: number) => void;
   onPause: () => void;
   onHowToPlay: () => void;
+  onOpenHp?: () => void;
   onRecipeBook?: () => void;
   /** Kilau pada tombol Buku saku saat resep baru terbuka. */
   recipeGlow?: boolean;
@@ -238,7 +239,22 @@ export function TouchControls(props: TouchControlsProps) {
           >
             <PixelIcon name="book" size={20} />
           </button>
-          {props.onRecipeBook ? (
+          {props.onOpenHp ? (
+            <button
+              type="button"
+              data-ui="tombol-hp-sentuh"
+              aria-label={dict.hp.tombolSentuhAria}
+              className={`px-tombol-sentuh pointer-events-auto touch-none select-none ${props.recipeGlow ? "px-kilau" : ""}`}
+              style={{ width: tombolKecil, height: tombolKecil }}
+              onPointerDown={(e) => {
+                e.preventDefault();
+                getarkan();
+                propsRef.current.onOpenHp?.();
+              }}
+            >
+              <PixelIcon name="phone" size={20} />
+            </button>
+          ) : props.onRecipeBook ? (
             <button
               type="button"
               data-ui="tombol-resep-sentuh"

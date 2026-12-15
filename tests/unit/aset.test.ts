@@ -10,6 +10,7 @@ import { ASSET_MANIFEST, isCriticalAsset } from "@/lib/game/assets";
  * Skin pemain (Doc Sensei, VAS Susi, VAS Sensei) menambah 15 strip & 3 potret di tahap 2 (±800 KB),
  * Sprite & potret lalu dipalet ulang (≤256 warna, WebP lossless) sehingga total turun ke ±2.000 KB;
  * anggaran total kembali ke 3.600 KB. Tahap 1 tetap 40 KB.
+ * Pasangan pasien Riel & Rein serta pose angkat paket Kurir Ezra ditambahkan, dipalet ulang dengan cara yang sama.
  */
 const ANGGARAN_KB = { tahap1: 40, total: 3600 } as const;
 

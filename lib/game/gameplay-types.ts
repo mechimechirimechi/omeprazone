@@ -74,6 +74,64 @@ export interface GudangBatchOptionView {
   disabled: boolean;
 }
 
+export type OnboardingIconId =
+  | "tenaga"
+  | "stamina"
+  | "moral"
+  | "uang"
+  | "kacau"
+  | "clock"
+  | "rx"
+  | "pill"
+  | "cold"
+  | "trolley"
+  | "box"
+  | "ppe"
+  | "coffee"
+  | "meal"
+  | "star-full"
+  | "star-empty"
+  | "trophy"
+  | "medal"
+  | "book"
+  | "gear"
+  | "play"
+  | "pause"
+  | "close"
+  | "arrow-left"
+  | "arrow-right"
+  | "check"
+  | "alert"
+  | "phone"
+  | "car"
+  | "rotate"
+  | "lock"
+  | "sound";
+
+export interface OnboardingVisualStep {
+  icon: OnboardingIconId;
+  label: string;
+}
+
+export interface TupoksiHudItem {
+  id: string;
+  icon: OnboardingIconId;
+  label: string;
+  done: boolean;
+}
+
+export interface OnboardingRoleContext {
+  stage: string;
+  hasOrder: boolean;
+  requiresColdChain?: boolean;
+  isCompounding?: boolean;
+  isWholesaleCompounding?: boolean;
+  isStatOrder?: boolean;
+  channel?: "drive_thru" | "mail_rx" | null;
+  loket2Active?: boolean;
+  ppeReady?: boolean;
+}
+
 export type ActiveGameplayModal =
   | { kind: "none" }
   | {
@@ -122,6 +180,14 @@ export type ActiveGameplayModal =
       keterangan: string | null;
       remainingSeconds: number;
       totalSeconds: number;
+      /** Cutscene pengenalan fitur (waktu shift & kesabaran dibekukan, tanpa timer merah). */
+      isOnboardingCutscene?: boolean;
+      /** Alur ikon visual ringkas (icon-first, 1–3 kata per langkah). */
+      visualSteps?: readonly OnboardingVisualStep[];
+      /** Menampilkan tombol Lewati Panduan (Skip Cutscene). */
+      canSkipAll?: boolean;
+      /** Info urutan slide prolog (mis. "1/2"). */
+      cutsceneStepInfo?: string | null;
     }
   | {
       kind: "gudang_fefo";
@@ -193,7 +259,9 @@ export type GameplayModalAction =
   | { type: "submit_packing_pouch" }
   | { type: "selesai_racik"; ringkasan: RingkasanRacik }
   | { type: "tinggalkan_racik" }
-  | { type: "buka_buku_resep" };
+  | { type: "buka_buku_resep" }
+  | { type: "skip_all_onboarding" }
+  | { type: "replay_onboarding"; id?: string };
 
 /** Pesanan racikan yang sedang menunggu dibuat di Lab Racik. */
 export interface PermintaanRacik {
@@ -297,6 +365,8 @@ export interface RoleSessionController {
   setPembantuLoketSiap?(siap: boolean): void;
   /** Paket yang terlihat di permukaan ruangan ini (mis. kiriman kurir di RECEIVING DOCK). */
   getTumpukanPaket?(): readonly TumpukanPaket[];
+  /** Konteks tahap aktif peran untuk pemicu cutscene pengenalan fitur kontekstual & daftar tupoksi. */
+  getOnboardingContext?(): OnboardingRoleContext;
   /**
    * Opsional (Gudang): kiriman diantar kurir yang benar-benar berjalan dari ruangan lain lewat pintu
    * (peta gabungan). Setelah diaktifkan, ruangan ini tidak lagi memunculkan kurirnya sendiri.
