@@ -91,6 +91,7 @@ export function GameHud({
   const selectedRole = useGameStore((s) => s.selectedRole);
   const selectedDifficulty = useGameStore((s) => s.selectedDifficulty);
   const setActiveModal = useGameStore((s) => s.setActiveModal);
+  const toggleHpOpen = useGameStore((s) => s.toggleHpOpen);
   const hud = useGameStore((s) => s.hud);
   const fullscreen = useSyncExternalStore(
     subscribeFullscreen,
@@ -260,6 +261,22 @@ export function GameHud({
             </span>
           </div>
 
+          <PixelButton
+            variant="secondary"
+            sfxCue="panel_open"
+            data-ui="tombol-hp-hud"
+            aria-label={dict.hp.tombolSentuhAria}
+            title={dict.hp.tombolSentuhAria}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              toggleHpOpen();
+            }}
+            className={`text-xs ${hud.resepAktifRacik ? "px-kilau" : ""}`}
+          >
+            <PixelIcon name="phone" size={16} />
+            <span className="hidden xl:inline">{dict.hp.tombolHud}</span>
+          </PixelButton>
+
           {hud.adaLabRacik ? (
             <PixelButton
               variant="secondary"
@@ -276,7 +293,7 @@ export function GameHud({
                 e.currentTarget.blur();
                 onModalAction({ type: "buka_buku_resep" });
               }}
-              className={`text-xs ${hud.resepBaru ? "px-kilau" : ""}`}
+              className={`hidden text-xs md:inline-flex ${hud.resepBaru ? "px-kilau" : ""}`}
             >
               <PixelIcon name="book" size={16} />
               <span className="hidden xl:inline">{dict.lab.buku.tombolBuka}</span>
@@ -319,19 +336,45 @@ export function GameHud({
           Disembunyikan saat tutorial karena dialog/pita tujuan Doc Don sudah memandu. */}
       {tutorialView ? null : (
       <div ref={hudBawahRef} data-ui="hud-bawah" className="pointer-events-none absolute inset-x-0 bottom-0 z-(--z-hud) flex flex-wrap items-end justify-between gap-2 px-2.5 pb-1.5 text-left">
-        <div
-          className="px-strip-thin flex max-w-[min(56rem,68vw)] min-w-0 items-center gap-2 px-1.5 py-0.5 text-[var(--px-ink)]"
-          title={hud.currentTaskText}
-        >
-          <PixelIcon name="rx" size={20} />
-          <div className="min-w-0 truncate leading-snug">
-            <span className="mr-2 border border-[var(--px-ink)] bg-[var(--px-oak)] px-1.5 py-0.5 text-xs font-bold text-[var(--px-ink)]">
-              {dict.hud.currentTask}
-            </span>
-            <span className="text-xs font-bold text-[var(--px-ink)]">
-              {hud.currentTaskText}
-            </span>
+        <div className="flex max-w-[min(56rem,68vw)] min-w-0 flex-wrap items-center gap-1.5">
+          <div
+            className="px-strip-thin flex min-w-0 items-center gap-2 px-1.5 py-0.5 text-[var(--px-ink)]"
+            title={hud.currentTaskText}
+          >
+            <PixelIcon name="rx" size={20} />
+            <div className="min-w-0 truncate leading-snug">
+              <span className="mr-2 border border-[var(--px-ink)] bg-[var(--px-oak)] px-1.5 py-0.5 text-xs font-bold text-[var(--px-ink)]">
+                {dict.hud.currentTask}
+              </span>
+              <span className="text-xs font-bold text-[var(--px-ink)]">
+                {hud.currentTaskText}
+              </span>
+            </div>
           </div>
+
+          {hud.tupoksi && hud.tupoksi.length > 0 ? (
+            <div
+              data-ui="hud-tupoksi"
+              className="hidden items-center gap-1 border-2 border-[var(--px-ink)] bg-[var(--px-ink-dark)]/95 px-1.5 py-0.5 lg:flex"
+            >
+              {hud.tupoksi.map((tp) => (
+                <span
+                  key={tp.id}
+                  className={`inline-flex items-center gap-1 border border-[var(--px-ink)] px-1.5 py-0.5 text-xs font-bold ${
+                    tp.done
+                      ? "bg-[var(--px-mint)] text-[var(--px-ink)]"
+                      : "bg-[var(--px-slate-shad)] text-[var(--px-paper)]"
+                  }`}
+                >
+                  <PixelIcon
+                    name={tp.done ? "check" : (tp.icon as PixelIconName)}
+                    size={16}
+                  />
+                  <span>{tp.label}</span>
+                </span>
+              ))}
+            </div>
+          ) : null}
         </div>
 
         {hud.activeOrderChip ? (

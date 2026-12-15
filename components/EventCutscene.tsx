@@ -6,7 +6,12 @@ import type { ActiveGameplayModal } from "@/lib/game/gameplay-types";
 import type { TutorialHudView } from "@/lib/game/tutorial";
 import { ambilTeks, formatTeks } from "@/lib/teks";
 import { TalkingBust } from "./TalkingBust";
-import { PixelButton, PixelSegmentedBar } from "./ui/PixelUI";
+import {
+  PixelButton,
+  PixelIcon,
+  type PixelIconName,
+  PixelSegmentedBar,
+} from "./ui/PixelUI";
 
 type RandomEventModal = Extract<ActiveGameplayModal, { kind: "random_event" }>;
 
@@ -75,7 +80,8 @@ export function EventCutscene({
   }, [controlRef, done, key, fullText.length]);
 
   const finish = () => setTyping({ key, chars: fullText.length });
-  const urgent = modal.remainingSeconds <= 5;
+  const isOnboarding = Boolean(modal.isOnboardingCutscene);
+  const urgent = !isOnboarding && modal.remainingSeconds <= 5;
 
   return (
     <m.div
@@ -88,7 +94,9 @@ export function EventCutscene({
       exit={{ opacity: 0 }}
       transition={{ duration: reduceMotion ? 0 : 0.18 }}
       data-ui-modal="true"
-          className="fixed inset-0 z-(--z-modal) overflow-hidden bg-[var(--px-ink)]/55"
+      data-ui="event-cutscene"
+      data-onboarding={isOnboarding ? "true" : "false"}
+      className="fixed inset-0 z-(--z-modal) overflow-hidden bg-[var(--px-ink)]/55"
     >
       {/* Letterbox sinematik */}
       <m.div
@@ -96,7 +104,7 @@ export function EventCutscene({
         initial={reduceMotion ? false : { y: "-100%" }}
         animate={{ y: 0 }}
         transition={{ duration: 0.22 }}
-        className="absolute inset-x-0 top-0 h-[7vh] bg-[#0B0D18]"
+        className="absolute inset-x-0 top-0 h-14 bg-[#0B0D18]"
       />
       <m.div
         aria-hidden="true"
@@ -106,33 +114,46 @@ export function EventCutscene({
         className="absolute inset-x-0 bottom-0 h-[7vh] bg-[#0B0D18]"
       />
 
-      {/* Batas waktu keputusan & catatan tutorial di pita atas */}
-      <div className="absolute inset-x-0 top-0 flex h-[7vh] items-center justify-between gap-2 px-4">
+      {/* Pita atas: lencana cutscene + tombol Skip Cutscene (pengenalan) atau timer (event acak) */}
+      <div className="absolute inset-x-0 top-0 z-30 flex h-14 items-center justify-between gap-2 px-3 sm:px-4">
         <span className="truncate text-xs font-bold text-[var(--px-gold-hi)]">
           {tutorial
             ? `${formatTeks(dict.tutorial.langkahLabel, { n: tutorial.bagian, total: tutorial.totalBagian })} · ${tutorial.judul}`
             : modal.event.badge}
         </span>
-        <div className="flex w-56 shrink-0 items-center gap-2">
-          <span
-            className={`font-pixel-num shrink-0 text-xs font-bold ${urgent ? "text-[var(--px-red-hi)]" : "text-[var(--px-paper)]"}`}
+        {isOnboarding && modal.canSkipAll ? (
+          <PixelButton
+            variant="slate"
+            sfxCue="panel_close"
+            data-ui="tombol-lewati-cutscene"
+            onClick={() => onChoose("onboarding_skip_all")}
+            className="min-h-11 shrink-0 text-xs"
           >
-            {formatTeks(dict.gameplay.eventModalTimer, {
-              seconds: modal.remainingSeconds,
-            })}
-          </span>
-          <div className="min-w-0 flex-1">
-            <PixelSegmentedBar
-              value={modal.remainingSeconds}
-              max={Math.max(1, modal.totalSeconds)}
-              segments={10}
-              fillHex="var(--px-red)"
-              hiHex="var(--px-red-hi)"
-              critical={urgent}
-              heightPx={6}
-            />
+            <PixelIcon name="close" size={16} />
+            <span>{dict.pengenalan.tombolLewatiSemua}</span>
+          </PixelButton>
+        ) : !isOnboarding ? (
+          <div className="flex w-56 shrink-0 items-center gap-2">
+            <span
+              className={`font-pixel-num shrink-0 text-xs font-bold ${urgent ? "text-[var(--px-red-hi)]" : "text-[var(--px-paper)]"}`}
+            >
+              {formatTeks(dict.gameplay.eventModalTimer, {
+                seconds: modal.remainingSeconds,
+              })}
+            </span>
+            <div className="min-w-0 flex-1">
+              <PixelSegmentedBar
+                value={modal.remainingSeconds}
+                max={Math.max(1, modal.totalSeconds)}
+                segments={10}
+                fillHex="var(--px-red)"
+                hiHex="var(--px-red-hi)"
+                critical={urgent}
+                heightPx={6}
+              />
+            </div>
           </div>
-        </div>
+        ) : null}
       </div>
 
       <div className="absolute inset-x-2 bottom-[calc(7vh+8px)] mx-auto max-w-[1000px]">
@@ -168,17 +189,21 @@ export function EventCutscene({
             {modal.event.choices.map((ch, idx) => (
               <PixelButton
                 key={ch.id}
-                variant="secondary"
+                variant={isOnboarding && idx === 0 ? "primary" : "secondary"}
                 selected={highlightedIdx === idx}
                 sfxCue="confirm"
                 align="left"
+                data-ui={isOnboarding && idx === 0 ? "tombol-lanjut-cutscene" : undefined}
                 onClick={() => onChoose(ch.id)}
-                className="w-full text-xs sm:text-sm"
+                className="min-h-11 w-full text-xs sm:text-sm"
               >
                 <span className="font-pixel-num shrink-0 border border-[var(--px-ink)] bg-[var(--px-slate)] px-1.5 py-0.5 text-xs font-bold text-[var(--px-paper)]">
                   {idx + 1}
                 </span>
                 <span className="leading-snug">{ch.label}</span>
+                {isOnboarding && idx === 0 ? (
+                  <PixelIcon name="arrow-right" size={16} className="ml-auto" />
+                ) : null}
               </PixelButton>
             ))}
           </m.div>
@@ -209,8 +234,26 @@ export function EventCutscene({
             <h2 className="text-sm leading-snug font-bold text-[var(--px-gold-hi)] sm:text-base">
               {modal.event.title}
             </h2>
+            {modal.visualSteps && modal.visualSteps.length > 0 ? (
+              <div
+                data-ui="cutscene-ikon-strip"
+                className="mt-1.5 flex flex-wrap items-center gap-1.5"
+              >
+                {modal.visualSteps.map((step, idx) => (
+                  <span key={`${step.icon}-${step.label}`} className="flex items-center gap-1">
+                    {idx > 0 ? (
+                      <PixelIcon name="arrow-right" size={16} />
+                    ) : null}
+                    <span className="inline-flex items-center gap-1.5 border-2 border-[var(--px-ink)] bg-[var(--px-slate-shad)] px-2 py-1 text-xs font-bold text-[var(--px-paper)]">
+                      <PixelIcon name={step.icon as PixelIconName} size={16} />
+                      <span>{step.label}</span>
+                    </span>
+                  </span>
+                ))}
+              </div>
+            ) : null}
             <p
-              className="mt-1 min-h-[3.2em] text-sm leading-relaxed text-[var(--px-paper)] sm:text-sm"
+              className="mt-1.5 min-h-[2.4em] text-sm leading-relaxed text-[var(--px-paper)] sm:text-sm"
               aria-label={fullText}
             >
               {fullText.slice(0, shown)}

@@ -15,20 +15,28 @@ import {
   buatRingkasan,
   buatStateRacik,
   nilaiRacik,
-  targetBahan,
   reduksiRacik,
   type StateRacik,
   type TahapRacik,
+  targetBahan,
 } from "@/lib/game/racik";
-import { ambilResep, namaBahan, type WadahSediaan } from "@/lib/game/recipes";
+import {
+  ambilResep,
+  namaBahan,
+  type Resep,
+  WADAH_BENTUK,
+  type WadahSediaan,
+} from "@/lib/game/recipes";
 import { useGameStore } from "@/lib/store/game-store";
 import { ambilTeks, formatTeks } from "@/lib/teks";
 import { PanelBukuSaku } from "./BukuResep";
 import type { ModalKeyCodeHandler } from "./GameStage";
+import { ikonBahanKimia, ikonBentukSediaan, ikonWadahSediaan } from "./HpModal";
 import {
   PIXEL_STEP_TRANSITION,
   PixelButton,
   PixelIcon,
+  type PixelIconName,
   PixelSegmentedBar,
 } from "./ui/PixelUI";
 
@@ -46,8 +54,15 @@ const URUTAN_TAHAP: readonly Exclude<TahapRacik, "selesai">[] = [
   "campur",
   "kemas",
 ];
+
+const IKON_TAHAP: Record<Exclude<TahapRacik, "selesai">, PixelIconName> = {
+  ambil: "box",
+  takar: "pill",
+  campur: "rotate",
+  kemas: "check",
+};
+
 const SEMUA_WADAH: readonly WadahSediaan[] = ["botol", "pot", "sachet"];
-/** Jeda kirim aduk saat tombol ditahan (≈10 Hz, bukan setState per frame). */
 const JEDA_ADUK_MS = 100;
 
 function teksPesan(state: StateRacik): string | null {
@@ -69,9 +84,12 @@ function teksPesan(state: StateRacik): string | null {
 }
 
 /**
- * Mini-game Lab Racik (±30–45 detik): ambil bahan → takar → campur → kemas & etiket.
- * Logika murni ada di `lib/game/racik.ts`; komponen ini hanya tampilan + input.
- * Lama meracik diukur oleh engine (jam shift), bukan oleh UI.
+ * Mini-game Lab Racik yang disederhanakan & berbasis ikon visual:
+ * 1) Ambil bahan (slot resep berurutan + highlight bahan wajib di rak)
+ * 2) Takar (zona hijau target + status PAS/Kurang/Lebih + tombol isi cepat)
+ * 3) Campur (indikator aduk visual + bar berubah hijau saat homogen)
+ * 4) Kemas & etiket (ikon wadah + lencana COCOK)
+ * Dilengkapi akses langsung ke Buku Resep (Perpustakaan Online) di HP karakter.
  */
 export function LabRacikModal({
   modal,
@@ -81,6 +99,7 @@ export function LabRacikModal({
   const t = ambilTeks().lab;
   const sfxVolume = useGameStore((s) => (s.isMuted ? 0 : s.sfxVolume));
   const difficulty = useGameStore((s) => s.selectedDifficulty);
+  const toggleHpOpen = useGameStore((s) => s.toggleHpOpen);
   const [state, kirim] = useReducer(reduksiRacik, modal.resepId, (id) =>
     buatStateRacik(id, Math.random, modal.kali),
   );
@@ -90,7 +109,6 @@ export function LabRacikModal({
   const ditakar = bahanSedangDitakar(state);
   const targetDitakar = ditakar ? targetBahan(ditakar, state.kali) : 0;
 
-  // Aduk tahan: interval pendek selama tombol ditekan, dihentikan saat dilepas/unmount.
   const intervalAduk = useRef<number | null>(null);
   const hentikanAduk = useCallback(() => {
     if (intervalAduk.current !== null) {
@@ -136,12 +154,15 @@ export function LabRacikModal({
     kirim({ type: "aduk", tambah: LAB_BALANCE.campur.perKetuk });
   };
 
-  // Keyboard (dipanggil oleh pusat input tunggal lewat GameplayModals)
   useEffect(() => {
     kunciRef.current = (code) => {
       const digit = parseDigitCode(code);
       if (code === "KeyR") {
         setSakuTerbuka((v) => !v);
+        return true;
+      }
+      if (code === "KeyB") {
+        toggleHpOpen();
         return true;
       }
       switch (state.tahap) {
@@ -227,6 +248,24 @@ export function LabRacikModal({
   const indeksTahap =
     state.tahap === "selesai" ? 4 : URUTAN_TAHAP.indexOf(state.tahap);
 
+  const nilaiSekarang = ditakar ? (state.takaran[ditakar.id] ?? 0) : 0;
+  const maksSlider = ditakar ? batasTakar(targetDitakar) : 1;
+  const selisihTakar = ditakar ? nilaiSekarang - targetDitakar : 0;
+  const takarPas =
+    ditakar !== null &&
+    nilaiSekarang > 0 &&
+    Math.abs(selisihTakar) <= ditakar.toleransi;
+  const zonaKiriPersen = ditakar
+    ? Math.max(0, ((targetDitakar - ditakar.toleransi) / maksSlider) * 100)
+    : 0;
+  const zonaLebarPersen = ditakar
+    ? Math.min(
+        100 - zonaKiriPersen,
+        ((ditakar.toleransi * 2) / maksSlider) * 100,
+      )
+    : 0;
+  const wadahBenar = WADAH_BENTUK[resep.bentuk];
+
   return (
     <m.div
       key={`lab-racik-${modal.sesi}`}
@@ -245,29 +284,43 @@ export function LabRacikModal({
         aria-label={t.judulLab}
         className="px-panel-clinical flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden text-left"
       >
-        {/* Kepala: resep, pemesan, langkah */}
+        {/* Header: Nama Sediaan + Ikon Bentuk + Tombol HP Resep, Buku Saku, & Tinggalkan */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] bg-[#4E3A6E] px-3 py-2 text-[var(--px-paper)]">
-          <div className="min-w-0">
-            <h2 className="truncate text-sm font-bold">
-              {t.judulLab}: {resep.nama}
-              {state.kali > 1 ? (
-                <span
-                  data-ui="label-grosir"
-                  className="ml-1.5 border border-[var(--px-ink)] bg-[var(--px-gold-hi)] px-1 text-xs text-[var(--px-ink)]"
-                >
-                  {formatTeks(t.grosirLabel, { kali: state.kali })}
-                </span>
-              ) : null}
-            </h2>
-            <p className="truncate text-xs text-[#DDD3EC]">
-              {formatTeks(t.untuk, {
-                pemesan: modal.pemesan,
-                kode: modal.kode,
-              })}{" "}
-              · {t.bentuk[resep.bentuk]}
-            </p>
+          <div className="flex min-w-0 items-center gap-2">
+            <PixelIcon name={ikonBentukSediaan(resep.bentuk)} size={24} />
+            <div className="min-w-0">
+              <h2 className="truncate text-sm font-bold">
+                {t.judulLab}: {resep.nama}
+                {state.kali > 1 ? (
+                  <span
+                    data-ui="label-grosir"
+                    className="ml-1.5 border border-[var(--px-ink)] bg-[var(--px-gold-hi)] px-1 text-xs text-[var(--px-ink)]"
+                  >
+                    {formatTeks(t.grosirLabel, { kali: state.kali })}
+                  </span>
+                ) : null}
+              </h2>
+              <p className="truncate text-xs text-[#DDD3EC]">
+                {formatTeks(t.untuk, {
+                  pemesan: modal.pemesan,
+                  kode: modal.kode,
+                })}{" "}
+                · {t.bentuk[resep.bentuk]}
+              </p>
+            </div>
           </div>
-          <div className="flex items-center gap-1.5">
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <PixelButton
+              variant="secondary"
+              sfxCue="panel_open"
+              data-ui="tombol-hp-lab"
+              onClick={toggleHpOpen}
+              className="min-h-11"
+            >
+              <PixelIcon name="phone" size={16} />
+              <span className="ml-1 text-xs">{t.visual.tombolHpResep}</span>
+            </PixelButton>
             <PixelButton
               variant={sakuTerbuka ? "primary" : "secondary"}
               selected={sakuTerbuka}
@@ -277,7 +330,9 @@ export function LabRacikModal({
               className="min-h-11"
             >
               <PixelIcon name="book" size={16} />
-              <span className="ml-1 text-xs">{t.buku.tombolBuka}</span>
+              <span className="ml-1 hidden text-xs sm:inline">
+                {t.buku.tombolBuka}
+              </span>
             </PixelButton>
             <PixelButton
               variant="slate"
@@ -291,12 +346,13 @@ export function LabRacikModal({
           </div>
         </div>
 
+        {/* Indikator 4 Langkah Visual Berikon */}
         <ol className="flex shrink-0 gap-1 border-b-2 border-[var(--px-ink)] bg-[var(--px-ink-dark)] px-2 py-1.5">
           {URUTAN_TAHAP.map((tahap, i) => (
             <li
               key={tahap}
               aria-current={i === indeksTahap ? "step" : undefined}
-              className={`flex-1 truncate border border-[var(--px-ink)] px-1 py-0.5 text-center text-xs font-bold ${
+              className={`flex flex-1 items-center justify-center gap-1 truncate border border-[var(--px-ink)] px-1 py-0.5 text-center text-xs font-bold ${
                 i < indeksTahap
                   ? "bg-[var(--px-mint)] text-[var(--px-ink)]"
                   : i === indeksTahap
@@ -304,17 +360,34 @@ export function LabRacikModal({
                     : "bg-[var(--px-ink-muted)] text-[var(--px-sterile-shad)]"
               }`}
             >
-              {i + 1}. {t.tahap[tahap]}
+              <PixelIcon
+                name={i < indeksTahap ? "check" : IKON_TAHAP[tahap]}
+                size={16}
+              />
+              <span className="truncate">
+                {i + 1}. {t.tahap[tahap]}
+              </span>
             </li>
           ))}
         </ol>
 
         <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2.5 sm:flex-row">
           <div className="min-w-0 flex-1 space-y-2">
-            <p className="px-inset p-2 text-sm font-bold text-[var(--px-ink)]">
-              {state.tahap === "takar" && ditakar
-                ? formatTeks(t.petunjuk.takar, { bahan: namaBahan(ditakar.id) })
-                : t.petunjuk[state.tahap]}
+            {/* Pita Petunjuk Singkat */}
+            <p className="px-inset flex items-center gap-2 p-2 text-xs font-bold text-[var(--px-ink)] sm:text-sm">
+              <PixelIcon
+                name={
+                  state.tahap === "selesai"
+                    ? "star-full"
+                    : IKON_TAHAP[state.tahap]
+                }
+                size={20}
+              />
+              <span>
+                {state.tahap === "takar" && ditakar
+                  ? formatTeks(t.petunjuk.takar, { bahan: namaBahan(ditakar.id) })
+                  : t.petunjuk[state.tahap]}
+              </span>
             </p>
 
             {state.kali > 1 && state.tahap === "takar" && ditakar ? (
@@ -333,16 +406,22 @@ export function LabRacikModal({
               <p
                 role="alert"
                 data-ui="pesan-racik"
-                className="border-2 border-[var(--px-ink)] bg-[#F2B8B0] px-2 py-1 text-sm font-bold text-[#5C1712]"
+                className="flex items-center gap-1.5 border-2 border-[var(--px-ink)] bg-[#F2B8B0] px-2 py-1 text-xs font-bold text-[#5C1712] sm:text-sm"
               >
-                {pesan}
+                <PixelIcon name="alert" size={16} />
+                <span>{pesan}</span>
               </p>
             ) : null}
 
             {state.tahap === "ambil" ? (
               <TahapAmbil
                 state={state}
-                onAmbil={(bahan) => kirim({ type: "ambil", bahan })}
+                resep={resep}
+                onAmbil={(bahan) => {
+                  const benar = resep.bahan.some((b) => b.id === bahan);
+                  if (benar) playUiSfx("confirm", sfxVolume);
+                  kirim({ type: "ambil", bahan });
+                }}
               />
             ) : null}
 
@@ -351,26 +430,63 @@ export function LabRacikModal({
                 className="px-inset space-y-2 p-2.5 text-[var(--px-ink)]"
                 data-ui="takar"
               >
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-bold">
-                    {namaBahan(ditakar.id)}
+                {/* Header bahan yang sedang ditakar + Target jelas + Lencana Status PAS */}
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <span className="flex items-center gap-1.5 text-sm font-bold">
+                    <PixelIcon name={ikonBahanKimia(ditakar.id)} size={20} />
+                    <span>{namaBahan(ditakar.id)}</span>
+                    <span className="border border-[var(--px-ink)] bg-[var(--px-gold-hi)] px-1.5 py-0.5 text-xs font-bold text-[var(--px-ink)]">
+                      {formatTeks(t.visual.targetTakar, {
+                        nilai: targetDitakar,
+                        toleransi: ditakar.toleransi,
+                      })}
+                    </span>
                   </span>
-                  <span
-                    data-ui="takaran-terkini"
-                    className="font-pixel-num text-base font-bold text-[var(--px-slate)]"
-                  >
-                    {formatTeks(t.takaranTerkini, {
-                      nilai: state.takaran[ditakar.id] ?? 0,
-                    })}
-                  </span>
+
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className={`border border-[var(--px-ink)] px-1.5 py-0.5 text-xs font-bold ${
+                        takarPas
+                          ? "bg-[var(--px-mint)] text-[var(--px-ink)]"
+                          : selisihTakar > ditakar.toleransi
+                            ? "bg-[#F2B8B0] text-[#5C1712]"
+                            : "bg-[var(--px-sterile)] text-[var(--px-ink)]"
+                      }`}
+                    >
+                      {takarPas
+                        ? t.visual.statusPas
+                        : selisihTakar > ditakar.toleransi
+                          ? t.visual.statusLebih
+                          : t.visual.statusKurang}
+                    </span>
+                    <span
+                      data-ui="takaran-terkini"
+                      className="font-pixel-num text-base font-bold text-[var(--px-slate)]"
+                    >
+                      {formatTeks(t.takaranTerkini, {
+                        nilai: nilaiSekarang,
+                      })}
+                    </span>
+                  </div>
                 </div>
-                <div className="relative">
+
+                {/* Penggeser dengan Zona Hijau Target Visual */}
+                <div className="relative py-1">
+                  <div
+                    aria-hidden="true"
+                    data-ui="zona-target-visual"
+                    className="pointer-events-none absolute top-1 h-9 border-x-2 border-[#2A6F4E] bg-[var(--px-mint)]/45"
+                    style={{
+                      left: `${zonaKiriPersen}%`,
+                      width: `${Math.max(4, zonaLebarPersen)}%`,
+                    }}
+                  />
                   <input
                     type="range"
                     min={0}
-                    max={batasTakar(targetDitakar)}
+                    max={maksSlider}
                     step={LAB_BALANCE.takar.langkah}
-                    value={state.takaran[ditakar.id] ?? 0}
+                    value={nilaiSekarang}
                     aria-label={formatTeks(t.takarPenggeser, {
                       bahan: namaBahan(ditakar.id),
                     })}
@@ -380,21 +496,23 @@ export function LabRacikModal({
                         nilai: Number(e.currentTarget.value),
                       })
                     }
-                    className="h-11 w-full accent-[#7A5BA0]"
+                    className="relative z-10 h-11 w-full accent-[#4E3A6E]"
                   />
                   {resepDibuka ? (
                     <span
                       data-ui="garis-target"
                       title={t.garisTarget}
                       aria-hidden="true"
-                      className="pointer-events-none absolute top-0 h-11 w-1 -translate-x-1/2 bg-[#E05A47]"
+                      className="pointer-events-none absolute top-0 z-20 h-11 w-1 -translate-x-1/2 bg-[#E05A47]"
                       style={{
-                        left: `${(targetDitakar / batasTakar(targetDitakar)) * 100}%`,
+                        left: `${(targetDitakar / maksSlider) * 100}%`,
                       }}
                     />
                   ) : null}
                 </div>
-                <div className="grid grid-cols-3 gap-1.5">
+
+                {/* Kontrol Takar: - / Isi Cepat / Konfirmasi / + */}
+                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
                   <PixelButton
                     variant="secondary"
                     aria-label={t.takarKurang}
@@ -410,12 +528,17 @@ export function LabRacikModal({
                     −
                   </PixelButton>
                   <PixelButton
-                    variant="primary"
-                    data-ui="takar-pas"
-                    onClick={() => kirim({ type: "takar_konfirmasi" })}
-                    className="min-h-11"
+                    variant="secondary"
+                    data-ui="takar-isi-cepat"
+                    onClick={() => {
+                      playUiSfx("click", sfxVolume);
+                      kirim({ type: "takar_set", nilai: targetDitakar });
+                    }}
+                    className="min-h-11 text-xs"
                   >
-                    {t.takarPas}
+                    {formatTeks(t.visual.isiTargetCepat, {
+                      nilai: targetDitakar,
+                    })}
                   </PixelButton>
                   <PixelButton
                     variant="secondary"
@@ -431,6 +554,18 @@ export function LabRacikModal({
                   >
                     +
                   </PixelButton>
+                  <PixelButton
+                    variant="primary"
+                    data-ui="takar-pas"
+                    onClick={() => {
+                      playUiSfx("confirm", sfxVolume);
+                      kirim({ type: "takar_konfirmasi" });
+                    }}
+                    className="min-h-11 text-xs"
+                  >
+                    <PixelIcon name="check" size={16} />
+                    <span>{t.takarPas}</span>
+                  </PixelButton>
                 </div>
               </div>
             ) : null}
@@ -440,16 +575,24 @@ export function LabRacikModal({
                 className="px-inset space-y-2 p-2.5 text-[var(--px-ink)]"
                 data-ui="campur"
               >
-                <p className="text-sm font-bold" data-ui="homogen">
-                  {formatTeks(t.homogen, {
-                    persen: Math.round(state.homogen * 100),
-                  })}
-                </p>
+                <div className="flex items-center justify-between">
+                  <p className="flex items-center gap-1.5 text-sm font-bold" data-ui="homogen">
+                    <PixelIcon name="rotate" size={20} />
+                    <span>
+                      {formatTeks(t.homogen, {
+                        persen: Math.round(state.homogen * 100),
+                      })}
+                    </span>
+                  </p>
+                  <span className="font-pixel-num border border-[var(--px-ink)] bg-[var(--px-paper)] px-2 py-0.5 text-xs font-bold">
+                    {Math.round(state.homogen * 100)}% / 100%
+                  </span>
+                </div>
                 <PixelSegmentedBar
                   value={Math.round(state.homogen * 100)}
                   max={100}
-                  fillHex="#7A5BA0"
-                  hiHex="#B9A2DA"
+                  fillHex={state.homogen >= 0.75 ? "#5BB393" : "#7A5BA0"}
+                  hiHex={state.homogen >= 0.75 ? "#9BE3C6" : "#B9A2DA"}
                 />
                 <div className="grid grid-cols-2 gap-1.5">
                   <PixelButton
@@ -473,7 +616,8 @@ export function LabRacikModal({
                     onClick={ketukAduk}
                     className="min-h-14"
                   >
-                    {t.ketuk}
+                    <PixelIcon name="play" size={16} />
+                    <span>{t.ketuk}</span>
                   </PixelButton>
                 </div>
               </div>
@@ -486,43 +630,70 @@ export function LabRacikModal({
               >
                 <h3 className="text-xs font-bold">{t.wadahJudul}</h3>
                 <div className="grid grid-cols-3 gap-1.5">
-                  {SEMUA_WADAH.map((w, i) => (
-                    <PixelButton
-                      key={w}
-                      variant={state.wadah === w ? "primary" : "secondary"}
-                      selected={state.wadah === w}
-                      disabled={state.wadah !== null}
-                      data-ui="pilih-wadah"
-                      data-wadah={w}
-                      onClick={() => kirim({ type: "kemas_wadah", wadah: w })}
-                      className="min-h-11"
-                    >
-                      {state.wadah === null ? `${i + 1}. ` : ""}
-                      {t.wadah[w]}
-                    </PixelButton>
-                  ))}
+                  {SEMUA_WADAH.map((w, i) => {
+                    const cocok = w === wadahBenar;
+                    return (
+                      <PixelButton
+                        key={w}
+                        variant={state.wadah === w ? "primary" : "secondary"}
+                        selected={state.wadah === w}
+                        disabled={state.wadah !== null}
+                        data-ui="pilih-wadah"
+                        data-wadah={w}
+                        onClick={() => kirim({ type: "kemas_wadah", wadah: w })}
+                        className={`min-h-11 text-xs ${
+                          cocok && state.wadah === null
+                            ? "shadow-[0_0_0_2px_var(--px-gold)]"
+                            : ""
+                        }`}
+                      >
+                        <PixelIcon name={ikonWadahSediaan(w)} size={16} />
+                        <span>
+                          {state.wadah === null ? `${i + 1}. ` : ""}
+                          {t.wadah[w]}
+                        </span>
+                        {cocok && state.wadah === null ? (
+                          <span className="ml-auto border border-[var(--px-ink)] bg-[var(--px-gold-hi)] px-1 text-xs font-bold text-[var(--px-ink)]">
+                            ✓
+                          </span>
+                        ) : null}
+                      </PixelButton>
+                    );
+                  })}
                 </div>
                 <h3 className="text-xs font-bold">{t.etiketJudul}</h3>
                 <div className="grid gap-1.5 sm:grid-cols-3">
-                  {state.opsiEtiket.map((id, i) => (
-                    <PixelButton
-                      key={id}
-                      variant={state.etiket === id ? "primary" : "secondary"}
-                      selected={state.etiket === id}
-                      disabled={state.wadah === null || state.etiket !== null}
-                      data-ui="pilih-etiket"
-                      data-resep={id}
-                      onClick={() =>
-                        kirim({ type: "kemas_etiket", resepId: id })
-                      }
-                      className="min-h-11"
-                    >
-                      {state.wadah !== null && state.etiket === null
-                        ? `${i + 1}. `
-                        : ""}
-                      {ambilResep(id)?.nama ?? id}
-                    </PixelButton>
-                  ))}
+                  {state.opsiEtiket.map((id, i) => {
+                    const cocokEtiket = id === resep.id;
+                    return (
+                      <PixelButton
+                        key={id}
+                        variant={state.etiket === id ? "primary" : "secondary"}
+                        selected={state.etiket === id}
+                        disabled={state.wadah === null || state.etiket !== null}
+                        data-ui="pilih-etiket"
+                        data-resep={id}
+                        onClick={() =>
+                          kirim({ type: "kemas_etiket", resepId: id })
+                        }
+                        className={`min-h-11 text-xs ${
+                          cocokEtiket &&
+                          state.wadah !== null &&
+                          state.etiket === null
+                            ? "shadow-[0_0_0_2px_var(--px-gold)]"
+                            : ""
+                        }`}
+                      >
+                        <PixelIcon name="rx" size={16} />
+                        <span className="truncate">
+                          {state.wadah !== null && state.etiket === null
+                            ? `${i + 1}. `
+                            : ""}
+                          {ambilResep(id)?.nama ?? id}
+                        </span>
+                      </PixelButton>
+                    );
+                  })}
                 </div>
               </div>
             ) : null}
@@ -560,7 +731,8 @@ export function LabRacikModal({
                   onClick={selesai}
                   className="min-h-11 w-full"
                 >
-                  {t.tombolSelesai}
+                  <PixelIcon name="check" size={16} />
+                  <span>{t.tombolSelesai}</span>
                 </PixelButton>
               </div>
             ) : null}
@@ -585,42 +757,107 @@ export function LabRacikModal({
 
 function TahapAmbil({
   state,
+  resep,
   onAmbil,
 }: {
   state: StateRacik;
+  resep: Resep;
   onAmbil: (bahan: StateRacik["rak"][number]) => void;
 }) {
   const t = ambilTeks().lab;
+  const berikutnyaId = resep.bahan.find(
+    (b) => !state.diambil.includes(b.id),
+  )?.id;
+
   return (
     <div className="px-inset space-y-2 p-2.5 text-[var(--px-ink)]" data-ui="rak-lab">
+      {/* Strip Slot Bahan Berurutan (Umpan Balik Visual Langsung) */}
+      <div className="flex flex-wrap items-center gap-1 border-b border-[var(--px-sterile-shad)] pb-2">
+        <span className="mr-1 text-xs font-bold text-[var(--px-ink-muted)]">
+          {t.visual.slotBahan}:
+        </span>
+        {resep.bahan.map((b, idx) => {
+          const terisi = state.diambil.includes(b.id);
+          const giliran = b.id === berikutnyaId;
+          return (
+            <span key={b.id} className="flex items-center gap-1">
+              {idx > 0 ? <PixelIcon name="arrow-right" size={16} /> : null}
+              <span
+                className={`inline-flex items-center gap-1 border border-[var(--px-ink)] px-1.5 py-0.5 text-xs font-bold ${
+                  terisi
+                    ? "bg-[var(--px-mint)] text-[var(--px-ink)]"
+                    : giliran
+                      ? "bg-[var(--px-gold-hi)] text-[var(--px-ink)]"
+                      : "bg-[var(--px-paper)] text-[var(--px-ink-muted)]"
+                }`}
+              >
+                <PixelIcon
+                  name={terisi ? "check" : ikonBahanKimia(b.id)}
+                  size={16}
+                />
+                <span>
+                  #{idx + 1} {namaBahan(b.id)}
+                </span>
+              </span>
+            </span>
+          );
+        })}
+      </div>
+
       <h3 className="text-xs font-bold">{t.rakJudul}</h3>
       <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
         {state.rak.map((bahan, i) => {
           const sudah = state.diambil.includes(bahan);
           const ditolak = state.ditolak.includes(bahan);
+          const urutanResep = resep.bahan.findIndex((b) => b.id === bahan);
+          const dibutuhkan = urutanResep >= 0;
+          const giliranSekarang = bahan === berikutnyaId;
+
           return (
             <PixelButton
               key={bahan}
               variant={sudah ? "primary" : ditolak ? "danger" : "secondary"}
-              selected={sudah}
+              selected={sudah || giliranSekarang}
               disabled={sudah || ditolak}
               data-ui="bahan-rak"
               data-bahan={bahan}
+              data-dibutuhkan={dibutuhkan ? "true" : "false"}
               onClick={() => onAmbil(bahan)}
-              className="min-h-11 text-left"
+              className={`min-h-11 text-left ${
+                giliranSekarang
+                  ? "shadow-[0_0_0_2px_var(--px-gold)]"
+                  : ""
+              }`}
             >
-              <span className="font-pixel-num mr-1 text-xs">{i + 1}.</span>
-              <span className="text-xs">{namaBahan(bahan)}</span>
+              <PixelIcon
+                name={
+                  sudah
+                    ? "check"
+                    : ditolak
+                      ? "alert"
+                      : ikonBahanKimia(bahan)
+                }
+                size={16}
+              />
+              <span className="font-pixel-num text-xs">{i + 1}.</span>
+              <span className="min-w-0 flex-1 truncate text-xs">
+                {namaBahan(bahan)}
+              </span>
+              {dibutuhkan && !sudah ? (
+                <span
+                  className={`font-pixel-num shrink-0 border border-[var(--px-ink)] px-1 text-xs font-bold ${
+                    giliranSekarang
+                      ? "bg-[var(--px-gold-hi)] text-[var(--px-ink)]"
+                      : "bg-[var(--px-sterile)] text-[var(--px-ink)]"
+                  }`}
+                >
+                  #{urutanResep + 1}
+                </span>
+              ) : null}
             </PixelButton>
           );
         })}
       </div>
-      {state.diambil.length > 0 ? (
-        <p className="text-xs">
-          <span className="font-bold">{t.diambilJudul}: </span>
-          {state.diambil.map((b) => namaBahan(b)).join(" → ")}
-        </p>
-      ) : null}
     </div>
   );
 }

@@ -10,6 +10,7 @@ import { useGameStore } from "@/lib/store/game-store";
 import { siapkanFontKanvas } from "@/lib/game/font-kanvas";
 import { lepasWakeLock, mintaWakeLock } from "@/lib/game/perangkat";
 import { GameHud } from "./GameHud";
+import { HpModal } from "./HpModal";
 import { TouchControls } from "./TouchControls";
 
 export type ModalKeyCodeHandler = (
@@ -68,13 +69,22 @@ export function GameStage({ assetRegistry }: GameStageProps) {
         return s.isMuted ? 0 : s.sfxVolume;
       },
       getVisualHintsEnabled: () => useGameStore.getState().visualHintsEnabled,
-      isExternalOverlayOpen: () =>
-        useGameStore.getState().activeModal !== "none",
+      isExternalOverlayOpen: () => {
+        const s = useGameStore.getState();
+        return s.activeModal !== "none" || s.hpOpen;
+      },
       onToggleHowToPlay: () => {
         const s = useGameStore.getState();
+        if (s.hpOpen) {
+          s.setHpOpen(false);
+          return;
+        }
         s.setActiveModal(
           s.activeModal === "how_to_play" ? "none" : "how_to_play",
         );
+      },
+      onToggleHp: () => {
+        useGameStore.getState().toggleHpOpen();
       },
       onToggleMute: () => useGameStore.getState().toggleMute(),
       onModalKeyCode: (code, event) =>
@@ -195,9 +205,13 @@ export function GameStage({ assetRegistry }: GameStageProps) {
   const hudHasRecap = useGameStore((s) => s.hud.recap !== null);
   const hudModalOpen = useGameStore((s) => s.hud.activeModal.kind !== "none");
   const menuModalOpen = useGameStore((s) => s.activeModal !== "none");
+  const hpOpen = useGameStore((s) => s.hpOpen);
+  const setHpOpen = useGameStore((s) => s.setHpOpen);
+  const toggleHpOpen = useGameStore((s) => s.toggleHpOpen);
+  const activeModal = useGameStore((s) => s.hud.activeModal);
   const dialogTutorial = useGameStore((s) => s.hud.tutorial?.butuhKlikLanjut ?? false);
   const kontrolTersembunyi =
-    hudPaused || hudHasRecap || hudModalOpen || menuModalOpen || dialogTutorial;
+    hudPaused || hudHasRecap || hudModalOpen || menuModalOpen || hpOpen || dialogTutorial;
 
   const handleAnalog = useCallback((x: number, y: number) => {
     engineRef.current?.setAnalogMove(x, y);
@@ -254,8 +268,20 @@ export function GameStage({ assetRegistry }: GameStageProps) {
         onTap={handleTap}
         onPause={handleTogglePause}
         onHowToPlay={handleHowToPlay}
+        onOpenHp={toggleHpOpen}
         onRecipeBook={adaLabRacik ? handleRecipeBook : undefined}
         recipeGlow={resepBaru}
+      />
+
+      <HpModal
+        open={hpOpen}
+        onClose={() => setHpOpen(false)}
+        onModalAction={handleModalAction}
+        labResepOverride={
+          activeModal.kind === "lab_racik"
+            ? { resepId: activeModal.resepId, kali: activeModal.kali }
+            : null
+        }
       />
     </div>
   );

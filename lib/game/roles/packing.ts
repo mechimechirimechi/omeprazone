@@ -765,4 +765,18 @@ export class PackingRoleController implements RoleSessionController {
     this.stage = "deliver_tray";
     callbacks.requestHudSync();
   }
+
+  public getOnboardingContext(): ReturnType<
+    NonNullable<RoleSessionController["getOnboardingContext"]>
+  > {
+    const active = this.orders[0];
+    return {
+      stage: this.stage,
+      hasOrder: active !== undefined,
+      isCompounding: this.stage === "racik" && Boolean(active?.racikanId),
+      isWholesaleCompounding:
+        this.stage === "racik" && Boolean(active && active.racikanKali > 1),
+      ppeReady: this.ppeReady,
+    };
+  }
 }
