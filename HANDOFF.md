@@ -89,7 +89,7 @@ Pekerjaan di atas awalnya di-push ke branch lama `audit/mobile-lab-auth` (tertin
 - Batas pendaftaran per IP sengaja DIHAPUS (permintaan Mechi, 16 Des): game diuji satu kelas dari jaringan sekolah yang sama. Jangan pasang lagi tanpa kata Mechi.
 - IP dinormalisasi (IPv6 per awalan /64) untuk batas login per IP.
 - Login: selain batas per IP dan per username per 15 menit, kini ada batas gagal harian per username.
-- Batas login per IP (30 percobaan per 15 menit) masih berlaku dan bisa menahan satu kelas yang login bersamaan dari satu IP; belum diubah, menunggu keputusan Mechi.
+- Batas login per jaringan dinaikkan ke 200 percobaan per 15 menit dan batas kiriman skor seluruh server ke 120 per menit (atas persetujuan Mechi), supaya satu kelas di wifi sekolah bisa login dan selesai bersamaan. Batas per akun tetap.
 - Angka batas ada di `lib/auth/konfigurasi.ts` (`BATAS_AUTH`). Tes di `tests/security/api.test.ts`.
 
 ### Belum selesai / langkah pemilik

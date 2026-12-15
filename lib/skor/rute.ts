@@ -25,7 +25,6 @@ import { periksaTokenShift, terbitkanTokenShift } from "./token-shift";
 import { periksaRincianShift, skemaRincianShift } from "./validasi-shift";
 
 const MAKS_KESALAHAN_WAJAR = 400;
-const BATAS_GLOBAL = { jendelaDetik: 60, maks: 30 } as const;
 
 const enumDari = <T extends string>(xs: readonly T[]) => z.enum(xs as unknown as [T, ...T[]]);
 const intNonNeg = z.number().int().min(0).max(SCORING_BALANCE.maxPossibleScoreHardCap);
@@ -130,7 +129,7 @@ export async function tanganiKirimSkor(req: NextRequest, layananUji?: LayananAku
     if (tunggu > 0) {
       return galat(formatTeks(G().terlaluBanyak, { waktu: teksTunggu(tunggu) }), 429, headerTunggu(tunggu));
     }
-    const tungguGlobal = await l.batas.periksa("skor:global", BATAS_GLOBAL.jendelaDetik, BATAS_GLOBAL.maks, true);
+    const tungguGlobal = await l.batas.periksa("skor:global", BATAS_AUTH.skorGlobal.jendelaDetik, BATAS_AUTH.skorGlobal.maks, true);
     if (tungguGlobal > 0) return galat(G().layananSibuk, 429, { "Retry-After": String(tungguGlobal) });
 
     const hasil = await l.skor.simpan({
