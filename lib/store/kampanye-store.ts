@@ -54,6 +54,17 @@ export interface KampanyeState {
   setAutoSimpan: (nyala: boolean) => Promise<boolean>;
   sinkronAkunMasuk: () => Promise<void>;
   akunKeluar: () => void;
+  /** Simpanan akun sedang dimuat dari server (tombol Lanjutkan Game menunggu). */
+  memuatSimpanan: boolean;
+  /**
+   * Simpanan lama yang disisihkan saat pemain memilih Game Baru di dashboard. Baru benar-benar
+   * diganti ketika kampanye baru dimulai; sebelum itu pemain masih bisa kembali dan memuatnya.
+   */
+  simpananDisisihkan: SimpananKampanye | null;
+  /** Dashboard: lanjutkan simpanan kampanye (Load game). */
+  muatGame: () => void;
+  /** Dashboard: siapkan kampanye baru tanpa langsung menghapus simpanan lama (New game). */
+  siapkanGameBaru: () => void;
 }
 
 /** Pilih simpanan yang progresnya lebih jauh; seri → server (sumber kebenaran). */
@@ -75,11 +86,19 @@ export const useKampanyeStore = create<KampanyeState>((set, get) => ({
   terakhirDisimpan: null,
   belumDisimpan: false,
   hasilTerakhir: null,
+  memuatSimpanan: false,
+  simpananDisisihkan: null,
 
   setModeMain: (modeMain) => set({ modeMain }),
 
   mulaiKampanyeBaru: (tingkatDasar) => {
-    set({ kampanye: kampanyeBaru(tingkatDasar), modeMain: "kampanye", belumDisimpan: true, hasilTerakhir: null });
+    set({
+      kampanye: kampanyeBaru(tingkatDasar),
+      modeMain: "kampanye",
+      belumDisimpan: true,
+      hasilTerakhir: null,
+      simpananDisisihkan: null,
+    });
     const s = get();
     if (s.akunMasuk && s.autoSimpan) void s.simpanSekarang();
   },
@@ -111,7 +130,8 @@ export const useKampanyeStore = create<KampanyeState>((set, get) => ({
     const s = get();
     if (!s.akunMasuk) return false;
     set({ statusSimpan: "menyimpan" });
-    const r = await simpanKampanyeAkun(s.kampanye, s.autoSimpan);
+    // Simpanan yang disisihkan "Game Baru" tetap dipakai sampai kampanye baru benar-benar dimulai.
+    const r = await simpanKampanyeAkun(s.kampanye ?? s.simpananDisisihkan, s.autoSimpan);
     if (!r) {
       set({ statusSimpan: "gagal" });
       return false;
@@ -137,8 +157,8 @@ export const useKampanyeStore = create<KampanyeState>((set, get) => ({
   },
 
   sinkronAkunMasuk: async () => {
-    set({ akunMasuk: true });
-    const r = await muatKampanyeAkun();
+    set({ akunMasuk: true, memuatSimpanan: true });
+    const r = await muatKampanyeAkun().finally(() => set({ memuatSimpanan: false }));
     if (!r) return;
     const server = normalisasiKampanye(r.kampanye);
     const { pilih, dariLokal } = pilihSimpanan(get().kampanye, server);
@@ -165,5 +185,24 @@ export const useKampanyeStore = create<KampanyeState>((set, get) => ({
       belumDisimpan: false,
       hasilTerakhir: null,
       modeMain: "bebas",
+      memuatSimpanan: false,
+      simpananDisisihkan: null,
     }),
+
+  muatGame: () => {
+    const s = get();
+    const simpanan = s.kampanye ?? s.simpananDisisihkan;
+    if (!simpanan) return;
+    set({ kampanye: simpanan, simpananDisisihkan: null, modeMain: "kampanye", hasilTerakhir: null });
+  },
+
+  siapkanGameBaru: () => {
+    const s = get();
+    set({
+      kampanye: null,
+      simpananDisisihkan: s.kampanye ?? s.simpananDisisihkan,
+      modeMain: "kampanye",
+      hasilTerakhir: null,
+    });
+  },
 }));

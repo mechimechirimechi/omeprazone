@@ -88,3 +88,45 @@ describe("status kampanye di klien", () => {
     expect(st().modeMain).toBe("bebas");
   });
 });
+
+describe("dashboard Lanjutkan Game / Game Baru", () => {
+  it("muatGame memakai simpanan akun dan masuk mode kampanye", () => {
+    const sim = { versi: 1 as const, tingkatDasar: "sedang" as const, riwayat: [] };
+    useKampanyeStore.setState({ kampanye: sim, modeMain: "bebas" });
+    useKampanyeStore.getState().muatGame();
+    expect(useKampanyeStore.getState().modeMain).toBe("kampanye");
+    expect(useKampanyeStore.getState().kampanye).toEqual(sim);
+  });
+
+  it("siapkanGameBaru menyisihkan simpanan lama sampai kampanye baru dimulai", () => {
+    const sim = { versi: 1 as const, tingkatDasar: "sedang" as const, riwayat: [] };
+    useKampanyeStore.setState({ kampanye: sim });
+    useKampanyeStore.getState().siapkanGameBaru();
+    let s = useKampanyeStore.getState();
+    expect(s.kampanye).toBeNull();
+    expect(s.simpananDisisihkan).toEqual(sim);
+    expect(s.modeMain).toBe("kampanye");
+    // Batal lalu pilih Lanjutkan Game: simpanan lama kembali.
+    s.muatGame();
+    s = useKampanyeStore.getState();
+    expect(s.kampanye).toEqual(sim);
+    expect(s.simpananDisisihkan).toBeNull();
+  });
+
+  it("muatGame tanpa simpanan tidak mengubah apa pun", () => {
+    useKampanyeStore.setState({ kampanye: null, simpananDisisihkan: null, modeMain: "bebas" });
+    useKampanyeStore.getState().muatGame();
+    expect(useKampanyeStore.getState().modeMain).toBe("bebas");
+  });
+});
+
+describe("simpanan yang disisihkan", () => {
+  it("simpan manual tidak menghapus simpanan server sebelum kampanye baru dimulai", async () => {
+    server.disimpan = [];
+    const sim = { versi: 1 as const, tingkatDasar: "sedang" as const, riwayat: [] };
+    useKampanyeStore.setState({ akunMasuk: true, kampanye: sim });
+    useKampanyeStore.getState().siapkanGameBaru();
+    await useKampanyeStore.getState().simpanSekarang();
+    expect(server.disimpan.at(-1)?.kampanye).toEqual(sim);
+  });
+});
