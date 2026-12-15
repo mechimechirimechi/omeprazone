@@ -22,6 +22,7 @@ const TARGET = {
   fpsDesktop: 55,
   fpsThrottled: 30,
   longTaskMs: 100,
+  ttiMs: 1000,
 };
 
 const hasil = { measuredAt: new Date().toISOString(), skipped: [], metrics: [] };
@@ -81,7 +82,18 @@ try {
   const chromeLauncher = await import("chrome-launcher");
   const chrome = await chromeLauncher.launch({ chromePath, chromeFlags: ["--headless=new", "--no-sandbox"] });
   try {
-    const r = await lighthouse(`${BASE}/`, { port: chrome.port, output: ["json", "html"], onlyCategories: ["performance"], logLevel: "error" });
+    // Angka Lighthouse di CI naik-turun ±500 ms antar-run, jadi diukur beberapa kali dan
+    // yang dilaporkan adalah run dengan TTI median (profil uji tidak diubah).
+    const jumlahRun = Math.max(1, Number(process.env.LH_RUNS ?? 3));
+    const semua = [];
+    for (let i = 0; i < jumlahRun; i += 1) {
+      const run = await lighthouse(`${BASE}/`, { port: chrome.port, output: ["json", "html"], onlyCategories: ["performance"], logLevel: "error" });
+      semua.push(run);
+      console.log(`[perf] Lighthouse run ${i + 1}/${jumlahRun}: TTI ${Math.round(run.lhr.audits.interactive.numericValue)} ms, skor ${Math.round((run.lhr.categories.performance.score ?? 0) * 100)}`);
+    }
+    const urut = [...semua].sort((x, y) => x.lhr.audits.interactive.numericValue - y.lhr.audits.interactive.numericValue);
+    const r = urut[Math.floor((urut.length - 1) / 2)];
+    const ttiSemua = semua.map((x) => Math.round(x.lhr.audits.interactive.numericValue));
     const [json, html] = r.report;
     fs.writeFileSync(`${OUT}/lighthouse-menu.json`, json);
     fs.writeFileSync(`${OUT}/lighthouse-menu.html`, html);
@@ -97,7 +109,7 @@ try {
     catat("tbtMs", "TBT", tbt, `≤ ${TARGET.tbtMs} ms`, tbt <= TARGET.tbtMs, " ms");
     catat("cls", "CLS", cls, `≤ ${TARGET.cls}`, cls <= TARGET.cls);
     catat("transferKB", "Transfer awal (Lighthouse total byte weight)", transfer, `≤ ${TARGET.transferKB} KB`, transfer <= TARGET.transferKB, " KB");
-    catat("ttiMs", "Waktu sampai interaktif (4G simulasi)", tti, "≤ 2500 ms", tti <= 2500, " ms");
+    catat("ttiMs", `Waktu sampai interaktif (4G simulasi, median ${ttiSemua.length} run: ${ttiSemua.join(" / ")} ms)`, tti, `≤ ${TARGET.ttiMs} ms`, tti <= TARGET.ttiMs, " ms");
     // Rincian untuk log CI: apa yang paling besar diunduh & apa yang paling lama memakai CPU
     const daftar = (id) => a[id]?.details?.items ?? [];
     const pendek = (u) => String(u ?? "").replace(BASE, "").slice(0, 90);
