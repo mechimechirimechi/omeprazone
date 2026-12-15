@@ -1,6 +1,6 @@
 # HANDOFF STATUS — Antigravity → Claude Code
 
-Terakhir diperbarui & di-push ke branch `audit/mobile-lab-auth`: **2026-12-16**
+Terakhir diperbarui: **2026-12-16** (sudah digabung ke `main`, lihat bagian Pembaruan Claude Code di bawah)
 
 > **PENTING UNTUK AGENT LAIN (Claude Code):**
 > Seluruh task di bawah ini **SUDAH SELESAI DIKERJAKAN DAN DI-PUSH**. **JANGAN** mengerjakan ulang item-item berikut; silakan langsung fokus ke task terpisah milikmu (**styling font/spacing global** dan **kode keamanan backend / security audit**).
@@ -43,3 +43,25 @@ Terakhir diperbarui & di-push ke branch `audit/mobile-lab-auth`: **2026-12-16**
 - `tests/unit/pasangan-pasien.test.ts`, `tests/unit/pengenalan-cutscene.test.ts`, `tests/unit/aset.test.ts`
 
 *(Catatan batasan terjaga: `app/globals.css`, konfigurasi font/spacing global, serta seluruh route backend/keamanan `app/api/*`, `lib/auth/*`, `lib/skor/*`, `next.config.*`, dan `supabase/*` **tidak disentuh sama sekali**.)*
+
+---
+
+## Pembaruan Claude Code — 16 Des 2026 (PR #13, branch `feature/cutscene-2-tahap`)
+
+Pekerjaan di atas awalnya di-push ke branch lama `audit/mobile-lab-auth` (tertinggal 37 commit dari `main`). Claude Code menggabungkannya ke `main` lewat PR #13. Sesudah ini, ambil `main` terbaru sebelum mulai kerja, jangan lanjut dari `audit/mobile-lab-auth`.
+
+### Sudah selesai
+- **Gabung ke `main`:** bentrok di `GameStage.tsx`, `engine.ts`, `gameplay-types.ts`, `assets.ts`, `game-store.ts`, `id.ts`, `aset.test.ts` diselesaikan. Aset potret & sprite yang bentrok memakai versi `main` yang sudah dipalet ulang; anggaran aset tetap 3.600 KB.
+- **Satu HP:** `[Q]`, tombol HP di HUD, dan tombol HP sentuh membuka HP `main` (`PonselGame`). Aplikasi Buku Resep di HP, tombol HP Resep di Lab Racik, dan `[B]` membuka Buku Resep Online (`HpModal`). Tombol HP ganda di HUD dihapus.
+- **Cutscene:** cek cakupan 5 unit (Kasir, Gudang, Rawat Inap, VAS, Packing) + fitur lintas level. Ditambah cutscene `lintas_hp_bantuan` (HP [Q] → Hubungi Unit) yang muncul di semua unit saat antrean ≥ 3. Petunjuk tombol di prolog, racik, dan peta gabungan diperbarui ke `[Q]` (HP) dan `[B]` (Buku Resep).
+- **Event suasana & kampanye 7 hari** (mati lampu, rombongan, inspeksi, dll.) sudah tampil sebagai event cutscene sendiri, jadi tidak diberi cutscene pengenalan tambahan.
+- **Bug Riel & Rein:** pasien berpasangan kini hilang di pintu bersamaan (`lib/game/roles/kasir.ts`).
+- **Tes:** `pengenalan-cutscene.test.ts` (kanvas palsu + jam dibaca dari engine, tes baru cutscene HP) dan `pasangan-pasien.test.ts` (acak berbenih, 360 detik) lolos; lint, type-check, dan build lolos.
+
+### File yang diubah Claude Code
+`components/GameStage.tsx`, `components/GameHud.tsx`, `lib/game/engine.ts`, `lib/game/gameplay-types.ts`, `lib/game/assets.ts`, `lib/game/pengenalan-cutscene.ts`, `lib/game/roles/kasir.ts`, `lib/i18n/id.ts`, `lib/store/game-store.ts`, `tests/unit/aset.test.ts`, `tests/unit/pengenalan-cutscene.test.ts`, `tests/unit/pasangan-pasien.test.ts`, `HANDOFF.md`.
+
+### Belum selesai
+- Tipografi & spacing global (sans-serif, kelipatan 4/8, maksimal 3 ukuran jarak per layar).
+- Uji ulang UX racik obat terhadap spesifikasi.
+- Database Buku Resep: `HpModal` saat ini membaca resep statis dari `lib/game/recipes.ts`; tabel `player_progress.unlocked_recipes` sudah ada. Perubahan database apa yang dibutuhkan masih menunggu keputusan Mechi; migrasi Supabase selalu dijalankan Mechi sendiri.
