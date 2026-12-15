@@ -2,7 +2,7 @@
  * Skrip layar pembuka statis (`app/route.ts`): tanpa React supaya halaman pertama siap dipakai
  * di bawah 1 detik. Menjalankan diorama lobi yang sama dengan game, mengganti tips Doc Susi,
  * lalu saat SAYA SUDAH SIAP ditekan menampilkan bar memuat dan pindah ke halaman game (/main).
- * Kode game diunduh diam-diam di latar selama pembuka tampil agar jeda sesudah SIAP pendek.
+ * Kode game diunduh diam-diam di latar sejak sentuhan pertama agar jeda sesudah SIAP pendek.
  */
 import { mulaiDiorama } from "@/lib/game/diorama-lobi";
 import { KUNCI_DARI_PEMBUKA } from "@/lib/pembuka/sinyal";
@@ -74,7 +74,7 @@ window.addEventListener("pageshow", (e) => {
   if (memuat) memuat.hidden = true;
 });
 
-// Unduh diam-diam kode halaman game setelah pembuka tenang, supaya jeda sesudah SIAP pendek.
+// Unduh diam-diam kode halaman game, supaya jeda sesudah SIAP pendek.
 const unduhKodeGame = () => {
   if (!siap || berangkat) return;
   const sambungan = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
@@ -83,27 +83,36 @@ const unduhKodeGame = () => {
     .then((r) => (r.ok ? r.text() : ""))
     .then((html) => {
       const sudah = new Set<string>();
-      for (const m of html.matchAll(/(?:src|href)="(\/_next\/static\/[^"]+\.(js|css))"/g)) {
+      for (const m of html.matchAll(/(?:src|href)="(\/_next\/static\/[^"]+\.(js|css|woff2))"/g)) {
         const url = m[1]!;
         if (sudah.has(url)) continue;
         sudah.add(url);
         const l = document.createElement("link");
         l.rel = "prefetch";
-        l.as = m[2] === "js" ? "script" : "style";
+        l.as = m[2] === "js" ? "script" : m[2] === "css" ? "style" : "font";
+        if (l.as === "font") l.crossOrigin = "anonymous";
         l.href = url;
         document.head.appendChild(l);
       }
     })
     .catch(() => {});
 };
+// Mulai mengunduh saat pemain pertama kali menyentuh/menekan apa pun, atau setelah 8 detik.
+// Tidak langsung saat halaman tampil, supaya unduhan tidak berebut jaringan dengan gambar
+// diorama di HP yang lambat.
+let unduhDijadwalkan = false;
 const jadwalkanUnduh = () => {
-  window.setTimeout(() => {
-    if (typeof window.requestIdleCallback === "function") {
-      window.requestIdleCallback(unduhKodeGame, { timeout: 2000 });
-    } else {
-      unduhKodeGame();
-    }
-  }, 1500);
+  if (unduhDijadwalkan) return;
+  unduhDijadwalkan = true;
+  if (typeof window.requestIdleCallback === "function") {
+    window.requestIdleCallback(unduhKodeGame, { timeout: 1000 });
+  } else {
+    window.setTimeout(unduhKodeGame, 0);
+  }
 };
-if (document.readyState === "complete") jadwalkanUnduh();
-else window.addEventListener("load", jadwalkanUnduh, { once: true });
+for (const jenis of ["pointerdown", "keydown", "touchstart"] as const) {
+  window.addEventListener(jenis, jadwalkanUnduh, { once: true, passive: true });
+}
+siap?.addEventListener("pointerenter", jadwalkanUnduh, { once: true });
+siap?.addEventListener("focus", jadwalkanUnduh, { once: true });
+window.setTimeout(jadwalkanUnduh, 8000);
