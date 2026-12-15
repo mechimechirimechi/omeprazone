@@ -39,7 +39,7 @@ Dijalankan di GitHub Actions run [49391044000](https://github.com/mechimechirime
 | Keamanan (API, admin, RLS, header, statis, browser, pemindai rahasia) | 109 + 2 tes lulus, 0 rahasia bocor, 0 kerentanan dependensi |
 | E2E di 6 ukuran layar | 56 lulus, 16 dilewati karena tidak berlaku, 0 gagal |
 | Tata letak dan aksesibilitas | 35 lulus, 1 dilewati, 0 gagal |
-| Kinerja | 10 dari 11 target terpenuhi (JS awal 165,2 KB gzip, CSS 10,9 KB gzip). Belum terpenuhi: waktu sampai interaktif di simulasi 4G 2828 ms (target 2500 ms) |
+| Kinerja | 10 dari 11 target terpenuhi (JS awal 165,2 KB gzip, CSS 10,9 KB gzip). Belum terpenuhi: waktu sampai interaktif di simulasi 4G, median 3 run 1950 ms (target 1000 ms; sebelumnya 2500 ms) |
 
 ---|---|
 | Lint, typecheck, build | lulus |
