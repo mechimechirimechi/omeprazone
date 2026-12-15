@@ -255,6 +255,27 @@ export function LabRacikModal({
     ditakar !== null &&
     nilaiSekarang > 0 &&
     Math.abs(selisihTakar) <= ditakar.toleransi;
+  const jumlahBahan = resep.bahan.length;
+  const progresTahap =
+    state.tahap === "ambil"
+      ? formatTeks(t.visual.progresAmbil, {
+          n: state.diambil.length,
+          total: jumlahBahan,
+        })
+      : state.tahap === "takar"
+        ? formatTeks(t.visual.progresTakar, {
+            n: Math.min(jumlahBahan, state.indeksTakar + 1),
+            total: jumlahBahan,
+          })
+        : state.tahap === "campur"
+          ? formatTeks(t.visual.progresCampur, {
+              persen: Math.round(state.homogen * 100),
+            })
+          : state.tahap === "kemas"
+            ? formatTeks(t.visual.progresKemas, {
+                n: (state.wadah ? 1 : 0) + (state.etiket ? 1 : 0),
+              })
+            : null;
   const zonaKiriPersen = ditakar
     ? Math.max(0, ((targetDitakar - ditakar.toleransi) / maksSlider) * 100)
     : 0;
@@ -373,22 +394,45 @@ export function LabRacikModal({
 
         <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 sm:flex-row">
           <div className="min-w-0 flex-1 space-y-2">
-            {/* Pita Petunjuk Singkat */}
-            <p className="px-inset flex items-center gap-2 p-2 text-xs font-bold text-[var(--px-ink)] sm:text-sm">
+            {/* Pita Petunjuk: nomor langkah + satu kalimat aksi + progres langkah ini */}
+            <div
+              data-ui="petunjuk-racik"
+              className="px-inset flex items-center gap-2 p-2 text-[var(--px-ink)]"
+            >
               <PixelIcon
                 name={
                   state.tahap === "selesai"
                     ? "star-full"
                     : IKON_TAHAP[state.tahap]
                 }
-                size={20}
+                size={24}
               />
-              <span>
-                {state.tahap === "takar" && ditakar
-                  ? formatTeks(t.petunjuk.takar, { bahan: namaBahan(ditakar.id) })
-                  : t.petunjuk[state.tahap]}
-              </span>
-            </p>
+              <div className="min-w-0 flex-1">
+                {state.tahap !== "selesai" ? (
+                  <p className="text-xs font-bold text-[var(--px-slate)]">
+                    {formatTeks(t.visual.langkahKe, {
+                      n: indeksTahap + 1,
+                      total: URUTAN_TAHAP.length,
+                    })}
+                  </p>
+                ) : null}
+                <p className="text-sm font-bold leading-tight [overflow-wrap:anywhere]">
+                  {state.tahap === "takar" && ditakar
+                    ? formatTeks(t.petunjuk.takar, {
+                        bahan: namaBahan(ditakar.id),
+                      })
+                    : t.petunjuk[state.tahap]}
+                </p>
+              </div>
+              {progresTahap ? (
+                <span
+                  data-ui="progres-tahap"
+                  className="font-pixel-num shrink-0 border-2 border-[var(--px-ink)] bg-[var(--px-gold-hi)] px-2 py-1 text-xs font-bold text-[var(--px-ink)]"
+                >
+                  {progresTahap}
+                </span>
+              ) : null}
+            </div>
 
             {state.kali > 1 && state.tahap === "takar" && ditakar ? (
               <p
@@ -556,12 +600,17 @@ export function LabRacikModal({
                   </PixelButton>
                   <PixelButton
                     variant="primary"
+                    selected={takarPas}
                     data-ui="takar-pas"
                     onClick={() => {
                       playUiSfx("confirm", sfxVolume);
                       kirim({ type: "takar_konfirmasi" });
                     }}
-                    className="min-h-11 text-xs"
+                    className={`min-h-11 text-xs ${
+                      takarPas
+                        ? "shadow-[0_0_0_2px_var(--px-gold)] motion-safe:animate-pulse"
+                        : ""
+                    }`}
                   >
                     <PixelIcon name="check" size={16} />
                     <span>{t.takarPas}</span>
@@ -847,7 +896,7 @@ function TahapAmbil({
                 <span
                   className={`font-pixel-num shrink-0 border border-[var(--px-ink)] px-1 text-xs font-bold ${
                     giliranSekarang
-                      ? "bg-[var(--px-gold-hi)] text-[var(--px-ink)]"
+                      ? "bg-[var(--px-gold-hi)] text-[var(--px-ink)] motion-safe:animate-pulse"
                       : "bg-[var(--px-sterile)] text-[var(--px-ink)]"
                   }`}
                 >
