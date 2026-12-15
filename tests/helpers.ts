@@ -24,12 +24,17 @@ export async function siapkanPenyimpanan(page: Page, extra: Record<string, strin
   }, extra);
 }
 
+/**
+ * Buka pembuka statis lalu tekan SAYA SUDAH SIAP; halaman game (/main) langsung masuk menu
+ * setelah aset siap tanpa menekan SIAP kedua kali.
+ */
 export async function bukaMenu(page: Page, query = "e2e=1&events=0") {
   await page.goto(`/?${query}`);
-  const siap = page.getByRole("button", { name: /SAYA SUDAH SIAP/i });
-  await expect(siap).toBeVisible({ timeout: 80_000 });
+  const siap = page.getByRole("link", { name: /SAYA SUDAH SIAP/i });
+  await expect(siap).toBeVisible();
   await siap.click();
-  await expect(page.getByRole("button", { name: /MULAI MAIN/i })).toBeVisible();
+  await page.waitForURL(/\/main/);
+  await expect(page.getByRole("button", { name: /MULAI MAIN/i })).toBeVisible({ timeout: 80_000 });
 }
 
 export async function mulaiShift(

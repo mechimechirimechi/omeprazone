@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { GAME_TITLE } from "@/lib/config";
 import { playUiSfx, unlockWebAudio } from "@/lib/game/audio";
 import { toggleGameFullscreen } from "@/lib/game/fullscreen";
@@ -10,6 +10,7 @@ import {
   pembukaLoading,
   pembukaMenuControl,
 } from "@/lib/i18n/id-pembuka";
+import { ambilTandaDariPembuka } from "@/lib/pembuka/sinyal";
 import { useGameStore } from "@/lib/store/game-store";
 import { TalkingBust } from "./TalkingBust";
 import {
@@ -43,6 +44,17 @@ export function LoadingScreen() {
     playUiSfx("confirm", sfxVolume);
     setScreen("menu");
   }, [setScreen, sfxVolume]);
+
+  // Pemain yang sudah menekan SIAP di layar pembuka statis langsung masuk menu begitu aset
+  // siap; layar ini menjadi layar memuat selama jeda itu, tanpa meminta SIAP kedua kali.
+  const dariPembuka = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (dariPembuka.current === null) dariPembuka.current = ambilTandaDariPembuka();
+    if (shiftPrepared && dariPembuka.current) {
+      dariPembuka.current = false;
+      setScreen("menu");
+    }
+  }, [shiftPrepared, setScreen]);
 
   useEffect(() => {
     if (!shiftPrepared) return;

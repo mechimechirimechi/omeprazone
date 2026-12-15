@@ -167,13 +167,19 @@ test.beforeEach(async ({ page }) => {
   await siapkanPenyimpanan(page);
 });
 
-test("layar loading & menu", async ({ page, isMobile }) => {
+test("layar pembuka & menu", async ({ page, isMobile }) => {
   await page.goto("/?e2e=1&events=0");
-  await expect(page.getByRole("button", { name: /SAYA SUDAH SIAP/i })).toBeVisible({ timeout: 80_000 });
-  laporkan("loading", await periksa(page, "01-loading", isMobile));
-  await page.getByRole("button", { name: /SAYA SUDAH SIAP/i }).click();
-  await expect(page.getByRole("button", { name: /MULAI MAIN/i })).toBeVisible();
+  await expect(page.getByRole("link", { name: /SAYA SUDAH SIAP/i })).toBeVisible();
+  laporkan("pembuka", await periksa(page, "01-loading", isMobile));
+  await page.getByRole("link", { name: /SAYA SUDAH SIAP/i }).click();
+  await expect(page.getByRole("button", { name: /MULAI MAIN/i })).toBeVisible({ timeout: 80_000 });
   laporkan("menu", await periksa(page, "02-menu", isMobile));
+});
+
+test("layar memuat game bila /main dibuka langsung", async ({ page, isMobile }) => {
+  await page.goto("/main?e2e=1&events=0");
+  await expect(page.getByRole("button", { name: /SAYA SUDAH SIAP/i })).toBeVisible({ timeout: 80_000 });
+  laporkan("memuat-game", await periksa(page, "01b-memuat-game", isMobile));
 });
 
 test("pilih peran, papan peringkat, pengaturan, buku cara main", async ({ page, isMobile }) => {

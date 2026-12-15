@@ -327,6 +327,58 @@ export function muatSheetJalanDiorama(): void {
   }
 }
 
+/** Kunci sessionStorage untuk posisi tokoh diorama, supaya tidak mulai ulang saat pindah halaman. */
+const KUNCI_KEADAAN = "omz_diorama_v1";
+/** Keadaan yang lebih tua dari ini dianggap kedaluwarsa (pemain sudah lama pergi). */
+const BATAS_UMUR_KEADAAN_MS = 30_000;
+
+interface KeadaanDiorama {
+  t: number;
+  waktu: number;
+  tokoh: Pick<PatrolWalker, "id" | "wpIndex" | "x" | "y" | "facing" | "moving" | "holdTimer" | "animTime">[];
+}
+
+function pulihkanKeadaan(walkers: PatrolWalker[]): number {
+  try {
+    const mentah = window.sessionStorage.getItem(KUNCI_KEADAAN);
+    if (!mentah) return 0;
+    const k = JSON.parse(mentah) as KeadaanDiorama;
+    if (!k || typeof k.t !== "number" || Date.now() - k.t > BATAS_UMUR_KEADAAN_MS) return 0;
+    for (const w of walkers) {
+      const s = k.tokoh?.find((x) => x.id === w.id);
+      if (!s || !Number.isFinite(s.x) || !Number.isFinite(s.y)) continue;
+      if (s.wpIndex < 0 || s.wpIndex >= w.waypoints.length) continue;
+      Object.assign(w, {
+        wpIndex: s.wpIndex,
+        x: s.x,
+        y: s.y,
+        facing: s.facing,
+        moving: Boolean(s.moving),
+        holdTimer: Number(s.holdTimer) || 0,
+        animTime: Number(s.animTime) || 0,
+      });
+    }
+    return Number.isFinite(k.waktu) ? k.waktu : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function simpanKeadaan(walkers: readonly PatrolWalker[], waktu: number): void {
+  try {
+    const k: KeadaanDiorama = {
+      t: Date.now(),
+      waktu,
+      tokoh: walkers.map(({ id, wpIndex, x, y, facing, moving, holdTimer, animTime }) => ({
+        id, wpIndex, x, y, facing, moving, holdTimer, animTime,
+      })),
+    };
+    window.sessionStorage.setItem(KUNCI_KEADAAN, JSON.stringify(k));
+  } catch {
+    // sessionStorage penuh / diblokir: diorama cukup mulai dari awal
+  }
+}
+
 /**
  * Menjalankan diorama lobi di dua kanvas (alas statis + animasi) tanpa React, supaya bisa
  * dipakai juga oleh halaman pembuka HTML biasa. Mengembalikan fungsi untuk menghentikannya.
@@ -524,7 +576,9 @@ export function mulaiDiorama(
 
   let rafId = 0;
   let lastTs: number | null = null;
-  let worldTime = 0;
+  let worldTime = pulihkanKeadaan(walkers);
+  const simpanSaatPergi = () => simpanKeadaan(walkers, worldTime);
+  window.addEventListener("pagehide", simpanSaatPergi);
 
   const stepWalkers = (dt: number) => {
     if (reducedMotion) return;
@@ -1149,6 +1203,7 @@ export function mulaiDiorama(
     window.clearTimeout(tPrewarmGelombang2);
     window.cancelAnimationFrame(rafId);
     window.removeEventListener("resize", syncResolution);
+    window.removeEventListener("pagehide", simpanSaatPergi);
     resizeObs?.disconnect();
     document.fonts?.removeEventListener?.("loadingdone", kosongkanLencana);
   };

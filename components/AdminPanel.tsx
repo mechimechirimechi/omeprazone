@@ -5,7 +5,6 @@
  * (sesi login + peran di tabel admin_users + konfirmasi password ≤ 30 menit) pada setiap permintaan.
  * Menyembunyikan/menampilkan elemen di sini lewat DevTools tidak memberi akses ke data apa pun.
  */
-import Link from "next/link";
 import {
   useCallback,
   useEffect,
@@ -153,9 +152,10 @@ export function AdminPanel() {
                 {A.tombolKunci}
               </PixelButton>
             ) : null}
-            <Link href="/" className="px-btn px-btn-secondary px-2 py-1">
+            {/* Halaman game dimuat penuh (bukan navigasi klien) karena berada di luar aplikasi admin. */}
+            <a href="/main" className="px-btn px-btn-secondary px-2 py-1">
               <span className="px-btn-inner justify-center">{A.kembali}</span>
-            </Link>
+            </a>
           </div>
         </div>
 
