@@ -64,6 +64,8 @@ export interface MasukanEvaluasiPengenalan {
   pantryOpen: boolean;
   libraryOpen: boolean;
   servedCount: number;
+  /** Jumlah pekerjaan yang sedang menunggu di unit ini (antrean pasien/order). */
+  antreanMenunggu?: number;
   konteksPeran: OnboardingRoleContext;
   /** Apakah ada modal kerja lain yang sedang terbuka di layar. */
   adaModalLain: boolean;
@@ -79,6 +81,7 @@ export const CUTSCENE_PER_UNIT: Readonly<Record<RoleId, readonly CutscenePengena
     "kasir_loket2",
     "lintas_pantri",
     "lintas_telepon_dering",
+    "lintas_hp_bantuan",
   ],
   gudang: [
     "gudang_dock",
@@ -86,6 +89,7 @@ export const CUTSCENE_PER_UNIT: Readonly<Record<RoleId, readonly CutscenePengena
     "lintas_cold_chain",
     "gudang_distribusi",
     "lintas_pantri",
+    "lintas_hp_bantuan",
   ],
   rawat_inap: [
     "ri_order_bangsal",
@@ -94,12 +98,14 @@ export const CUTSCENE_PER_UNIT: Readonly<Record<RoleId, readonly CutscenePengena
     "ri_troli_udd",
     "lintas_pantri",
     "lintas_telepon_dering",
+    "lintas_hp_bantuan",
   ],
   vas: [
     "vas_kanal_order",
     "lintas_cold_chain",
     "vas_verifikasi",
     "lintas_pantri",
+    "lintas_hp_bantuan",
   ],
   packing: [
     "packing_apd",
@@ -109,6 +115,7 @@ export const CUTSCENE_PER_UNIT: Readonly<Record<RoleId, readonly CutscenePengena
     "lintas_grosir_racik",
     "packing_baki",
     "lintas_pantri",
+    "lintas_hp_bantuan",
   ],
 };
 
@@ -228,6 +235,11 @@ export class PengarahCutscenePengenalan {
       ((m.ruangPemain !== null && m.ruangPemain !== m.role) || m.libraryOpen) &&
       this.antreBilaBelum("lintas_peta_unit")
     ) {
+      return this.majukanAntrean();
+    }
+
+    // 1b. HP [Q] dikenalkan saat pekerjaan mulai menumpuk (kapan perlu minta bantuan unit lain)
+    if ((m.antreanMenunggu ?? 0) >= 3 && this.antreBilaBelum("lintas_hp_bantuan")) {
       return this.majukanAntrean();
     }
 

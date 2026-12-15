@@ -3643,6 +3643,7 @@ export class PharmacyGameEngine {
       pantryOpen: this.pantryModalOpen,
       libraryOpen: this.bukuResep?.mode === "lengkap",
       servedCount: this.servedCount,
+      antreanMenunggu: this.roleController.getQueuedCount(),
       konteksPeran: k,
       adaModalLain: this.adaModalKerjaAktif() || this.phone.mengunciGerak,
     });

@@ -789,7 +789,7 @@ export const idDictionary = {
       },
       penutup: {
         judul: "Siap Bertugas!",
-        isi: "Tiap fitur baru di semua unit akan dikenalkan otomatis lewat cutscene singkat saat kamu memainkannya. Buka HP [B] kapan saja untuk Buku Resep Online!",
+        isi: "Tiap fitur baru dikenalkan lewat cutscene singkat saat kamu memakainya. Buka HP [Q] kapan saja; Buku Resep Online ada di [B].",
         tujuan: "",
       },
     },
@@ -1646,8 +1646,8 @@ export const idDictionary = {
     ],
   },
   hp: {
-    tombolHud: "HP [B]",
-    tombolSentuhAria: "Buka HP & Buku Resep Online",
+    tombolHud: "Buku Resep [B]",
+    tombolSentuhAria: "Buka HP (Q)",
     judulHp: "SusiPhone · RS-NET",
     sinyal: "ONLINE",
     tabResep: "Buku Resep",
@@ -1732,9 +1732,9 @@ export const idDictionary = {
         badge: "PROLOG 2/2",
         title: "Alat Bantu: HP Resep, Lab Racik & Pantri",
         description:
-          "Buka HP [B] kapan saja untuk Buku Resep Online, racik sediaan di Lab Racik, dan pulihkan tenaga di Pantri. Detail tiap fitur muncul otomatis saat kamu memakainya!",
+          "Buka HP [Q] untuk minta bantuan unit dan Buku Resep [B] untuk formula racikan. Detail tiap fitur muncul saat kamu memakainya.",
         steps: [
-          { icon: "phone", label: "HP Resep [B]" },
+          { icon: "phone", label: "HP [Q]" },
           { icon: "rotate", label: "Lab Racik" },
           { icon: "coffee", label: "Pantri" },
         ],
@@ -1960,9 +1960,9 @@ export const idDictionary = {
         badge: "RACIK & HP RESEP",
         title: "Tugas Meracik + Buku Resep di HP!",
         description:
-          "Pesanan ini adalah RACIKAN! Buka HP [B] untuk cek formula di Buku Resep Online, racik 4 langkah di LAB RACIK, lalu serahkan hasilnya.",
+          "Pesanan ini RACIKAN. Cek formula di Buku Resep [B], lalu racik 4 langkah di LAB RACIK.",
         steps: [
-          { icon: "phone", label: "Cek HP [B]" },
+          { icon: "book", label: "Buku Resep [B]" },
           { icon: "rotate", label: "Ke Lab Racik" },
           { icon: "star-full", label: "Serah Hasil" },
         ],
@@ -2003,12 +2003,24 @@ export const idDictionary = {
           { icon: "moral", label: "Pilih Tanggapan" },
         ],
       },
+      lintas_hp_bantuan: {
+        speaker: "towa",
+        badge: "HP · BANTUAN UNIT",
+        title: "Antrean Menumpuk? Pakai HP!",
+        description:
+          "Saat pekerjaan menumpuk, buka HP [Q] lalu Hubungi Unit untuk minta bantuan rekan. Tiap unit bisa dipanggil lagi setelah jeda.",
+        steps: [
+          { icon: "phone", label: "Buka HP [Q]" },
+          { icon: "arrow-right", label: "Hubungi Unit" },
+          { icon: "clock", label: "Tunggu Jeda" },
+        ],
+      },
       lintas_peta_unit: {
         speaker: "don",
         badge: "PETA GABUNGAN",
         title: "Jelajah Lintas Ruang & Perpustakaan",
         description:
-          "Seluruh ruang instalasi saling terhubung lewat pintu. Kamu juga bisa membaca referensi lengkap di rak PERPUSTAKAAN atau langsung dari HP [B]!",
+          "Semua ruang terhubung lewat pintu. Referensi lengkap ada di rak PERPUSTAKAAN atau Buku Resep [B].",
         steps: [
           { icon: "arrow-right", label: "Lewat Pintu" },
           { icon: "book", label: "Perpustakaan" },

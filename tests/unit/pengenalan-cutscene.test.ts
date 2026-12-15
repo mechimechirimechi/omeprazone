@@ -250,4 +250,29 @@ describe("Sistem Pengenalan Fitur 2 Tahap via Event Cutscene", () => {
     const saved = JSON.parse(storage.get(KUNCI_STORAGE_PENGENALAN) ?? "{}");
     expect(saved.lewatiSemua).toBe(true);
   });
+
+  it("HP [Q] dikenalkan saat antrean menumpuk, di semua unit", () => {
+    storage.set(
+      KUNCI_STORAGE_PENGENALAN,
+      JSON.stringify({ lewatiSemua: false, sudahDilihat: ["prolog_1", "prolog_2"] }),
+    );
+    for (const role of ROLE_IDS) {
+      expect(CUTSCENE_PER_UNIT[role], role).toContain("lintas_hp_bantuan");
+    }
+    const p = new PengarahCutscenePengenalan({ isTutorial: false });
+    const dasar = {
+      role: "gudang" as const,
+      ruangPemain: "gudang" as const,
+      stats: createInitialStats(),
+      phoneStatus: "diam" as const,
+      pantryOpen: false,
+      libraryOpen: false,
+      servedCount: 0,
+      konteksPeran: { stage: "default", hasOrder: true },
+      adaModalLain: false,
+    };
+    expect(p.evaluasi({ ...dasar, antreanMenunggu: 2 })).toBe(false);
+    expect(p.evaluasi({ ...dasar, antreanMenunggu: 3 })).toBe(true);
+    expect(p.idAktif()).toBe("lintas_hp_bantuan");
+  });
 });
