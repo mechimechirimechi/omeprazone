@@ -61,7 +61,12 @@ Pekerjaan di atas awalnya di-push ke branch lama `audit/mobile-lab-auth` (tertin
 ### File yang diubah Claude Code
 `components/GameStage.tsx`, `components/GameHud.tsx`, `lib/game/engine.ts`, `lib/game/gameplay-types.ts`, `lib/game/assets.ts`, `lib/game/pengenalan-cutscene.ts`, `lib/game/roles/kasir.ts`, `lib/i18n/id.ts`, `lib/store/game-store.ts`, `tests/unit/aset.test.ts`, `tests/unit/pengenalan-cutscene.test.ts`, `tests/unit/pasangan-pasien.test.ts`, `HANDOFF.md`.
 
+### Tipografi & spacing (PR #14, sudah di `main`)
+- Teks isi memakai font sans-serif bawaan sistem (`--font-teks` di `app/globals.css`); font piksel tetap untuk judul, angka, dan tombol.
+- Jarak Tailwind di semua komponen dirapikan ke kelipatan 4 px (0.5→1, 1.5→1, 2.5→2, 3.5→3); padding `.px-btn` dan panel ikut disesuaikan.
+- Label langkah Lab Racik boleh turun baris agar tidak terpotong di layar sempit.
+- File diubah: `app/globals.css`, `components/*.tsx`, `components/ui/*.tsx`.
+
 ### Belum selesai
-- Tipografi & spacing global (sans-serif, kelipatan 4/8, maksimal 3 ukuran jarak per layar).
 - Uji ulang UX racik obat terhadap spesifikasi.
 - Database Buku Resep: `HpModal` saat ini membaca resep statis dari `lib/game/recipes.ts`; tabel `player_progress.unlocked_recipes` sudah ada. Perubahan database apa yang dibutuhkan masih menunggu keputusan Mechi; migrasi Supabase selalu dijalankan Mechi sendiri.
