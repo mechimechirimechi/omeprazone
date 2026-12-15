@@ -6,13 +6,10 @@ export const BATAS_AUTH = {
   gagalPerUsernameHarian: { jendelaDetik: 24 * 60 * 60, maks: 20 },
   /** Percobaan login per IP: 30 per 15 menit. */
   loginPerIp: { jendelaDetik: 15 * 60, maks: 30 },
-  /** Percobaan daftar per IP (termasuk yang ditolak karena username/password): 20 per jam. */
-  daftarPerIp: { jendelaDetik: 60 * 60, maks: 20 },
-  /** Akun baru per IP: 3 per jam. Angka kecil supaya satu jaringan tidak bisa membuat akun berulang. */
-  akunBaruPerIp: { jendelaDetik: 60 * 60, maks: 3 },
-  /** Akun baru per IP dalam sehari: 10 (cukup untuk satu keluarga/warnet kecil, terlalu sedikit untuk spam). */
-  akunBaruPerIpHarian: { jendelaDetik: 24 * 60 * 60, maks: 10 },
-  /** Akun baru di seluruh server: 100 per jam (rem darurat bila spam datang dari banyak IP). */
+  /**
+   * Akun baru di seluruh server: 100 per jam (rem darurat spam). Tidak ada batas pendaftaran per IP,
+   * atas permintaan pemilik: game diuji satu kelas dari jaringan sekolah yang sama.
+   */
   akunBaruGlobal: { jendelaDetik: 60 * 60, maks: 100 },
   /** Ganti password per akun: 5 per jam. */
   gantiPasswordPerAkun: { jendelaDetik: 60 * 60, maks: 5 },

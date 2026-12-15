@@ -85,8 +85,11 @@ Pekerjaan di atas awalnya di-push ke branch lama `audit/mobile-lab-auth` (tertin
 - Akses data: RLS di semua tabel, rute akun hanya memakai `user_id` dari sesi, mode admin dicek di server tiap permintaan.
 - Validasi server: badan JSON dibatasi dan divalidasi ketat (zod), skor dihitung ulang di server, progres dan kampanye dinormalisasi.
 - XSS/injection: tidak ada HTML mentah, query lewat klien Supabase berparameter, CSP ber-nonce. Tidak ada fitur unggah berkas atau AI.
-- Pembuatan akun: kuota akun baru per jaringan (per jam dan per hari) ditambah batas global server; isian salah dan username terpakai tidak menghabiskan kuota. IPv6 dihitung per awalan /64. Pesan ke pemain menyebut lama tunggu dalam menit atau jam.
+- Pembuatan akun: batas global 100 akun baru per jam untuk seluruh server; username terpakai tidak menghabiskan kuota. Pesan ke pemain menyebut lama tunggu dalam menit atau jam.
+- Batas pendaftaran per IP sengaja DIHAPUS (permintaan Mechi, 16 Des): game diuji satu kelas dari jaringan sekolah yang sama. Jangan pasang lagi tanpa kata Mechi.
+- IP dinormalisasi (IPv6 per awalan /64) untuk batas login per IP.
 - Login: selain batas per IP dan per username per 15 menit, kini ada batas gagal harian per username.
+- Batas login per IP (30 percobaan per 15 menit) masih berlaku dan bisa menahan satu kelas yang login bersamaan dari satu IP; belum diubah, menunggu keputusan Mechi.
 - Angka batas ada di `lib/auth/konfigurasi.ts` (`BATAS_AUTH`). Tes di `tests/security/api.test.ts`.
 
 ### Belum selesai / langkah pemilik

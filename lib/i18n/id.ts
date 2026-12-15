@@ -1326,8 +1326,6 @@ export const idDictionary = {
     galat: {
       kredensial: "Username atau password salah.",
       terlaluBanyak: "Terlalu banyak percobaan. Coba lagi dalam {waktu}.",
-      akunBaruTerlaluBanyak:
-        "Sudah terlalu banyak akun baru dari jaringan ini. Coba lagi dalam {waktu}, atau masuk ke akun yang sudah ada.",
       pendaftaranRamai: "Pendaftaran akun sedang ramai. Coba lagi dalam {waktu}.",
       usernameDipakai: "Username itu sudah dipakai. Pilih yang lain.",
       usernameKosong: "Isi username dulu.",

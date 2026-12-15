@@ -79,26 +79,17 @@ export const tanganiDaftar: Tangani = async (req, l) => {
   const p = skemaKredensial.safeParse(badan.data);
   if (!p.success) return galat(T().galat.permintaan, 400);
 
-  const ip = hashKunci(ipKlien(req));
-  const b = BATAS_AUTH;
-  // 1) Semua percobaan daftar dari IP ini (termasuk yang salah isi) dibatasi longgar.
-  const tungguIp = await l.batas.periksa(`daftar:ip:${ip}`, b.daftarPerIp.jendelaDetik, b.daftarPerIp.maks, true);
-  if (tungguIp > 0) return terlaluBanyak(tungguIp);
-
+  // Sengaja tanpa batas per IP: satu kelas di jaringan sekolah yang sama harus bisa mendaftar bersamaan.
   const u = validasiUsername(p.data.username);
   if (!u.ok) return galat(pesanUsername(u.alasan), 422);
   const pw = validasiPassword(p.data.password, u.username);
   if (!pw.ok) return galat(pesanPassword(pw.alasan), 422);
-  // Username terpakai ditolak sebelum kuota akun baru dipotong, supaya salah pilih nama tidak menghabiskan kuota.
+  // Username terpakai ditolak sebelum kuota global dipotong, supaya salah pilih nama tidak menghabiskan kuota.
   if (await l.auth.usernameAda(u.username)) return galat(T().galat.usernameDipakai, 409);
 
-  // 2) Kuota akun baru dipotong SEBELUM akun dibuat (atomik di penyimpanan batas laju),
-  //    jadi banyak permintaan serentak dari satu IP tidak bisa lolos bersamaan.
-  const tungguAkunJam = await l.batas.periksa(`akunbaru:ip:${ip}`, b.akunBaruPerIp.jendelaDetik, b.akunBaruPerIp.maks, true);
-  if (tungguAkunJam > 0) return terlaluBanyak(tungguAkunJam, T().galat.akunBaruTerlaluBanyak);
-  const tungguAkunHari = await l.batas.periksa(`akunbaru:ip-hari:${ip}`, b.akunBaruPerIpHarian.jendelaDetik, b.akunBaruPerIpHarian.maks, true);
-  if (tungguAkunHari > 0) return terlaluBanyak(tungguAkunHari, T().galat.akunBaruTerlaluBanyak);
-  const tungguGlobal = await l.batas.periksa("akunbaru:global", b.akunBaruGlobal.jendelaDetik, b.akunBaruGlobal.maks, true);
+  // Rem global seluruh server, dipotong SEBELUM akun dibuat (atomik di penyimpanan batas laju).
+  const g = BATAS_AUTH.akunBaruGlobal;
+  const tungguGlobal = await l.batas.periksa("akunbaru:global", g.jendelaDetik, g.maks, true);
   if (tungguGlobal > 0) return terlaluBanyak(tungguGlobal, T().galat.pendaftaranRamai);
 
   const hasil = await l.auth.daftar(u.username, p.data.password);
