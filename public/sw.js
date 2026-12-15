@@ -1,8 +1,10 @@
 // Service Worker berversi untuk caching aset statis PWA (didaftarkan khusus di production)
 // Naikkan versi setiap kali strategi cache berubah; cache versi lama dihapus saat activate.
-const CACHE_VERSION = "omeprazone-pwa-v7";
+const CACHE_VERSION = "omeprazone-pwa-v8";
 const PRECACHE_URLS = [
   "/",
+  "/main",
+  "/pembuka/pembuka.js",
   "/manifest.webmanifest",
   "/favicon.ico",
   "/assets/ui/icon-64.png",
@@ -76,8 +78,15 @@ self.addEventListener("fetch", (event) => {
         return fresh;
       })
       .catch(async () => {
-        const cached = await caches.match(request);
+        // Abaikan query (?e2e=1 dsb.) agar halaman yang sudah tersimpan tetap ditemukan saat offline.
+        const cached = await caches.match(request, { ignoreSearch: true });
         if (cached) return cached;
+        // Halaman game offline jatuh ke salinan /main, bukan ke pembuka (yang akan menautkan
+        // kembali ke /main dan berputar-putar).
+        if (url.pathname.startsWith("/main")) {
+          const game = await caches.match("/main");
+          if (game) return game;
+        }
         return caches.match("/");
       }),
   );

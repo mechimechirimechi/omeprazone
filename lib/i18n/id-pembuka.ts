@@ -13,6 +13,7 @@ export const pembukaOrientation = {
 export const pembukaLoading = {
   loadingAssets: "Memuat aset... {percent}%",
   preparingShift: "Menyiapkan shift...",
+  memuatGame: "Memuat game...",
   readyButton: "SAYA SUDAH SIAP!",
   pressEnterHint: "Tekan ENTER / SPASI atau klik tombol untuk masuk",
   nextTipButton: "Tip Berikutnya",
