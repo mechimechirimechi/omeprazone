@@ -823,3 +823,24 @@ body {
     background-position: var(--bicara-jarak) 0px;
   }
 }
+
+/* Sorotan "tekan ini" di Lab Racik: cincin emas berdenyut tanpa mengubah opasitas
+   (opasitas yang berkedip menurunkan kontras teks). */
+@keyframes px-sorot {
+  0%,
+  100% {
+    box-shadow: 0 0 0 2px var(--px-gold);
+  }
+  50% {
+    box-shadow: 0 0 0 4px var(--px-gold);
+  }
+}
+.px-sorot {
+  box-shadow: 0 0 0 2px var(--px-gold);
+  animation: px-sorot 1s steps(2, jump-none) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .px-sorot {
+    animation: none;
+  }
+}
